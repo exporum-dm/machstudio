@@ -81,7 +81,9 @@ describe("InfoTab 등록 시간 (빌더형)", () => {
 
   it("켜고 개최일로 채우면 registrationSchedule 만 따로 저장하고, 응답의 폼 정의를 상위로 올린다", async () => {
     const saved = { ...EMPTY_FORM_CONFIG, schedule: { ...EMPTY_FORM_CONFIG.schedule, enabled: true } };
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ source: { formConfig: saved } }), { status: 200 }));
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.includes("?senderDomains=") ? Response.json({ domains: [], state: "not_connected" }) :
+        Response.json({ source: { formConfig: saved } }));
     vi.stubGlobal("fetch", fetchMock);
     const onFormConfigSaved = vi.fn();
     act(() => {
@@ -101,8 +103,9 @@ describe("InfoTab 등록 시간 (빌더형)", () => {
     act(() => { fill.click(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(900); });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    const saves = fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    expect(saves).toHaveLength(1);
+    const body = JSON.parse(String(saves[0][1]?.body));
     expect(Object.keys(body)).toEqual(["registrationSchedule"]);
     expect(body.registrationSchedule.enabled).toBe(true);
     expect(body.registrationSchedule.onsite).toEqual([

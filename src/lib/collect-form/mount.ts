@@ -19,6 +19,7 @@ import {
   DEFAULT_LOCALE,
   REGISTRATION_STATUSES,
   canonicalBranchValue,
+  collectNeedsApproval,
   companionTicketExtras,
   localize,
   noticeValueKey,
@@ -358,6 +359,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   const currentStatus = (): RegistrationStatus =>
     opts.forceStatus ?? serverStatus ?? resolveRegistrationStatus(config, nowDate());
   let doneRegNo: string | null = null;
+  let donePendingApproval = false;
   let banner: { tone: "warn" | "ok"; text: string } | null = null;
   let startedTracked = false;
   let dupTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1111,7 +1113,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
      * 등록자가 번호를 받는 유일한 경로라 확인이 꼭 필요하다(§2).
      */
     if (preview) {
-      doneRegNo = config.builderVariant === "domestic" ? `${config.registrationPrefix}000000` : PREVIEW_REG_NO;
+      if (collectNeedsApproval(config, body)) donePendingApproval = true;
+      else doneRegNo = config.builderVariant === "domestic" ? `${config.registrationPrefix}000000` : PREVIEW_REG_NO;
       render();
       return;
     }
@@ -1135,7 +1138,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { shareCode?: string; ticketKey?: string; registrationNo?: string | null; rid?: string; issues?: SubmissionIssue[]; duplicateField?: string; duplicateKey?: string; status?: string }
+        | { approvalPending?: boolean; shareCode?: string; ticketKey?: string; registrationNo?: string | null; rid?: string; issues?: SubmissionIssue[]; duplicateField?: string; duplicateKey?: string; status?: string }
         | null;
 
       /**
@@ -1146,6 +1149,17 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       if (res.status === 200 && data && data.registrationNo === null) {
         showBanner("warn", COPY.networkError);
         track(preview, "ms_form_error", { error_code: "rejected" });
+        return;
+      }
+
+      if (res.status === 201 && data?.approvalPending) {
+        donePendingApproval = true;
+        track(preview, "generate_lead", {
+          visitor_type: visitorType,
+          transaction_id: data.rid,
+          ms_consent: consent.marketing ? "granted" : "denied",
+        });
+        render();
         return;
       }
 
@@ -1425,6 +1439,18 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     clearNode(stack);
 
     if (preview) stack.appendChild(h("div", { class: "msf-preview-flag" }, COPY.previewFlag));
+
+    if (donePendingApproval) {
+      const messages: Record<string, [string, string]> = {
+        ko: ["신청이 접수됐어요", "운영자가 승인하면 등록 확정 메일을 보내드려요."],
+        en: ["Application received", "We’ll email your registration confirmation after approval."],
+        fr: ["Demande reçue", "Vous recevrez la confirmation par e-mail après approbation."],
+        ja: ["申請を受け付けました", "承認後、登録確定メールをお送りします。"],
+      };
+      const [title, body] = messages[lang] ?? messages.en;
+      stack.appendChild(h("div", { class: "msf-done", role: "status" }, h("h2", {}, title), h("p", {}, body)));
+      return;
+    }
 
     // 완료 화면 — 이메일 연동 전에는 **여기가 등록자가 번호를 받는 첫 경로**다(설계 §2·§8).
     if (doneRegNo) {

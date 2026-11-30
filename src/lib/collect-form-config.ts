@@ -336,9 +336,15 @@ export const DEFAULT_EMAIL_CALLOUT = {
   body: "to check in and enter the event.",
 } as const;
 
-/** 등록 저장 직후 보내는 거래성 확인 메일. API 키·발신 주소는 서버 환경변수에만 둔다. */
-export interface CollectConfirmationEmail {
+export type CollectEmailDelivery = {
   enabled: boolean;
+  approval: "off" | "all" | "types";
+  approvalTypes: string[];
+  sender: string;
+};
+
+/** 거래성 확인 메일. 발송 권한은 서버에서 검증한다. */
+export interface CollectConfirmationEmail extends CollectEmailDelivery {
   subject: Localized;
   heading: Localized;
   /** 줄바꿈을 보존해 본문 첫머리에 표시한다. */
@@ -473,7 +479,7 @@ export const EMPTY_FORM_CONFIG: CollectFormConfig = {
   },
   completion: { redirectUrlTemplate: "", showQr: true },
   confirmationEmail: {
-    enabled: false,
+    enabled: false, approval: "off", approvalTypes: [], sender: "",
     subject: {},
     heading: {},
     body: {},
@@ -792,6 +798,10 @@ export function normalizeCollectForm(raw: unknown): CollectFormConfig {
     },
     confirmationEmail: {
       enabled: confirmationEmailRaw.enabled === true,
+      approval: confirmationEmailRaw.approval === "all" || confirmationEmailRaw.approval === "types" ? confirmationEmailRaw.approval : "off",
+      approvalTypes: Array.isArray(confirmationEmailRaw.approvalTypes)
+        ? [...new Set(confirmationEmailRaw.approvalTypes.map(str).map((value) => value.trim()).filter(Boolean))].slice(0, 100) : [],
+      sender: str(confirmationEmailRaw.sender).trim().toLowerCase(),
       subject: toLocalized(confirmationEmailRaw.subject, locale),
       heading: toLocalized(confirmationEmailRaw.heading, locale),
       body: toLocalized(confirmationEmailRaw.body, locale),
@@ -950,13 +960,11 @@ export function resolveRegistrationPhase(
 
 /** 새 등록의 entryChannel — 일정이 켜져 있고 현장등록 창 안이면 "onsite", 아니면 "online"(예전 그대로). */
 /**
- * 저장할 폼 정의 — 등록 시간(schedule)·폼 언어(defaultLocale)는 "기본 정보" 탭이 혼자 소유한다.
- * formConfig(폼 빌더가 통째로 보냄)가 와도 두 값은 DB 값을 지키고, 각자의 키가 올 때만 바꾼다
- * (빌더가 열릴 때 들고 온 낡은 값으로 덮으면 기본 정보에서 바꾼 게 되돌아간다).
- * 둘 다 없으면 undefined(폼 정의를 건드리지 않는다).
+ * 기본 정보에서 소유하는 등록 시간·폼 언어·메일 발송 설정은 전용 PATCH 키로만 바꾼다.
+ * 폼 빌더가 처음 읽은 formConfig를 나중에 보내도 기본 정보에서 바꾼 값을 유지한다.
  */
-export function mergeFormConfigUpdate(currentRaw: unknown, formConfig: unknown, schedule: unknown, locale?: unknown, referral?: unknown): CollectFormConfig | undefined {
-  if (formConfig === undefined && schedule === undefined && locale === undefined && referral === undefined) return undefined;
+export function mergeFormConfigUpdate(currentRaw: unknown, formConfig: unknown, schedule: unknown, locale?: unknown, referral?: unknown, delivery?: CollectEmailDelivery): CollectFormConfig | undefined {
+  if (formConfig === undefined && schedule === undefined && locale === undefined && referral === undefined && delivery === undefined) return undefined;
   const current = normalizeCollectForm(currentRaw);
   const base = formConfig !== undefined ? normalizeCollectForm(formConfig) : current;
   return {
@@ -967,6 +975,12 @@ export function mergeFormConfigUpdate(currentRaw: unknown, formConfig: unknown, 
     defaultLocale: isFormLocale(locale) ? locale : current.defaultLocale,
     // 추천 설정도 "추천" 탭이 혼자 소유한다 — 빌더가 통째로 보낸 formConfig 의 값은 쓰지 않는다.
     referral: referral !== undefined ? normalizeCollectForm({ ...base, referral }).referral : current.referral,
+    confirmationEmail: {
+      ...base.confirmationEmail,
+      enabled: current.confirmationEmail.enabled,
+      approval: current.confirmationEmail.approval, approvalTypes: current.confirmationEmail.approvalTypes,
+      sender: current.confirmationEmail.sender, ...delivery,
+    },
   };
 }
 
@@ -1053,6 +1067,17 @@ export function visibleFields(config: CollectFormConfig, values: Record<string, 
 export function canonicalBranchValue(config: CollectFormConfig, chosen: string): string {
   if (!config.branch.enabled || !chosen) return chosen;
   return resolveBranchGroup(config, chosen)?.value ?? chosen;
+}
+
+export const COLLECT_AWAITING_APPROVAL = "awaiting_approval";
+
+export function collectNeedsApproval(config: CollectFormConfig, data: Record<string, unknown>) {
+  const { enabled, approval, approvalTypes } = config.confirmationEmail;
+  if (!enabled || approval === "off") return false;
+  if (approval === "all" || !config.branch.enabled || !approvalTypes.length ||
+      approvalTypes.some((type) => !config.branch.groups.some(({ value }) => value === type))) return true;
+  const chosen = data[config.branch.fieldKey];
+  return typeof chosen !== "string" || !chosen.trim() || approvalTypes.includes(canonicalBranchValue(config, chosen));
 }
 
 const COMPANION_FIELD_PATTERNS = [

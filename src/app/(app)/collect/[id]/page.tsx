@@ -120,6 +120,7 @@ interface CollectRecord {
   data: Record<string, string>;
   /** 빌더형에만 있다 — 현장 입장의 열쇠이므로 목록에서 대조할 수 있어야 한다(§9.1·§12). */
   registrationNo?: string | null;
+  emailStatus?: string | null;
   /** 현장 체크인 요약 — 한 번이라도 스캔된 레코드에만 온다. */
   attendance?: RecordAttendance | null;
   checkIn?: { firstAt: string; lastAt: string; count: number; days?: string[] };
@@ -1689,7 +1690,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                           <td className={`px-4 py-3 text-xs text-muted-foreground whitespace-nowrap sticky left-10 z-[1] shadow-[1px_0_0_0_hsl(var(--border))] ${selectedIds.has(record.id) ? "bg-violet-500/5" : "bg-background group-hover:bg-secondary/30"}`}>{timeStr(record.createdAt)}</td>
                           {source.mode === "builder" && (
                             <td className="px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                              {record.registrationNo ?? "-"}
+                              {record.emailStatus === "awaiting_approval" ? <span className="text-amber-700 dark:text-amber-400">승인 대기</span> : record.registrationNo ?? "-"}
                             </td>
                           )}
                           {showCheckinCol && (
@@ -2783,6 +2784,8 @@ function activityLabel(action: string): { label: string; color: string } {
     case "source.preview_token_regenerated": return { label: "미리보기 링크 재발급", color: "bg-amber-500" };
     case "record.created":         return { label: "레코드 생성",        color: "bg-emerald-500" };
     case "record.updated":         return { label: "레코드 편집",        color: "bg-blue-500" };
+    case "record.approved":        return { label: "등록 승인",          color: "bg-emerald-500" };
+    case "record.confirmation_retry": return { label: "확정 메일 재발송", color: "bg-blue-500" };
     case "record.deleted":         return { label: "레코드 삭제",        color: "bg-red-500" };
     case "records.bulk_deleted":   return { label: "레코드 일괄 삭제",   color: "bg-red-500" };
     case "records.imported":       return { label: "데이터 가져오기",    color: "bg-violet-500" };

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_FORM_CONFIG,
   canonicalBranchValue,
+  collectNeedsApproval,
+  mergeFormConfigUpdate,
   localize,
   normalizeCollectForm,
   resolveRegistrationStatus,
@@ -180,6 +182,21 @@ describe("normalizeCollectForm — 어떤 쓰레기가 와도 던지지 않는�
       showQr: false,
       includeEventInfo: false,
     });
+  });
+
+  it("구분별 승인과 다국어 선택지를 처리하고 양식 편집으로 발송 설정을 덮지 않는다", () => {
+    const settings = { enabled: true, approval: "types" as const, approvalTypes: ["Buyer"], sender: "expo@example.com" };
+    const form = {
+      fields: [{ key: "type", type: "select", options: [{ en: "Buyer", ko: "바이어" }, { en: "General", ko: "일반" }] }],
+      branch: { enabled: true, fieldKey: "type", groups: [{ value: "Buyer", fields: [] }, { value: "General", fields: [] }] },
+      confirmationEmail: settings,
+    };
+    const merged = mergeFormConfigUpdate(form, { ...form, confirmationEmail: { enabled: false, subject: "New" } }, undefined)!;
+    expect(merged.confirmationEmail).toMatchObject(settings);
+    expect(collectNeedsApproval(merged, { type: "바이어" })).toBe(true);
+    expect(collectNeedsApproval(merged, { type: "일반" })).toBe(false);
+    expect(collectNeedsApproval(cfg({ ...form, branch: { enabled: false } }), { type: "일반" })).toBe(true);
+    expect(collectNeedsApproval(cfg({ ...form, confirmationEmail: { enabled: true } }), { type: "Buyer" })).toBe(false);
   });
 
   it("국가 코드는 2글자만 — 아니면 기본값 US", () => {

@@ -14,6 +14,8 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   "source.script_regenerated": "수집 스크립트 재생성",
   "record.created": "레코드 생성",
   "record.updated": "레코드 수정",
+  "record.approved": "등록 승인",
+  "record.confirmation_retry": "확정 메일 재발송",
   "record.deleted": "레코드 삭제",
   "records.bulk_deleted": "레코드 대량 삭제",
   "records.imported": "레코드 가져오기",

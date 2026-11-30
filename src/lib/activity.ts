@@ -9,6 +9,8 @@ export type ActivityAction =
   | "source.preview_token_regenerated"
   | "record.created"
   | "record.updated"
+  | "record.approved"
+  | "record.confirmation_retry"
   | "record.deleted"
   | "records.bulk_deleted"
   | "records.imported"

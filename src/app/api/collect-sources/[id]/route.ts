@@ -4,7 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { collectColumnsFor } from "@/lib/collect-columns";
 import { logActivity } from "@/lib/activity";
-import { isFormLocale, mergeFormConfigUpdate, normalizeCollectForm } from "@/lib/collect-form-config";
+import { isFormLocale, mergeFormConfigUpdate, normalizeCollectForm, type CollectEmailDelivery } from "@/lib/collect-form-config";
+import { collectSenderDomains, isCollectAccountWorkspace } from "@/lib/collect-sender-domains";
+import { collectSenderAllowed } from "@/lib/collect-send-confirmation";
 import { backfillEmailNormalized } from "@/lib/collect-email-backfill";
 
 /**
@@ -45,14 +47,21 @@ async function getSourceWithAuth(id: string, userId: string, requireAdmin = fals
   return { source, membership };
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
 
-  const result = await getSourceWithAuth(id, user.id);
+  const senderDomains = new URL(request.url).searchParams.has("senderDomains");
+  const result = await getSourceWithAuth(id, user.id, senderDomains);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (senderDomains) {
+    if (result.source.deletedAt || result.source.mode !== "builder") {
+      return NextResponse.json({ error: "등록 폼을 찾을 수 없어요." }, { status: 404 });
+    }
+    return NextResponse.json(await collectSenderDomains(result.source.workspaceId), { headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const source = await prisma.collectSource.findUnique({
     where: { id },
@@ -220,7 +229,37 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({error:"빌더 유형은 새 등록 폼을 만들 때 선택하세요"},{status:400});
     }
   }
-  const nextFormConfig = mergeFormConfigUpdate(result.source.formConfig, body.formConfig, body.registrationSchedule, body.formLocale, body.referral);
+  let delivery: CollectEmailDelivery | undefined;
+  if (body.emailDelivery !== undefined) {
+    const value = body.emailDelivery as Partial<CollectEmailDelivery> | null;
+    if (result.source.mode !== "builder" || !value || typeof value.enabled !== "boolean" ||
+      (value.approval !== "off" && value.approval !== "all" && value.approval !== "types") ||
+      typeof value.sender !== "string" || !Array.isArray(value.approvalTypes) ||
+      value.approvalTypes.length > 100 || value.approvalTypes.some((type) => typeof type !== "string")) {
+      return NextResponse.json({ error: "발송 설정을 확인해 주세요." }, { status: 400 });
+    }
+    const config = normalizeCollectForm(result.source.formConfig);
+    const sender = value.sender.trim().toLowerCase();
+    if (sender && !collectSenderAllowed(sender, result.source.workspaceId)) {
+      return NextResponse.json({ error: "이 워크스페이스에 등록된 발신 도메인의 주소를 입력해 주세요." }, { status: 400 });
+    }
+    if (sender && sender !== config.confirmationEmail.sender && isCollectAccountWorkspace(result.source.workspaceId)) {
+      const verified = await collectSenderDomains(result.source.workspaceId);
+      if (verified.state !== "ready" || !verified.domains.includes(sender.split("@")[1])) {
+        return NextResponse.json({ error: "Resend에서 발송이 인증된 도메인을 선택해 주세요." }, { status: 400 });
+      }
+    }
+    if (value.enabled && value.approval === "types" && (!config.branch.enabled || !value.approvalTypes.length ||
+      value.approvalTypes.some((type) => !config.branch.groups.some(({ value }) => value === type)))) {
+      return NextResponse.json({ error: "승인이 필요한 등록 유형을 선택해 주세요." }, { status: 400 });
+    }
+    const fields = [...config.fields, ...(config.branch.enabled ? config.branch.groups.flatMap(({ fields }) => fields) : [])];
+    if (value.enabled && value.approval !== "off" && !fields.some(({ enabled, type }) => enabled && type === "email")) {
+      return NextResponse.json({ error: "승인 후 메일을 보내려면 등록 폼에 이메일 항목을 추가해 주세요." }, { status: 400 });
+    }
+    delivery = { enabled: value.enabled, approval: value.approval, approvalTypes: [...new Set(value.approvalTypes)], sender };
+  }
+  const nextFormConfig = mergeFormConfigUpdate(result.source.formConfig, body.formConfig, body.registrationSchedule, body.formLocale, body.referral, delivery);
 
   const source = await prisma.collectSource.update({
     where: { id },

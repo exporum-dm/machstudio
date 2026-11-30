@@ -1,14 +1,18 @@
 import { recordAttendance } from "@/lib/collect-record-attendance";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import type { CollectSource } from "@/generated/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
-import { collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
+import { COLLECT_AWAITING_APPROVAL, collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
 import { isBuilderSource } from "@/lib/collect-columns";
 import { normalizeEmail, primaryFieldKey } from "@/lib/collect-submit";
 import { toE164 } from "@/lib/collect-phone";
+import { generateRegistrationNo } from "@/lib/collect-registration-no";
+import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
+import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
 
-async function authorize(id: string, requireAdmin = false) {
+async function authorize(id: string, requireAdmin = false): Promise<{ error: NextResponse } | { source: CollectSource; userId: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: NextResponse.json({ error: "인증 필요" }, { status: 401 }) };
@@ -64,6 +68,62 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     record: { ...record, attendance, checkIns, checkinTimezone: auth.source.checkinTimezone ?? "Asia/Seoul" },
     formLocales,
   });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string; recordId: string }> }) {
+  const { id, recordId } = await params;
+  const auth = await authorize(id, true);
+  if ("error" in auth) return auth.error;
+  if (auth.source.deletedAt || !isBuilderSource(auth.source)) return NextResponse.json({ error: "승인할 등록을 찾을 수 없어요." }, { status: 404 });
+  const record = await prisma.collectRecord.findFirst({ where: { id: recordId, sourceId: id } });
+  if (!record) return NextResponse.json({ error: "승인할 등록을 찾을 수 없어요." }, { status: 404 });
+
+  const action = (await request.json().catch(() => null))?.action;
+  const retry = action === "retryConfirmation";
+  if (action !== "approve" && !retry) return NextResponse.json({ error: "요청을 확인해 주세요." }, { status: 400 });
+  const expected = retry ? ["failed", "skipped"] : [COLLECT_AWAITING_APPROVAL];
+  if (!record.emailStatus || !expected.includes(record.emailStatus) || Boolean(record.registrationNo) !== retry) {
+    return NextResponse.json({ error: "이미 처리됐거나 이 상태에서는 처리할 수 없어요." }, { status: 409 });
+  }
+  if (!record.emailNormalized) return NextResponse.json({ error: "신청자 이메일을 먼저 확인해 주세요." }, { status: 400 });
+
+  const config = normalizeCollectForm(auth.source.formConfig);
+  const where = { id: recordId, sourceId: id, registrationNo: record.registrationNo, emailStatus: record.emailStatus, emailNormalized: record.emailNormalized };
+  let registrationNo = record.registrationNo;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      registrationNo = await prisma.$transaction(async (tx) => {
+        const number = record.registrationNo ?? (config.builderVariant === "domestic"
+          ? await nextDomesticRegistrationNo(tx, config.registrationPrefix) : generateRegistrationNo());
+        const updated = await tx.collectRecord.updateMany({ where, data: { registrationNo: number, emailStatus: "pending", emailError: null } });
+        if (!updated.count) throw new Error("approval-conflict");
+        return number;
+      });
+      break;
+    } catch (error) {
+      if (error instanceof Error && error.message === "approval-conflict") {
+        return NextResponse.json({ error: "다른 운영자가 먼저 처리했어요. 새로고침해 주세요." }, { status: 409 });
+      }
+      if (typeof error === "object" && error && "code" in error && error.code === "P2002" && attempt < 4) continue;
+      return NextResponse.json({ error: "승인을 처리하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 503 });
+    }
+  }
+  if (!registrationNo) return NextResponse.json({ error: "등록번호를 발급하지 못했어요." }, { status: 503 });
+  const number = registrationNo;
+  const email = record.emailNormalized;
+  after(async () => {
+    await Promise.allSettled([
+      deliverCollectConfirmation({
+        recordId, email, workspaceId: auth.source.workspaceId, config, sourceName: auth.source.name,
+        locale: record.locale ?? config.defaultLocale, registrationNo: number, data: (record.data ?? {}) as Record<string, unknown>,
+      }),
+      logActivity({
+        workspaceId: auth.source.workspaceId, sourceId: id, userId: auth.userId,
+        action: retry ? "record.confirmation_retry" : "record.approved", meta: { recordId },
+      }),
+    ]);
+  });
+  return NextResponse.json({ registrationNo: number, emailStatus: "pending" });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; recordId: string }> }) {
