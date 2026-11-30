@@ -32,9 +32,11 @@ const source = {
   isActive: true, mode: "builder", deletedAt: null, allowedOrigins: [],
   formConfig: {
     defaultLocale: "ko",
-    fields: [{ key: "email", type: "email", required: true }, { key: "type", type: "select", options: ["일반", "바이어"], required: true }],
+    fields: [{ key: "email", type: "email", required: true }, { key: "type", type: "select", options: ["일반", "바이어", "스태프"], required: true }],
     branch: { enabled: true, fieldKey: "type", groups: [{ value: "바이어", fields: [] }] },
-    confirmationEmail: { enabled: true, approval: "types", approvalTypes: ["바이어"], showQr: false },
+    confirmationEmail: { enabled: true, showQr: false, timingByType: [
+      { value: "일반", timing: "immediate" }, { value: "바이어", timing: "approval" }, { value: "스태프", timing: "disabled" },
+    ] },
   },
 };
 const request = (body: unknown) => new Request("https://local.test/", { method: "POST", body: JSON.stringify(body) });
@@ -89,4 +91,16 @@ it("continues to send a confirmation immediately for a general registration", as
   expect((await response.json()).registrationNo).toBe("123456789");
   await test.after.shift()?.();
   expect(test.send).toHaveBeenCalledWith(expect.objectContaining({ to: "general@example.com" }));
+});
+
+it("issues a registration number without mailing for a disabled type", async () => {
+  test.records.create.mockResolvedValue({ id: "staff", registrationNo: "123456789" });
+  const response = await submit(request({ values: { email: "staff@example.com", type: "스태프" }, consent: { privacy: true } }), {
+    params: Promise.resolve({ id: source.id }),
+  });
+  expect(response.status).toBe(201);
+  expect((await response.json()).registrationNo).toBe("123456789");
+  expect(test.records.create).toHaveBeenCalledWith({ data: expect.objectContaining({ emailStatus: null }) });
+  await test.after.shift()?.();
+  expect(test.send).not.toHaveBeenCalled();
 });

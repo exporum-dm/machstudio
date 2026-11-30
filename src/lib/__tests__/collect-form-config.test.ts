@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_FORM_CONFIG,
   canonicalBranchValue,
+  collectEmailTiming,
+  collectEmailTypes,
   collectNeedsApproval,
   mergeFormConfigUpdate,
   localize,
@@ -197,6 +199,29 @@ describe("normalizeCollectForm — 어떤 쓰레기가 와도 던지지 않는�
     expect(collectNeedsApproval(merged, { type: "일반" })).toBe(false);
     expect(collectNeedsApproval(cfg({ ...form, branch: { enabled: false } }), { type: "일반" })).toBe(true);
     expect(collectNeedsApproval(cfg({ ...form, confirmationEmail: { enabled: true } }), { type: "Buyer" })).toBe(false);
+  });
+
+  it("sets delivery separately for each translated option, including options without extra questions", () => {
+    const form = cfg({
+      defaultLocale: "ko",
+      fields: [{ key: "type", type: "select", options: [
+        { en: "Buyer", ko: "바이어" }, { en: "General", ko: "일반" }, { en: "Staff", ko: "스태프" },
+      ] }],
+      branch: { enabled: true, fieldKey: "type", groups: [{ value: "Buyer", fields: [] }] },
+      confirmationEmail: { enabled: true, timingByType: [
+        { value: "Buyer", timing: "approval" }, { value: "General", timing: "immediate" }, { value: "Staff", timing: "disabled" },
+      ] },
+    });
+    expect(collectEmailTypes(form)).toEqual([
+      { value: "Buyer", label: "바이어" }, { value: "General", label: "일반" }, { value: "Staff", label: "스태프" },
+    ]);
+    expect(collectEmailTiming({ ...form, defaultLocale: "en" }, { type: "일반" })).toBe("immediate");
+    expect(collectEmailTiming(form, { type: "바이어" })).toBe("approval");
+    expect(collectEmailTiming(form, { type: "General" })).toBe("immediate");
+    expect(collectEmailTiming(form, { type: "Staff" })).toBe("disabled");
+    expect(collectEmailTiming(form, {})).toBe("approval");
+    expect(mergeFormConfigUpdate(form, { confirmationEmail: { timingByType: [] } }, undefined)?.confirmationEmail.timingByType)
+      .toEqual(form.confirmationEmail.timingByType);
   });
 
   it("국가 코드는 2글자만 — 아니면 기본값 US", () => {
