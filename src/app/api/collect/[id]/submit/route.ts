@@ -15,13 +15,11 @@ import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimitAsync } from "@/lib/ratelimit";
 import { fireWebhook } from "@/lib/webhook";
-import { normalizeCollectForm } from "@/lib/collect-form-config";
+import { COLLECT_AWAITING_APPROVAL, collectNeedsApproval, normalizeCollectForm } from "@/lib/collect-form-config";
 import { submissionInputFromBody, prepareBuilderSubmission } from "@/lib/collect-submit";
 import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
 import { generateRegistrationNo } from "@/lib/collect-registration-no";
-import { buildCollectConfirmationEmail } from "@/lib/collect-confirmation-email";
-import { sendEmail } from "@/lib/email";
-import { qrPngBuffer } from "@/lib/collect-qr";
+import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
 import { generateReferralCode, normalizeReferralCode } from "@/lib/collect-referral";
 
 function normalizeOrigin(s: string): string {
@@ -147,6 +145,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const p = prep.prepared;
+  const approvalPending = collectNeedsApproval(config, p.data);
+  if (approvalPending && !p.emailNormalized) {
+    return NextResponse.json({
+      error: "승인 결과를 받을 이메일을 입력해 주세요.",
+      ...(p.emailKey ? { issues: [{ key: p.emailKey, code: "required" }] } : {}),
+    }, { status: 400, headers });
+  }
   const utm = (body._utm ?? null) as Record<string, unknown> | null;
   const pick = (k: string) => (utm && typeof utm[k] === "string" ? (utm[k] as string) : null);
 
@@ -182,7 +187,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     referrer: request.headers.get("referer"),
     userAgent: request.headers.get("user-agent"),
     ip: ip === "unknown" ? null : ip,
-    emailStatus: config.confirmationEmail.enabled
+    emailStatus: approvalPending ? COLLECT_AWAITING_APPROVAL : config.confirmationEmail.enabled
       ? (p.emailNormalized ? "pending" : "missing_recipient")
       : null,
   };
@@ -208,11 +213,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     : null;
   let shareCode = referral ? generateReferralCode() : null;
 
-  let registrationNo = p.registrationNo;
+  let registrationNo = approvalPending ? null : p.registrationNo;
   let recordId: string | null = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const record = config.builderVariant === "domestic"
+      const record = !approvalPending && config.builderVariant === "domestic"
         ? await prisma.$transaction(async tx => {
             const nextNo = await nextDomesticRegistrationNo(tx, config.registrationPrefix);
             return tx.collectRecord.create({ data: { ...base, registrationNo: nextNo, shareCode, referredById: referrer?.id ?? null } });
@@ -241,7 +246,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           );
         }
       }
-      registrationNo = generateRegistrationNo();
+      if (!approvalPending) registrationNo = generateRegistrationNo();
       if (shareCode) shareCode = generateReferralCode();
     }
   }
@@ -258,57 +263,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
    * 파트너 시스템과 담당자에게는 아무것도 안 가는, 알아채기 어려운 실패다.
    */
   after(async () => {
-    if (config.confirmationEmail.enabled && p.emailNormalized && registrationNo) {
-      try {
-        // 같은 후처리가 재진입해도 pending 한 작업 하나만 발송권을 얻는다.
-        const claimed = await prisma.collectRecord.updateMany({
-          where: { id: committedRecordId, emailStatus: "pending" },
-          data: { emailStatus: "sending", emailError: null },
-        });
-        if (claimed.count === 1) {
-          const message = buildCollectConfirmationEmail({
-            config,
-            sourceName: source.name,
-            locale: p.locale,
-            registrationNo,
-            data: p.data,
-          });
-          const attachments = config.confirmationEmail.showQr
-            ? [{
-                content: (await qrPngBuffer(registrationNo)).toString("base64"),
-                filename: `Korea-Expo-registration-${registrationNo}.png`,
-                contentId: message.qrContentId,
-              }]
-            : undefined;
-          const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.confirmationEmail.replyTo)
-            ? config.confirmationEmail.replyTo
-            : undefined;
-          const result = await sendEmail({
-            to: p.emailNormalized,
-            subject: message.subject,
-            html: message.html,
-            replyTo,
-            idempotencyKey: `collect-confirmation/${committedRecordId}`,
-            attachments,
-          });
-          await prisma.collectRecord.update({
-            where: { id: committedRecordId },
-            data: result.sent
-              ? { emailStatus: "sent", emailSentAt: new Date(), emailError: null }
-              : {
-                  emailStatus: result.skipped ? "skipped" : "failed",
-                  emailError: (result.error || "RESEND_API_KEY is not configured").slice(0, 500),
-                },
-          });
-        }
-      } catch (e) {
-        const error = e instanceof Error ? e.message : "confirmation email failed";
-        console.warn("[collect-confirmation-email] failed:", error);
-        await prisma.collectRecord.update({
-          where: { id: committedRecordId },
-          data: { emailStatus: "failed", emailError: error.slice(0, 500) },
-        }).catch(() => undefined);
-      }
+    if (!approvalPending && config.confirmationEmail.enabled && p.emailNormalized && registrationNo) {
+      await deliverCollectConfirmation({
+        recordId: committedRecordId, email: p.emailNormalized, workspaceId: source.workspaceId,
+        config, sourceName: source.name, locale: p.locale, registrationNo, data: p.data,
+      }).catch((error) => console.warn("[collect-confirmation-email] failed:", error));
     }
 
     if (source.webhookUrl) {
@@ -318,6 +277,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       sourceName: source.name,
       recordId: committedRecordId,
         registrationNo,
+        ...(approvalPending ? { approvalPending: true } : {}),
         data: p.data,
         createdAt: new Date().toISOString(),
       });
@@ -350,5 +310,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
    * **등록번호를 그대로 쓰지 않는다** — 그 값은 입장에 쓰이는데 광고 플랫폼과 브라우저
    * 기록에 남게 되기 때문이다(§8 "{regNo}는 URL에 넣지 않기를 권한다").
    */
+  if (approvalPending) return NextResponse.json({ ok: true, approvalPending: true, rid: recordId }, { status: 201, headers });
   return NextResponse.json({ ok: true, registrationNo, rid: recordId, ...(shareCode ? { shareCode } : {}), ...(config.builderVariant === "domestic" ? { ticketKey: recordId } : {}) }, { status: 201, headers });
 }

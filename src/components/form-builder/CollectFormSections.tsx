@@ -616,16 +616,8 @@ export function CollectFormSections({
       {/* ── 자동 확인 메일 ───────────────────────────────────────── */}
       <Block
         title="자동 확인 메일"
-        desc="등록이 저장된 뒤 QR·등록번호가 담긴 메일을 보내요. API 키와 발신 주소는 Vercel에서 관리합니다."
-        right={(
-          <Switch
-            checked={confirmationEmail.enabled}
-            onChange={(enabled) => patch({ confirmationEmail: { ...confirmationEmail, enabled } })}
-            label="자동 확인 메일 사용"
-          />
-        )}
+        desc="확정 메일의 내용과 답장 주소를 편집해요. 발송 시점과 보내는 주소는 기본 정보에서 설정해요."
       >
-        {confirmationEmail.enabled ? (
           <>
             {!hasEmailField && (
               <p className="flex items-start gap-1.5 text-[11px] text-amber-600">
@@ -733,14 +725,9 @@ export function CollectFormSections({
               비워 두면 이메일 하단에 해당 링크를 그리지 않아요. 계정 팔로우를 메일에서만 안내하고 싶을 때 씁니다.
             </p>
             <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-              발신 주소는 서버의 <code className="font-mono">EMAIL_FROM</code>을 사용해요. 이메일에만 넣을 추가 안내는 안내 블록의 위치를 ‘이메일’로 선택하세요.
+              이메일에만 넣을 추가 안내는 안내 블록의 위치를 ‘이메일’로 선택하세요.
             </p>
           </>
-        ) : (
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            지금은 등록만 저장하고 참가자에게 메일을 보내지 않아요.
-          </p>
-        )}
       </Block>
 
       {/* ── 등록 확인 ─────────────────────────────────────────────── */}

@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { COLLECT_AWAITING_APPROVAL } from "@/lib/collect-form-config";
 import { AttendanceDetails } from "./AttendanceDisplay";
 import type { RecordAttendance } from "@/lib/collect-record-attendance";
 
@@ -26,6 +28,8 @@ interface CollectRecord {
   id: string;
   data: Record<string, string>;
   registrationNo: string | null;
+  emailStatus?: string | null;
+  emailError?: string | null;
   utmSource: string | null;
   utmMedium: string | null;
   utmCampaign: string | null;
@@ -120,6 +124,29 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
     }
   };
 
+  const handleApproval = async (retry: boolean) => {
+    if (!(await confirm({
+      title: retry ? "등록 확정 메일을 다시 보낼까요?" : "이 등록을 승인할까요?",
+      description: "신청자가 제출한 이메일 주소로 등록 확정 메일을 보내요.",
+      confirmLabel: retry ? "다시 보내기" : "승인하고 발송",
+    }))) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/collect-sources/${sourceId}/records/${recordId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: retry ? "retryConfirmation" : "approve" }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error ?? "처리하지 못했어요."); return; }
+      setRecord((current) => current && { ...current, registrationNo: data.registrationNo, emailStatus: data.emailStatus, emailError: null });
+      toast.success("확정 메일 발송을 시작했어요.");
+      onChanged();
+    } catch {
+      toast.error("연결을 확인하고 다시 시도해 주세요.");
+    } finally { setSaving(false); }
+  };
+
   const handleDelete = async () => {
     if (!(await confirm({ title: "레코드를 삭제할까요?", description: "되돌릴 수 없어요.", confirmLabel: "삭제", tone: "danger" }))) return;
     const res = await fetch(`/api/collect-sources/${sourceId}/records/${recordId}`, { method: "DELETE" });
@@ -205,6 +232,20 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
             <div className="flex items-center justify-center py-16"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
           ) : record ? (
             <>
+              {record.emailStatus && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 p-3">
+                <div>
+                  <p className="text-sm font-medium">
+                    {record.emailStatus === COLLECT_AWAITING_APPROVAL ? "등록 승인 대기" :
+                      record.emailStatus === "sent" ? "확정 메일 발송 완료" :
+                      record.emailStatus === "failed" || record.emailStatus === "skipped" ? "확정 메일 발송 실패" :
+                      record.emailStatus === "missing_recipient" ? "확정 메일 수신 주소 없음" : "확정 메일 발송 중"}
+                  </p>
+                  {record.emailError && <p className="text-xs text-muted-foreground break-words">{record.emailError}</p>}
+                </div>
+                {record.emailStatus === COLLECT_AWAITING_APPROVAL && <Button size="sm" disabled={saving || editing} onClick={() => void handleApproval(false)}>승인하고 발송</Button>}
+                {(record.emailStatus === "failed" || record.emailStatus === "skipped") && record.registrationNo &&
+                  <Button size="sm" variant="outline" disabled={saving || editing} onClick={() => void handleApproval(true)}>다시 보내기</Button>}
+              </div>}
               <AttendanceDetails attendance={record.attendance} timezone={record.checkinTimezone ?? "Asia/Seoul"} />
               <div className="space-y-2">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">필드</p>
