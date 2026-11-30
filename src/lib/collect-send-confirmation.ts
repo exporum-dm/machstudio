@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
 import { buildCollectConfirmationEmail } from "@/lib/collect-confirmation-email";
+import { isCollectAccountWorkspace, configuredSenderDomains } from "@/lib/collect-sender-domains";
 import { qrPngBuffer } from "@/lib/collect-qr";
 
 const address = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -12,10 +13,7 @@ export function collectSenderAllowed(sender: string, workspaceId: string) {
   const fallback = process.env.EMAIL_FROM || "webinar@mach.studio";
   const domain = sender.split("@")[1].toLowerCase();
   if (sender.toLowerCase() === fallback.replace(/.*</, "").replace(/>.*$/, "").trim().toLowerCase()) return true;
-  try {
-    const domains: unknown = JSON.parse(process.env.COLLECT_EMAIL_SENDER_DOMAINS || "{}")[workspaceId];
-    return Array.isArray(domains) && domains.some((allowed) => typeof allowed === "string" && allowed.toLowerCase() === domain);
-  } catch { return false; }
+  return isCollectAccountWorkspace(workspaceId) || configuredSenderDomains(workspaceId).includes(domain);
 }
 
 export async function deliverCollectConfirmation(input: Parameters<typeof buildCollectConfirmationEmail>[0] & {

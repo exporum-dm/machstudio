@@ -1,5 +1,6 @@
 import { recordAttendance } from "@/lib/collect-record-attendance";
 import { NextResponse, after } from "next/server";
+import type { CollectSource } from "@/generated/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
@@ -11,7 +12,7 @@ import { generateRegistrationNo } from "@/lib/collect-registration-no";
 import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
 import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
 
-async function authorize(id: string, requireAdmin = false) {
+async function authorize(id: string, requireAdmin = false): Promise<{ error: NextResponse } | { source: CollectSource; userId: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: NextResponse.json({ error: "인증 필요" }, { status: 401 }) };
