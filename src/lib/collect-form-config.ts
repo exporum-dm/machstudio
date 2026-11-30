@@ -336,10 +336,15 @@ export const DEFAULT_EMAIL_CALLOUT = {
   body: "to check in and enter the event.",
 } as const;
 
+export const COLLECT_EMAIL_TIMINGS = ["disabled", "immediate", "approval"] as const;
+export type CollectEmailTiming = (typeof COLLECT_EMAIL_TIMINGS)[number];
+export type CollectEmailTypeTiming = { value: string; timing: CollectEmailTiming };
+
 export type CollectEmailDelivery = {
   enabled: boolean;
   approval: "off" | "all" | "types";
   approvalTypes: string[];
+  timingByType?: CollectEmailTypeTiming[];
   sender: string;
 };
 
@@ -479,7 +484,7 @@ export const EMPTY_FORM_CONFIG: CollectFormConfig = {
   },
   completion: { redirectUrlTemplate: "", showQr: true },
   confirmationEmail: {
-    enabled: false, approval: "off", approvalTypes: [], sender: "",
+    enabled: false, approval: "off", approvalTypes: [], timingByType: [], sender: "",
     subject: {},
     heading: {},
     body: {},
@@ -801,6 +806,13 @@ export function normalizeCollectForm(raw: unknown): CollectFormConfig {
       approval: confirmationEmailRaw.approval === "all" || confirmationEmailRaw.approval === "types" ? confirmationEmailRaw.approval : "off",
       approvalTypes: Array.isArray(confirmationEmailRaw.approvalTypes)
         ? [...new Set(confirmationEmailRaw.approvalTypes.map(str).map((value) => value.trim()).filter(Boolean))].slice(0, 100) : [],
+      timingByType: Array.isArray(confirmationEmailRaw.timingByType)
+        ? confirmationEmailRaw.timingByType.slice(0, 100).flatMap((entry): CollectEmailTypeTiming[] => {
+            const item = obj(entry);
+            const value = str(item.value).trim();
+            const timing = item.timing;
+            return value && (timing === "disabled" || timing === "immediate" || timing === "approval") ? [{ value, timing }] : [];
+          }) : [],
       sender: str(confirmationEmailRaw.sender).trim().toLowerCase(),
       subject: toLocalized(confirmationEmailRaw.subject, locale),
       heading: toLocalized(confirmationEmailRaw.heading, locale),
@@ -979,7 +991,7 @@ export function mergeFormConfigUpdate(currentRaw: unknown, formConfig: unknown, 
       ...base.confirmationEmail,
       enabled: current.confirmationEmail.enabled,
       approval: current.confirmationEmail.approval, approvalTypes: current.confirmationEmail.approvalTypes,
-      sender: current.confirmationEmail.sender, ...delivery,
+      timingByType: current.confirmationEmail.timingByType ?? [], sender: current.confirmationEmail.sender, ...delivery,
     },
   };
 }
@@ -1071,13 +1083,40 @@ export function canonicalBranchValue(config: CollectFormConfig, chosen: string):
 
 export const COLLECT_AWAITING_APPROVAL = "awaiting_approval";
 
-export function collectNeedsApproval(config: CollectFormConfig, data: Record<string, unknown>) {
-  const { enabled, approval, approvalTypes } = config.confirmationEmail;
-  if (!enabled || approval === "off") return false;
-  if (approval === "all" || !config.branch.enabled || !approvalTypes.length ||
-      approvalTypes.some((type) => !config.branch.groups.some(({ value }) => value === type))) return true;
+function collectEmailOptionValue(config: CollectFormConfig, option: Localized) {
+  return canonicalBranchValue(config, localize(option, DEFAULT_LOCALE));
+}
+
+export function collectEmailTypes(config: CollectFormConfig) {
+  if (!config.branch.enabled) return [];
+  const field = config.fields.find((item) => item.enabled && item.key === config.branch.fieldKey);
+  const options = new Map<string, string>();
+  for (const option of field?.options ?? []) {
+    const value = collectEmailOptionValue(config, option);
+    if (value) options.set(value, localize(option, config.defaultLocale));
+  }
+  return [...options].map(([value, label]) => ({ value, label }));
+}
+
+export function collectEmailTiming(config: CollectFormConfig, data: Record<string, unknown>): CollectEmailTiming {
+  const { enabled, approval, approvalTypes, timingByType } = config.confirmationEmail;
   const chosen = data[config.branch.fieldKey];
-  return typeof chosen !== "string" || !chosen.trim() || approvalTypes.includes(canonicalBranchValue(config, chosen));
+  if (timingByType?.length) {
+    const field = config.branch.enabled && config.fields.find((item) => item.enabled && item.key === config.branch.fieldKey);
+    const option = field && typeof chosen === "string" && field.options.find((item) => Object.values(item).includes(chosen));
+    const match = option && timingByType.find((item) => item.value === collectEmailOptionValue(config, option));
+    // A missing or newly added choice can wait for review, but cannot opt into mail automatically.
+    return match ? match.timing : timingByType.some(({ timing }) => timing === "approval") ? "approval" : "disabled";
+  }
+  if (!enabled) return "disabled";
+  if (approval === "off") return "immediate";
+  if (approval === "all" || !config.branch.enabled || !approvalTypes.length ||
+      approvalTypes.some((type) => !config.branch.groups.some(({ value }) => value === type))) return "approval";
+  return typeof chosen !== "string" || !chosen.trim() || approvalTypes.includes(canonicalBranchValue(config, chosen)) ? "approval" : "immediate";
+}
+
+export function collectNeedsApproval(config: CollectFormConfig, data: Record<string, unknown>) {
+  return collectEmailTiming(config, data) === "approval";
 }
 
 const COMPANION_FIELD_PATTERNS = [

@@ -3,16 +3,20 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLS } from "@/components/ui/primitives";
-import { normalizeCollectForm, type CollectEmailDelivery } from "@/lib/collect-form-config";
+import { COLLECT_EMAIL_TIMINGS, collectEmailTiming, collectEmailTypes, normalizeCollectForm, type CollectEmailTiming } from "@/lib/collect-form-config";
+
+const timingLabels: Record<CollectEmailTiming, string> = {
+  disabled: "발송 안 함", immediate: "접수 즉시 발송", approval: "승인 후 발송",
+};
 
 export default function EmailDeliverySection({ sourceId, formConfig, onSaved }: {
   sourceId: string; formConfig: unknown; onSaved?: (config: unknown) => void;
 }) {
   const config = normalizeCollectForm(formConfig);
-  const [delivery, setDelivery] = useState<Omit<CollectEmailDelivery, "sender">>(() => {
-    const { enabled, approval, approvalTypes } = config.confirmationEmail;
-    return { enabled, approval, approvalTypes };
-  });
+  const types = collectEmailTypes(config);
+  const [mode, setMode] = useState(() => collectEmailTiming(config, {}));
+  const [typeTimings, setTypeTimings] = useState(() => new Map(types.map(({ value }) =>
+    [value, collectEmailTiming(config, { [config.branch.fieldKey]: value })])));
   const [savedLocal, savedDomain = ""] = config.confirmationEmail.sender.split("@");
   const [senderDomain, setSenderDomain] = useState(savedDomain);
   const [senderLocal, setSenderLocal] = useState(savedLocal);
@@ -22,8 +26,6 @@ export default function EmailDeliverySection({ sourceId, formConfig, onSaved }: 
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(false);
-  const groups = config.branch.enabled ? config.branch.groups : [];
-  const mode = !delivery.enabled ? "disabled" : delivery.approval === "off" ? "immediate" : "approval";
   useEffect(() => {
     const controller = new AbortController();
     void fetch(`/api/collect-sources/${sourceId}?senderDomains=1`, { signal: controller.signal, cache: "no-store" })
@@ -40,10 +42,6 @@ export default function EmailDeliverySection({ sourceId, formConfig, onSaved }: 
     return () => controller.abort();
   }, [sourceId, domainAttempt]);
 
-  const patch = (next: Partial<typeof delivery>) => {
-    setDelivery((current) => ({ ...current, ...next }));
-    setFeedback("");
-  };
 
   return <section className="grid gap-3">
     <div>
@@ -59,8 +57,8 @@ export default function EmailDeliverySection({ sourceId, formConfig, onSaved }: 
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ emailDelivery: {
-            ...delivery,
-            approval: mode === "approval" && groups.length === 0 ? "all" : delivery.approval,
+            enabled: mode !== "disabled", approval: mode === "approval" ? "all" : "off", approvalTypes: [],
+            timingByType: types.map(({ value }) => ({ value, timing: typeTimings.get(value) ?? "disabled" })),
             sender: senderDomain ? senderLocal.trim() + "@" + senderDomain : "",
           } }),
         });
@@ -73,32 +71,27 @@ export default function EmailDeliverySection({ sourceId, formConfig, onSaved }: 
         setFeedback("연결을 확인하고 다시 시도해 주세요.");
       } finally { setSaving(false); }
     }}>
-      <label className="grid gap-1.5 text-xs font-medium">발송 시점
+      {types.length > 0 ? <fieldset className="grid gap-2">
+        <legend className="mb-2 text-xs font-medium">등록 유형별 발송 시점</legend>
+        {types.map(({ value: type, label }) => <label key={type} className="grid min-w-0 items-center gap-1.5 rounded-lg bg-muted/40 px-3 py-2 text-sm font-medium sm:grid-cols-2">
+          <span className="break-words">{label}</span>
+          <select className={FIELD_CLS} aria-label={label + " 발송 시점"} value={typeTimings.get(type) ?? "disabled"}
+            onChange={(event) => {
+              const value = event.target.value as CollectEmailTiming;
+              setTypeTimings((current) => new Map(current).set(type, value));
+              setFeedback("");
+            }}>
+            {COLLECT_EMAIL_TIMINGS.map((timing) => <option key={timing} value={timing}>{timingLabels[timing]}</option>)}
+          </select>
+        </label>)}
+      </fieldset> : <label className="grid gap-1.5 text-xs font-medium">발송 시점
         <select className={FIELD_CLS} value={mode} onChange={(event) => {
-          const next = event.target.value;
-          patch({ enabled: next !== "disabled", approval: next === "approval" ? (delivery.approval === "types" ? "types" : "all") : "off" });
+          setMode(event.target.value as CollectEmailTiming);
+          setFeedback("");
         }}>
-          <option value="disabled">발송 안 함</option>
-          <option value="immediate">접수 즉시 발송</option>
-          <option value="approval">승인 후 발송</option>
+          {COLLECT_EMAIL_TIMINGS.map((timing) => <option key={timing} value={timing}>{timingLabels[timing]}</option>)}
         </select>
-      </label>
-      {mode === "approval" && groups.length > 0 && <fieldset className="grid gap-2">
-        <legend className="mb-1 text-xs font-medium">승인 대상</legend>
-        <select aria-label="승인 대상" className={FIELD_CLS} value={delivery.approval} onChange={(event) =>
-          patch({ approval: event.target.value === "types" ? "types" : "all" })}>
-          <option value="all">모든 등록 유형</option>
-          <option value="types">선택한 등록 유형만</option>
-        </select>
-        {delivery.approval === "types" && <div className="flex flex-wrap gap-3">{groups.map(({ value }) =>
-          <label key={value} className="flex items-baseline gap-1.5 text-sm">
-            <input type="checkbox" checked={delivery.approvalTypes.includes(value)} onChange={(event) =>
-              patch({ approvalTypes: event.target.checked ? [...delivery.approvalTypes, value] : delivery.approvalTypes.filter((type) => type !== value) })} />
-            {value}
-          </label>
-        )}</div>}
-        {delivery.approval === "types" && <p className="text-xs text-muted-foreground">선택하지 않은 유형은 접수하면 바로 메일을 보내요.</p>}
-      </fieldset>}
+      </label>}
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-xs font-medium">보내는 이메일 주소</legend>
         <div className="grid gap-2 sm:grid-cols-2">

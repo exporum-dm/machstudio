@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import InfoTab, { type VenueInfo } from "../InfoTab";
+import EmailDeliverySection from "../EmailDeliverySection";
 import { EMPTY_FORM_CONFIG } from "@/lib/collect-form-config";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -34,6 +35,32 @@ function type(input: HTMLInputElement, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
+
+it("saves a separate timing from each registration type row", async () => {
+  const formConfig = {
+    defaultLocale: "ko",
+    fields: [{ key: "type", type: "select", options: ["일반 사전등록", "바이어"] }],
+    branch: { enabled: true, fieldKey: "type", groups: [{ value: "바이어", fields: [] }] },
+  };
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PATCH"
+    ? Response.json({ source: { formConfig } }) : Response.json({ state: "ready", domains: [] }));
+  vi.stubGlobal("fetch", fetchMock);
+  await act(async () => { root.render(<EmailDeliverySection sourceId="source_1" formConfig={formConfig} />); });
+  const select = (name: string, value: string) => {
+    const field = container.querySelector<HTMLSelectElement>('[aria-label="' + name + ' 발송 시점"]')!;
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  act(() => {
+    select("일반 사전등록", "immediate");
+    select("바이어", "approval");
+  });
+  await act(async () => { container.querySelector<HTMLFormElement>("form")!.requestSubmit(); });
+  const saved = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(String(saved?.[1]?.body)).emailDelivery.timingByType).toEqual([
+    { value: "일반 사전등록", timing: "immediate" }, { value: "바이어", timing: "approval" },
+  ]);
+});
 
 describe("InfoTab autosave", () => {
   it("PATCH 성공 값을 상위 source 상태에도 반영한다", async () => {

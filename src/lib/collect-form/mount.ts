@@ -19,6 +19,7 @@ import {
   DEFAULT_LOCALE,
   REGISTRATION_STATUSES,
   canonicalBranchValue,
+  collectEmailTiming,
   collectNeedsApproval,
   companionTicketExtras,
   localize,
@@ -1407,7 +1408,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   function checkinCallout(): HTMLElement {
     return h("div", { class: "msf-callout" },
       h("div", { class: "msf-callout-title" }, COPY.checkinTitle),
-      config.confirmationEmail.enabled ? h("div", { class: "msf-callout-body" }, COPY.checkinBodyWithEmail) : null,
+      collectEmailTiming(config, values) === "immediate" ? h("div", { class: "msf-callout-body" }, COPY.checkinBodyWithEmail) : null,
     );
   }
 

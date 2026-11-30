@@ -15,7 +15,7 @@ import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimitAsync } from "@/lib/ratelimit";
 import { fireWebhook } from "@/lib/webhook";
-import { COLLECT_AWAITING_APPROVAL, collectNeedsApproval, normalizeCollectForm } from "@/lib/collect-form-config";
+import { COLLECT_AWAITING_APPROVAL, collectEmailTiming, normalizeCollectForm } from "@/lib/collect-form-config";
 import { submissionInputFromBody, prepareBuilderSubmission } from "@/lib/collect-submit";
 import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
 import { generateRegistrationNo } from "@/lib/collect-registration-no";
@@ -145,7 +145,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const p = prep.prepared;
-  const approvalPending = collectNeedsApproval(config, p.data);
+  const timing = collectEmailTiming(config, p.data);
+  const approvalPending = timing === "approval";
   if (approvalPending && !p.emailNormalized) {
     return NextResponse.json({
       error: "승인 결과를 받을 이메일을 입력해 주세요.",
@@ -187,7 +188,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     referrer: request.headers.get("referer"),
     userAgent: request.headers.get("user-agent"),
     ip: ip === "unknown" ? null : ip,
-    emailStatus: approvalPending ? COLLECT_AWAITING_APPROVAL : config.confirmationEmail.enabled
+    emailStatus: approvalPending ? COLLECT_AWAITING_APPROVAL : timing === "immediate"
       ? (p.emailNormalized ? "pending" : "missing_recipient")
       : null,
   };
@@ -263,7 +264,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
    * 파트너 시스템과 담당자에게는 아무것도 안 가는, 알아채기 어려운 실패다.
    */
   after(async () => {
-    if (!approvalPending && config.confirmationEmail.enabled && p.emailNormalized && registrationNo) {
+    if (timing === "immediate" && p.emailNormalized && registrationNo) {
       await deliverCollectConfirmation({
         recordId: committedRecordId, email: p.emailNormalized, workspaceId: source.workspaceId,
         config, sourceName: source.name, locale: p.locale, registrationNo, data: p.data,
