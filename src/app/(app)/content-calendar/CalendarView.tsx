@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarOff, Plus } from "lucide-react";
 import { FINISH, R, SELECTED_TEXT } from "@/components/ui/primitives";
-import { CONTENT_STATUSES, WEEKDAYS, compareItems, coversDay, dayLabel, groupByDay, isRange, monthGrid, monthKey, moveToDay, weekSpans } from "@/lib/content-calendar";
+import { CONTENT_STATUSES, WEEKDAYS, channelColor, compareItems, coversDay, dayLabel, groupByDay, isRange, monthGrid, monthKey, moveToDay, weekSpans } from "@/lib/content-calendar";
 import { holidayName } from "@/lib/business-days";
 import { CalendarChip, DRAG_TYPE, ItemCard, RANGE_BAR_ROW, RangeBar, StatusDot, type ViewProps } from "./parts";
 
@@ -106,13 +106,13 @@ export default function CalendarView({ items, month, today, projectName, project
                   <div className="hidden space-y-1 sm:block">
                     {lanes > 0 && <div aria-hidden style={{ height: lanes * RANGE_BAR_ROW - 4 }} />}
                     {list.map((item) => (
-                      <CalendarChip key={item.id} item={item} color={projectColor(item.projectId)} showProject={showProject} projectName={projectName(item.projectId)} onOpen={() => onOpen(item.id)} />
+                      <CalendarChip key={item.id} item={item} showProject={showProject} projectName={projectName(item.projectId)} onOpen={() => onOpen(item.id)} />
                     ))}
                   </div>
                   {/* 좁은 화면: 점 */}
                   {dots.length > 0 && (
                     <div className="flex flex-wrap items-center gap-0.5 sm:hidden" aria-label={`${dots.length}건`}>
-                      {dots.slice(0, 4).map((item) => <span key={item.id} aria-hidden className={`h-1.5 w-1.5 ${isRange(item) ? "w-3 rounded-sm" : "rounded-full"} ${projectColor(item.projectId)}`} />)}
+                      {dots.slice(0, 4).map((item) => <span key={item.id} aria-hidden className={`h-1.5 ${isRange(item) ? "w-3 rounded-sm" : "w-1.5 rounded-full"} ${channelColor(item.channels[0])}`} />)}
                       {dots.length > 4 && <span className="text-[10px] leading-none text-muted-foreground">+{dots.length - 4}</span>}
                     </div>
                   )}
@@ -128,7 +128,6 @@ export default function CalendarView({ items, month, today, projectName, project
                     span={span}
                     top={BAR_TOP + span.lane * RANGE_BAR_ROW}
                     passThrough={dragging}
-                    color={projectColor(span.item.projectId)}
                     showProject={showProject}
                     projectName={projectName(span.item.projectId)}
                     onOpen={() => onOpen(span.item.id)}

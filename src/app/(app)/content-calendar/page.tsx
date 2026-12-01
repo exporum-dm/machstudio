@@ -22,7 +22,7 @@ import { tabUrl, useQueryTab } from "@/components/ui/use-query-tab";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useWorkspace } from "@/contexts/workspace";
 import {
-  CONTENT_STATUSES, EMPTY_FILTER, NO_PROJECT_COLOR, PROJECT_COLORS, assigneeOptions, campaignOptions, channelOptions, formatOptions,
+  CONTENT_STATUSES, EMPTY_FILTER, NO_PROJECT_COLOR, PROJECT_COLORS, assigneeOptions, campaignOptions, channelColor, channelOptions, formatOptions,
   isValidMonth, kstToday, matchesFilter, overlaps,
   monthGrid, monthKey, monthLabel, monthRange, shiftMonth,
   type ContentFilter, type ContentItemDto, type ContentMemberDto, type ContentRepeat,
@@ -335,7 +335,7 @@ export default function ContentCalendarPage() {
             options={[...known.campaigns.map((c) => ({ value: c, label: c })), { value: "none", label: "캠페인 없음" }]}
           />
           <FilterMenu label="형식" value={filter.formats} onChange={(formats) => setFilter((f) => ({ ...f, formats }))} options={known.formats.map((c) => ({ value: c, label: c }))} />
-          <FilterMenu label="플랫폼" value={filter.channels} onChange={(channels) => setFilter((f) => ({ ...f, channels }))} options={known.channels.map((c) => ({ value: c, label: c }))} />
+          <FilterMenu label="플랫폼" value={filter.channels} onChange={(channels) => setFilter((f) => ({ ...f, channels }))} options={known.channels.map((c) => ({ value: c, label: c, color: channelColor(c) }))} />
           <FilterMenu
             label="담당"
             value={filter.assignees}
