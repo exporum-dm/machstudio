@@ -61,6 +61,23 @@ export const isClosedStatus = (id: string) => id === "done" || id === "stopped";
 
 /** 고르기 쉬운 기본 채널(노션 "플랫폼"과 같은 목록). 목록에 없는 채널도 직접 적을 수 있다. */
 export const CONTENT_CHANNELS = ["인스타그램", "페이스북", "유튜브", "블로그", "스레드", "X", "틱톡", "링크드인", "카카오톡", "홈페이지", "스티비", "SMS", "노션"] as const;
+
+const CHANNEL_COLORS: ReadonlyMap<string, string> = new Map([
+  ...["인스타그램", "인스타", "instagram", "ig"].map((name) => [name, "bg-(--brand-instagram)"] as const),
+  ...["페이스북", "facebook", "메타", "meta", "메타 광고", "meta 광고"].map((name) => [name, "bg-[#0866ff]"] as const),
+  ...["유튜브", "youtube"].map((name) => [name, "bg-[#e52222]"] as const),
+  ...["블로그", "blog", "네이버", "naver", "네이버 블로그"].map((name) => [name, "bg-(--brand-naver)"] as const),
+  ...["구글", "google", "google ads", "구글 광고"].map((name) => [name, "bg-(--brand-google)"] as const),
+  ...["카카오톡", "카톡", "카카오", "kakao", "kakaotalk"].map((name) => [name, "bg-[#e2ad00] dark:bg-[#fee500]"] as const),
+  ...["틱톡", "tiktok"].map((name) => [name, "bg-[#008f97] dark:bg-[#25f4ee]"] as const),
+  ...["링크드인", "linkedin"].map((name) => [name, "bg-[#0a66c2] dark:bg-[#52a2f0]"] as const),
+  ...["스레드", "thread", "threads", "x", "twitter", "트위터", "노션", "notion"].map((name) => [name, "bg-neutral-900 dark:bg-neutral-200"] as const),
+  ...["스티비", "stibee", "뉴스레터", "newsletter"].map((name) => [name, "bg-rose-500"] as const),
+  ...["홈페이지", "homepage", "website"].map((name) => [name, "bg-slate-600 dark:bg-slate-400"] as const),
+  ["sms", "bg-violet-500"],
+]);
+
+export const channelColor = (channel = "") => CHANNEL_COLORS.get(channel.trim().toLowerCase()) ?? "bg-zinc-400";
 /** 노션 "형식" 목록 */
 export const CONTENT_FORMATS = ["카드뉴스", "숏폼 비디오", "롱폼 비디오", "스토리", "리그램", "텍스트", "뉴스레터", "표지"] as const;
 /** 노션 "캠페인" 목록 */
