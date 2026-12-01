@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  EMPTY_FILTER, assigneeOptions, channelOptions, compareItems, groupByDay, isValidMonth, isValidTime, matchesFilter, monthGrid, monthRange,
+  EMPTY_FILTER, assigneeOptions, channelColor, channelOptions, compareItems, groupByDay, isValidMonth, isValidTime, matchesFilter, monthGrid, monthRange,
   contentRepeatDates, normalizeTags, parseAssignees, shiftMonth, type ContentItemDto,
   coversDay, isRange, moveToDay, overlaps, weekSpans,
 } from "@/lib/content-calendar";
@@ -11,6 +11,12 @@ const item = (over: Partial<ContentItemDto>): ContentItemDto => ({
   ...over,
 });
 const all = { project: "all", ...EMPTY_FILTER };
+
+describe("매체 색상", () => {
+  it.each(["네이버 검색광고", "네이버 검색 광고"])("%s에 네이버 색을 적용한다", (channel) => {
+    expect(channelColor(channel)).toBe("bg-(--brand-naver)");
+  });
+});
 
 describe("반복 날짜", () => {
   it("원본 다음부터 격주 간격으로 추가한다", () => {
