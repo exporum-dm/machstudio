@@ -74,7 +74,7 @@ const CHANNEL_COLORS: ReadonlyMap<string, string> = new Map([
   ...["스레드", "thread", "threads", "x", "twitter", "트위터", "노션", "notion"].map((name) => [name, "bg-neutral-900 dark:bg-neutral-200"] as const),
   ...["스티비", "stibee", "뉴스레터", "newsletter"].map((name) => [name, "bg-rose-500"] as const),
   ...["홈페이지", "homepage", "website"].map((name) => [name, "bg-slate-600 dark:bg-slate-400"] as const),
-  ["sms", "bg-violet-500"],
+  ["sms", "bg-amber-600 dark:bg-amber-300"],
 ]);
 
 export const channelColor = (channel = "") => CHANNEL_COLORS.get(channel.trim().toLowerCase()) ?? "bg-zinc-400";
