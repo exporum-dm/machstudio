@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountCollectForm } from "../mount";
 import { normalizeCollectForm } from "@/lib/collect-form-config";
 import { isValidRegistrationNo } from "@/lib/collect-registration-no";
+import { KOREA_RESIDENCE } from "@/lib/collect-residence";
 
 /**
  * 등록 폼 런타임 — **임베드·미리보기·빌더 옆칸이 전부 이 함수를 탄다.**
@@ -53,6 +54,46 @@ const submitBtn = () => [...host.querySelectorAll("button")].find((b) => b.class
 const labels = () => [...host.querySelectorAll(".msf-label")].map((l) => l.textContent ?? "");
 
 describe("등록 폼 렌더", () => {
+  it("국가와 시·도를 바꾸면 종속 선택을 지우고 최종 거주지를 제출한다", () => {
+    const config = normalizeCollectForm({
+      defaultLocale: "ko",
+      fields: [{ key: "residence", type: "residence", label: { ko: "국가·거주지" }, required: true }],
+      consent: { privacy: { enabled: false } },
+    });
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+    mount({ config, preview: false, forceStatus: "open", origin: "https://mach.example" });
+
+    const [country, region, district] = host.querySelectorAll<HTMLSelectElement>("select.msf-select");
+    const change = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    expect(country.options.length).toBe(253);
+    expect(region.hidden).toBe(true);
+    change(country, KOREA_RESIDENCE);
+    expect(region.hidden).toBe(false);
+    expect(region.options.length).toBe(18);
+    expect(district.disabled).toBe(true);
+    change(region, "서울특별시");
+    expect(district.options.length).toBe(26);
+    change(district, "강남구");
+    change(region, "경기도");
+    expect(district.value).toBe("");
+    expect(Array.from(district.options).some((option) => option.value === "강남구")).toBe(false);
+    submitBtn().click();
+    expect(fetcher).not.toHaveBeenCalled();
+
+    change(country, "일본 +81");
+    expect(region.hidden).toBe(true);
+    expect(district.hidden).toBe(true);
+    change(country, KOREA_RESIDENCE);
+    expect(region.value).toBe("");
+    change(region, "제주특별자치도");
+    change(district, "제주시");
+    submitBtn().click();
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).values.residence).toBe("대한민국 +82 / 제주특별자치도 / 제주시");
+  });
+
   it("domestic tabs match canonical group values even when translated labels differ", () => {
     const config=normalizeCollectForm({...CONFIG,builderVariant:"domestic",defaultLocale:"ko",fields:CONFIG.fields.map(f=>f.key==="type"?{...f,options:[{en:"General",ko:"일반"},{en:"Buyer",ko:"바이어"}]}:f)});
     mount({config,forceType:"바이어"});

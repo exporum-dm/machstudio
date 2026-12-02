@@ -15,6 +15,7 @@
 // 항목 형식·URL 판정은 **웨비나 쪽 단일 출처를 그대로 쓴다.** 사본을 두면 유형을 하나 늘릴 때
 // 한쪽만 고쳐도 컴파일이 통과하고, 그 순간 빌더와 제출 경로가 서로 다른 목록을 보게 된다.
 import { EMPTY_REFERRAL, normalizeReferral, type CollectReferralConfig } from "@/lib/collect-referral";
+import { residenceIssue } from "@/lib/collect-residence";
 import { FIELD_TYPES as WEBINAR_FIELD_TYPES, safeHttpUrl, type WebinarFieldType } from "@/lib/webinar-config";
 // 법률 문구 생성기(§legal)도 이 파일처럼 React·Next 에 의존하지 않는 순수 모듈이라 그대로 들여온다.
 import { isLegalCountry, type Country, type ThirdParty, type OrgProfile } from "@/lib/legal-templates/types";
@@ -162,10 +163,10 @@ export function collectFormLocales(config: CollectFormConfig): string[] {
 }
 
 // ── 항목 ──────────────────────────────────────────────────────────────
-/** 웨비나 등록 폼과 **같은 유형 어휘**를 쓴다 — 빌더 컴포넌트를 공용화하기 위해서다. */
-export type CollectFieldType = WebinarFieldType | "radio";
+/** 공용 유형에 사전등록 빌더에서만 지원하는 유형을 더한다. */
+export type CollectFieldType = WebinarFieldType | "radio" | "residence";
 
-const FIELD_TYPES: readonly CollectFieldType[] = [...WEBINAR_FIELD_TYPES, "radio"];
+const FIELD_TYPES: readonly CollectFieldType[] = [...WEBINAR_FIELD_TYPES, "radio", "residence"];
 
 export interface CollectField {
   id: string;
@@ -1200,6 +1201,12 @@ export function validateSubmission(
 
   for (const f of fields) {
     const raw = Object.prototype.hasOwnProperty.call(values, f.key) ? values[f.key] : undefined;
+
+    if (f.type === "residence") {
+      const code = raw == null || raw === "" ? (f.required ? "required" : undefined) : residenceIssue(raw);
+      if (code) issues.push({ key: f.key, code });
+      continue;
+    }
 
     /**
      * 체크박스는 **true 만 채워진 것**이다.

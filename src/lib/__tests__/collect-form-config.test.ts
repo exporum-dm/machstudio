@@ -428,6 +428,16 @@ describe("visibleFields — 유형 문항은 기준 항목 바로 아래", () =>
 });
 
 describe("validateSubmission — 런타임과 서버가 같이 부른다", () => {
+  it("거주지는 국내 시·도와 세부지역 조합을 검증하고 해외는 국가만 받는다", () => {
+    const form = cfg({ fields: [{ key: "place", type: "residence", required: true }] });
+    const run = (value: unknown) => validateSubmission(form, { place: value }, deps);
+    expect(run("대한민국 +82 / 서울특별시 / 강남구")).toEqual([]);
+    expect(run("일본 +81")).toEqual([]);
+    expect(run("대한민국 +82 / 서울특별시")).toEqual([{ key: "place", code: "required" }]);
+    expect(run("대한민국 +82 / 서울특별시 / 수원시")).toEqual([{ key: "place", code: "not_an_option" }]);
+    expect(run("일본 +81 / 서울특별시 / 강남구")).toEqual([{ key: "place", code: "not_an_option" }]);
+  });
+
   const base = cfg({
     fields: [
       { key: "email", type: "email", required: true },

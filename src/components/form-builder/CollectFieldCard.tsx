@@ -11,16 +11,16 @@
  * 카드 안에 쌓여 양쪽 다 읽기 어려워진다.
  */
 import { type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { ChevronDown, GitBranch } from "lucide-react";
+import { ChevronDown, GitBranch, MapPin } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { FIELD_CLS, FINISH, R, SELECTED_TEXT } from "@/components/ui/primitives";
 import { OptionRows } from "@/components/ui/option-rows";
 import {
   CHOICE_TYPES,
   REG_TYPE_META,
+  REG_TYPE_ORDER,
   RegTypeMenu,
   useRegPopover,
-  type BuilderFieldType,
 } from "@/components/form-builder/field-types";
 import {
   DEFAULT_LOCALE,
@@ -28,7 +28,14 @@ import {
   localize,
   toLocalized,
   type CollectField,
+  type CollectFieldType,
 } from "@/lib/collect-form-config";
+
+const COLLECT_TYPE_ORDER: CollectFieldType[] = [...REG_TYPE_ORDER, "residence"];
+const COLLECT_TYPE_META = {
+  ...REG_TYPE_META,
+  residence: { label: "국가·거주지", desc: "국가에 따라 시·도와 세부지역 선택", icon: MapPin },
+};
 
 /** 라벨에서 저장 key 를 만든다 — 운영자가 직접 정하기 전의 초안. */
 export function keyFromLabel(label: string, taken: ReadonlySet<string>): string {
@@ -68,11 +75,11 @@ export function CollectFieldCard({
   const patch = (next: Partial<CollectField>) =>
     setFields((all) => all.map((f) => (f.id === field.id ? { ...f, ...next } : f)));
 
-  const meta = REG_TYPE_META[field.type];
+  const meta = COLLECT_TYPE_META[field.type];
   const TypeIcon = meta.icon;
   const labelText = localize(field.label, DEFAULT_LOCALE);
   const optionTexts = field.options.map((o) => localize(o, DEFAULT_LOCALE));
-  const isChoice = CHOICE_TYPES.includes(field.type);
+  const isChoice = CHOICE_TYPES.some((choice) => choice === field.type);
   // 기타도 하나의 선택지로 센다 — 최대 개수가 이 수 이상이면 제한이 없는 것과 같다(정규화가 버린다)
   const choiceCount = optionTexts.filter((t) => t.trim()).length + (field.allowOther ? 1 : 0);
   // 저장 직전이 아니라 **입력 시점에** 알린다(AGENTS.md: 검증은 해당 필드 바로 아래 인라인).
@@ -84,14 +91,18 @@ export function CollectFieldCard({
         ? "다른 항목이 이미 쓰는 키예요"
         : "";
 
-  const changeType = (t: BuilderFieldType) => {
+  const changeType = (t: CollectFieldType) => {
     setTypeOpen(false);
     if (t === field.type) return;
     const next: Partial<CollectField> = { type: t };
     if (t !== "multiple") next.maxSelect = undefined;
     // 선택형이 아니게 되면 선택지·기타 허용은 버린다(남겨 두면 다시 선택형으로 바꿀 때
     // 예전 목록이 유령처럼 살아 돌아온다).
-    if (!CHOICE_TYPES.includes(t)) { next.options = []; next.allowOther = undefined; }
+    if (t === "residence") {
+      if (!labelText) next.label = { ko: "국가·거주지", en: "Country and residence" };
+      next.placeholder = {};
+    }
+    if (!CHOICE_TYPES.some((choice) => choice === t)) { next.options = []; next.allowOther = undefined; }
     // 하나만 고르는 select·radio만 분기 기준으로 쓴다.
     if (t !== "select" && t !== "radio" && isBranchKey) onMakeBranch?.(false);
     patch(next);
@@ -113,7 +124,7 @@ export function CollectFieldCard({
             {meta.label}
             <ChevronDown className="h-3 w-3 text-muted-foreground/60" />
           </button>
-          {typeOpen && <RegTypeMenu current={field.type} onPick={changeType} />}
+          {typeOpen && <RegTypeMenu current={field.type} onPick={changeType} order={COLLECT_TYPE_ORDER} meta={COLLECT_TYPE_META} />}
         </div>
 
         {isBranchKey && (
@@ -170,6 +181,10 @@ export function CollectFieldCard({
             aria-label="입력 예시"
             className={`${FIELD_CLS} mt-1 text-[13px]`}
           />
+        )}
+
+        {field.type === "residence" && (
+          <p className="mt-1 text-[11px] text-muted-foreground">대한민국을 선택하면 시·도와 세부지역을 이어서 선택해요. 선택지는 미리 설정되어 있어요.</p>
         )}
 
         {isChoice && (

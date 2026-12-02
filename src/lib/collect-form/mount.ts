@@ -38,6 +38,7 @@ import {
 import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
+import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR } from "@/lib/collect-residence";
 import { resolveRedirect } from "@/lib/collect-redirect";
 
 function safeHttpUrl(value: unknown): string {
@@ -517,7 +518,64 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
 
     const options = f.options.map((o) => t(o)).filter(Boolean);
 
-    if (f.type === "select") {
+    if (f.type === "residence") {
+      const [savedCountry = "", savedRegion = "", savedDistrict = ""] = str(values[f.key]).split(RESIDENCE_SEPARATOR);
+      const regionLabel = t({ ko: "시·도", en: "Province or city", fr: "Province ou ville", ja: "広域自治体" });
+      const districtLabel = t({ ko: "세부지역", en: "District", fr: "District", ja: "市・郡・区" });
+      const country = h("select", {
+        class: "msf-select", id: inputId, "aria-label": labelText, "aria-invalid": invalid,
+        "aria-required": f.required ? "true" : "false", "aria-describedby": errId, "data-msf-key": f.key,
+      }) as HTMLSelectElement;
+      const region = h("select", {
+        class: "msf-select msf-residence-region", "aria-label": regionLabel, "aria-describedby": errId,
+        autocomplete: "address-level1",
+      }) as HTMLSelectElement;
+      const district = h("select", {
+        class: "msf-select msf-residence-region", "aria-label": districtLabel, "aria-describedby": errId,
+        autocomplete: "address-level2",
+      }) as HTMLSelectElement;
+      const setOptions = (select: HTMLSelectElement, placeholder: string, choices: Iterable<string>, selected: string) => {
+        clearNode(select);
+        select.appendChild(h("option", { value: "" }, placeholder));
+        for (const choice of choices) select.appendChild(h("option", { value: choice }, choice));
+        select.value = selected;
+        if (select.selectedIndex < 0) select.value = "";
+      };
+      const updateDistrict = (selected = "") => {
+        setOptions(district, districtLabel, RESIDENCE_REGIONS.get(region.value) ?? [], selected);
+        district.disabled = !region.value;
+      };
+      const updateRegionVisibility = () => {
+        const domestic = country.value === KOREA_RESIDENCE;
+        region.hidden = district.hidden = !domestic;
+        region.setAttribute("aria-required", String(domestic));
+        district.setAttribute("aria-required", String(domestic));
+      };
+      const save = () => {
+        values[f.key] = [country.value, region.value, district.value].filter(Boolean).join(RESIDENCE_SEPARATOR);
+        clearIssue(f.key);
+        for (const select of [country, region, district]) select.removeAttribute("aria-invalid");
+        err.textContent = "";
+        markStarted();
+        updateSubmitState();
+      };
+      setOptions(country, t(f.placeholder) || COPY.select, RESIDENCE_COUNTRIES, savedCountry);
+      setOptions(region, regionLabel, RESIDENCE_REGIONS.keys(), savedCountry === KOREA_RESIDENCE ? savedRegion : "");
+      updateDistrict(savedDistrict);
+      updateRegionVisibility();
+      if (issue && !region.hidden) {
+        (region.value ? district : region).setAttribute("aria-invalid", "true");
+      }
+      country.addEventListener("change", () => {
+        region.value = "";
+        updateDistrict();
+        updateRegionVisibility();
+        save();
+      });
+      region.addEventListener("change", () => { updateDistrict(); save(); });
+      district.addEventListener("change", save);
+      wrap.append(country, region, district);
+    } else if (f.type === "select") {
       const sel = h("select", {
         class: "msf-select", id: inputId, "aria-invalid": invalid,
         "aria-describedby": errId, "data-msf-key": f.key,
