@@ -16,6 +16,7 @@
 // 한쪽만 고쳐도 컴파일이 통과하고, 그 순간 빌더와 제출 경로가 서로 다른 목록을 보게 된다.
 import { EMPTY_REFERRAL, normalizeReferral, type CollectReferralConfig } from "@/lib/collect-referral";
 import { residenceIssue } from "@/lib/collect-residence";
+import { educationInterestIssue } from "@/lib/collect-education-interest";
 import { FIELD_TYPES as WEBINAR_FIELD_TYPES, safeHttpUrl, type WebinarFieldType } from "@/lib/webinar-config";
 // 법률 문구 생성기(§legal)도 이 파일처럼 React·Next 에 의존하지 않는 순수 모듈이라 그대로 들여온다.
 import { isLegalCountry, type Country, type ThirdParty, type OrgProfile } from "@/lib/legal-templates/types";
@@ -164,9 +165,9 @@ export function collectFormLocales(config: CollectFormConfig): string[] {
 
 // ── 항목 ──────────────────────────────────────────────────────────────
 /** 공용 유형에 사전등록 빌더에서만 지원하는 유형을 더한다. */
-export type CollectFieldType = WebinarFieldType | "radio" | "residence";
+export type CollectFieldType = WebinarFieldType | "radio" | "residence" | "education_interest";
 
-const FIELD_TYPES: readonly CollectFieldType[] = [...WEBINAR_FIELD_TYPES, "radio", "residence"];
+const FIELD_TYPES: readonly CollectFieldType[] = [...WEBINAR_FIELD_TYPES, "radio", "residence", "education_interest"];
 
 export interface CollectField {
   id: string;
@@ -1202,8 +1203,9 @@ export function validateSubmission(
   for (const f of fields) {
     const raw = Object.prototype.hasOwnProperty.call(values, f.key) ? values[f.key] : undefined;
 
-    if (f.type === "residence") {
-      const code = raw == null || raw === "" ? (f.required ? "required" : undefined) : residenceIssue(raw);
+    if (f.type === "residence" || f.type === "education_interest") {
+      const validate = f.type === "residence" ? residenceIssue : educationInterestIssue;
+      const code = raw == null || raw === "" ? (f.required ? "required" : undefined) : validate(raw);
       if (code) issues.push({ key: f.key, code });
       continue;
     }

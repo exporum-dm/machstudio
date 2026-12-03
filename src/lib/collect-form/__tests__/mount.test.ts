@@ -54,6 +54,31 @@ const submitBtn = () => [...host.querySelectorAll("button")].find((b) => b.class
 const labels = () => [...host.querySelectorAll(".msf-label")].map((l) => l.textContent ?? "");
 
 describe("등록 폼 렌더", () => {
+  it("HTML 안내의 정책 링크는 표시하고 활성 스크립트는 제거한다", () => {
+    const body = '<a href="https://www.educationkorea.kr/?mode=privacy">Privacy policy</a><script>untrusted()</script>';
+    mount({ config: normalizeCollectForm({ notices: [{ placement: "above-consent", bodyFormat: "html", body }] }) });
+    const link = host.querySelector(".msf-notice-body a");
+    expect(link?.getAttribute("href")).toBe("https://www.educationkorea.kr/?mode=privacy");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(host.querySelector(".msf-notice-body script")).toBeNull();
+  });
+  it("교육박람회 관심품목의 영문 보기를 표시하고 다른 대분류를 고르면 하위 선택을 지운다", () => {
+    const config = normalizeCollectForm({ fields: [{ key: "interest", type: "education_interest", label: "Products of interest" }] });
+    mount({ config });
+    const [category, item] = host.querySelectorAll<HTMLSelectElement>("select.msf-select");
+    const change = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    expect(item.disabled).toBe(true);
+    change(category, "에듀테크");
+    change(item, "스마트 스쿨");
+    expect(item.selectedOptions[0].text).toBe("Smart Schools");
+    change(category, "평생·직업교육");
+    expect(item.value).toBe("");
+    expect(Array.from(item.options).some((option) => option.value === "스마트 스쿨")).toBe(false);
+    expect(Array.from(item.options).some((option) => option.text === "Lifelong Learning")).toBe(true);
+  });
   it("영문 보기로 선택해도 종속 선택을 초기화하고 기존 응답값을 제출한다", () => {
     const config = normalizeCollectForm({
       defaultLocale: "en",

@@ -35,6 +35,7 @@ import {
 } from "@/lib/collect-form-config";
 import { DomesticBuilderSettings } from "./DomesticBuilderSettings";
 import { collectTranslationEntries, dropFormLocale, retagFormLocale } from "@/lib/collect-form-i18n";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 import { TranslationTable } from "@/components/form-builder/TranslationTable";
 import { FORM_LOCALES, formLocaleLabel, guessLocaleOfTexts } from "@/lib/form-locale";
 import { getPublicAppOrigin } from "@/lib/app-url";
@@ -126,8 +127,8 @@ export default function FormBuilderTab({
       const before = c.fields.find((field) => field.key === c.branch.fieldKey);
       const after = fields.find((field) => field.id === before?.id || field.key === c.branch.fieldKey);
       if (!before || !after) return { ...c, fields };
-      const previousValues = branchOptionValues(before);
-      const nextValues = branchOptionValues(after);
+      const previousValues = branchOptionValues(before, c.branch);
+      const nextValues = branchOptionValues(after, c.branch);
       return {
         ...c,
         fields,
@@ -212,6 +213,8 @@ export default function FormBuilderTab({
               <div className="space-y-2">
                 <CollectFieldCard
                   field={item}
+                  educationInterests={sourceId === EDUCATION_KOREA_2027_SOURCE}
+                  baseLocale={sourceId === EDUCATION_KOREA_2027_SOURCE ? config.defaultLocale : undefined}
                   setFields={setFields}
                   handle={handle}
                   removeButton={removeButton}
@@ -228,8 +231,8 @@ export default function FormBuilderTab({
                                   fieldKey: item.key,
                                   groups: config.branch.fieldKey === item.key ? config.branch.groups : [],
                                 },
-                                config.branch.fieldKey === item.key ? branchOptionValues(item) : [],
-                                branchOptionValues(item),
+                                config.branch.fieldKey === item.key ? branchOptionValues(item, config.branch) : [],
+                                branchOptionValues(item, config.branch.fieldKey === item.key ? config.branch : undefined),
                               ),
                             }
                           : { ...config.branch, enabled: false },
@@ -243,6 +246,8 @@ export default function FormBuilderTab({
                     trigger={item}
                     branch={config.branch}
                     allFields={config.fields}
+                    educationInterests={sourceId === EDUCATION_KOREA_2027_SOURCE}
+                    baseLocale={sourceId === EDUCATION_KOREA_2027_SOURCE ? config.defaultLocale : undefined}
                     onChange={(branch) => patch({ branch })}
                   />
                 )}

@@ -13,8 +13,11 @@ import {
 } from "@/lib/collect-form-config";
 
 /** 현재 선택지 순서대로 탭을 만들 때 쓸 단일 로케일 값. 빈 선택지는 탭이 될 수 없다. */
-export function branchOptionValues(field: CollectField): string[] {
-  return [...new Set(field.options.map((option) => localize(option, DEFAULT_LOCALE).trim()).filter(Boolean))];
+export function branchOptionValues(field: CollectField, branch?: CollectBranch): string[] {
+  return [...new Set(field.options.map((option) => {
+    const aliases = Object.values(option).map((value) => value.trim());
+    return branch?.groups.find((group) => aliases.includes(group.value))?.value ?? localize(option, DEFAULT_LOCALE).trim();
+  }).filter(Boolean))];
 }
 
 /**
@@ -58,14 +61,18 @@ export function CollectBranchEditor({
   trigger,
   branch,
   allFields,
+  educationInterests,
+  baseLocale,
   onChange,
 }: {
   trigger: CollectField;
   branch: CollectBranch;
   allFields: CollectField[];
+  educationInterests?: boolean;
+  baseLocale?: string;
   onChange: (branch: CollectBranch) => void;
 }) {
-  const options = branchOptionValues(trigger);
+  const options = branchOptionValues(trigger, branch);
   const [requestedTab, setRequestedTab] = useState("");
   const activeValue = options.includes(requestedTab) ? requestedTab : (options[0] ?? "");
   const activeGroup = branch.groups.find((group) => group.value === activeValue)
@@ -162,6 +169,8 @@ export function CollectBranchEditor({
                 renderRow={({ item, handle, removeButton }) => (
                   <CollectFieldCard
                     field={item}
+                    educationInterests={educationInterests}
+                    baseLocale={baseLocale}
                     setFields={(updater) => {
                       const current = activeGroup.fields;
                       setGroupFields(activeValue, typeof updater === "function" ? updater(current) : updater);

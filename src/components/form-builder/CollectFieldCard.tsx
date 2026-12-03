@@ -11,7 +11,7 @@
  * 카드 안에 쌓여 양쪽 다 읽기 어려워진다.
  */
 import { type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { ChevronDown, GitBranch, MapPin } from "lucide-react";
+import { ChevronDown, GitBranch, ListTree, MapPin } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { FIELD_CLS, FINISH, R, SELECTED_TEXT } from "@/components/ui/primitives";
 import { OptionRows } from "@/components/ui/option-rows";
@@ -29,12 +29,13 @@ import {
   type CollectField,
   type CollectFieldType,
 } from "@/lib/collect-form-config";
-import { putLocalized } from "@/lib/collect-form-i18n";
 
 const COLLECT_TYPE_ORDER: CollectFieldType[] = [...REG_TYPE_ORDER, "residence"];
+const EDUCATION_TYPE_ORDER: CollectFieldType[] = [...COLLECT_TYPE_ORDER, "education_interest"];
 const COLLECT_TYPE_META = {
   ...REG_TYPE_META,
   residence: { label: "국가·거주지", desc: "국가에 따라 시·도와 세부지역 선택", icon: MapPin },
+  education_interest: { label: "교육박람회 관심품목", desc: "상위 분류와 하위 품목 선택", icon: ListTree },
 };
 
 /** 라벨에서 저장 key 를 만든다 — 운영자가 직접 정하기 전의 초안. */
@@ -52,6 +53,8 @@ export function keyFromLabel(label: string, taken: ReadonlySet<string>): string 
 
 export function CollectFieldCard({
   field,
+  educationInterests = false,
+  baseLocale = DEFAULT_LOCALE,
   setFields,
   handle,
   removeButton,
@@ -60,6 +63,8 @@ export function CollectFieldCard({
   takenKeys,
 }: {
   field: CollectField;
+  educationInterests?: boolean;
+  baseLocale?: string;
   setFields: Dispatch<SetStateAction<CollectField[]>>;
   handle: ReactNode | null;
   removeButton: (opts?: { label?: string }) => ReactNode | null;
@@ -77,8 +82,8 @@ export function CollectFieldCard({
 
   const meta = COLLECT_TYPE_META[field.type];
   const TypeIcon = meta.icon;
-  const labelText = localize(field.label, DEFAULT_LOCALE);
-  const optionTexts = field.options.map((o) => localize(o, DEFAULT_LOCALE));
+  const labelText = localize(field.label, baseLocale);
+  const optionTexts = field.options.map((o) => localize(o, baseLocale));
   const isChoice = CHOICE_TYPES.some((choice) => choice === field.type);
   // 기타도 하나의 선택지로 센다 — 최대 개수가 이 수 이상이면 제한이 없는 것과 같다(정규화가 버린다)
   const choiceCount = optionTexts.filter((t) => t.trim()).length + (field.allowOther ? 1 : 0);
@@ -102,6 +107,7 @@ export function CollectFieldCard({
       if (!labelText) next.label = { ko: "국가·거주지", en: "Country and residence" };
       next.placeholder = {};
     }
+    if (t === "education_interest" && !labelText) next.label = { ko: "관심품목", en: "Products and services of interest" };
     if (!CHOICE_TYPES.some((choice) => choice === t)) { next.options = []; next.allowOther = undefined; }
     // 하나만 고르는 select·radio만 분기 기준으로 쓴다.
     if (t !== "select" && t !== "radio" && isBranchKey) onMakeBranch?.(false);
@@ -124,7 +130,7 @@ export function CollectFieldCard({
             {meta.label}
             <ChevronDown className="h-3 w-3 text-muted-foreground/60" />
           </button>
-          {typeOpen && <RegTypeMenu current={field.type} onPick={changeType} order={COLLECT_TYPE_ORDER} meta={COLLECT_TYPE_META} />}
+          {typeOpen && <RegTypeMenu current={field.type} onPick={changeType} order={educationInterests ? EDUCATION_TYPE_ORDER : COLLECT_TYPE_ORDER} meta={COLLECT_TYPE_META} />}
         </div>
 
         {isBranchKey && (
@@ -148,7 +154,7 @@ export function CollectFieldCard({
       <div className="px-3 pb-3 pl-[42px] pt-1">
         <input
           value={labelText}
-          onChange={(e) => patch({ label: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
+          onChange={(e) => patch({ label: { ...field.label, [baseLocale]: e.target.value } })}
           aria-label="항목 이름"
           placeholder="항목 이름 (예: First name)"
           className="w-full bg-transparent pb-1 text-[14px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
@@ -169,8 +175,8 @@ export function CollectFieldCard({
 
         {(field.type === "text" || field.type === "email" || field.type === "tel" || field.type === "number") && (
           <input
-            value={localize(field.placeholder, DEFAULT_LOCALE)}
-            onChange={(e) => patch({ placeholder: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
+            value={localize(field.placeholder, baseLocale)}
+            onChange={(e) => patch({ placeholder: { ...field.placeholder, [baseLocale]: e.target.value } })}
             placeholder={
               field.type === "tel"
                 ? "입력 예시 (예: 2025550147)"
@@ -186,12 +192,19 @@ export function CollectFieldCard({
         {field.type === "residence" && (
           <p className="mt-1 text-[11px] text-muted-foreground">대한민국을 선택하면 시·도와 세부지역을 이어서 선택해요. 선택지는 미리 설정되어 있어요.</p>
         )}
+        {field.type === "education_interest" && (
+          <p className="mt-1 text-[11px] text-muted-foreground">교육박람회 상위 분류를 고르면 해당 하위 품목만 표시돼요.</p>
+        )}
 
         {isChoice && (
           <div className="mt-2">
             <OptionRows
               value={optionTexts}
-              onChange={(next) => patch({ options: next.map((t) => putLocalized(undefined, DEFAULT_LOCALE, t)) })}
+              onChange={(next) => patch({ options: next.map((value, index) => {
+                const matching = optionTexts.indexOf(value);
+                const previous = matching >= 0 ? field.options[matching] : next.length === optionTexts.length ? field.options[index] : undefined;
+                return { ...previous, [baseLocale]: value };
+              }) })}
               markerShape={field.type === "multiple" ? "square" : "circle"}
               ownerLabel="항목"
               ownerTitle={labelText}
