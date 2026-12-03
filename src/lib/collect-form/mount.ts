@@ -426,7 +426,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     if (title) box.appendChild(h("div", { class: "msf-notice-title" }, title));
 
     // 사용자 텍스트는 줄바꿈을 보존한다(AGENTS.md 공통) — CSS 의 white-space:pre-wrap.
-    const bodyEl = h("div", { class: "msf-notice-body" }, body);
+    const bodyEl = h("div", { class: "msf-notice-body" }, n.bodyFormat === "html" ? safeRichTextFragment(body) : body);
     if (body) box.appendChild(bodyEl);
 
     if (n.collapsible && body) {
