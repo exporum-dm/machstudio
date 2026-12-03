@@ -179,7 +179,7 @@ export function CollectBranchEditor({
                     removeButton={removeButton}
                     isBranchKey={false}
                     onMakeBranch={null}
-                    takenKeys={new Set(everyField.filter((field) => field.id !== item.id).map((field) => field.key))}
+                    takenKeys={new Set([...allFields, ...activeGroup.fields.filter((field) => field.id !== item.id)].map((field) => field.key))}
                   />
                 )}
               />
