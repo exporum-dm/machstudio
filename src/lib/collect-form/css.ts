@@ -85,7 +85,7 @@ export const COLLECT_FORM_CSS = `
 }
 .msf-select{background-image:none;padding-right:12px}
 .msf .msf-residence-region[hidden]{display:none !important}
-.msf .msf-residence-region:disabled{opacity:.55}
+.msf :is(.msf-dependent-select,.msf-residence-region):disabled{opacity:.55}
 .msf-input:focus,.msf-select:focus{border-color:var(--msf-accent);box-shadow:0 0 0 3px rgba(31,58,95,.14)}
 /* 호스트 테마가 outline:none 을 전역으로 거는 일이 잦다 — 키보드 사용자가 위치를 잃는다. */
 .msf :where(input,select,button,a):focus-visible{outline:2px solid var(--msf-accent) !important;outline-offset:2px !important}

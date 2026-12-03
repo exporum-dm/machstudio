@@ -12,6 +12,14 @@ const field = (key: string): CollectField => ({
 });
 
 describe("사전등록 분기 탭", () => {
+  it("번역된 탭도 기존 분기의 저장값을 사용한다", () => {
+    const localized = { ...trigger, options: [{ ko: "일반 사전등록", en: "General visitor" }, { ko: "바이어", en: "Buyer" }] };
+    expect(branchOptionValues(localized, {
+      enabled: true,
+      fieldKey: trigger.key,
+      groups: [{ value: "일반 사전등록", fields: [] }, { value: "바이어", fields: [] }],
+    })).toEqual(["일반 사전등록", "바이어"]);
+  });
   it("하드코딩 없이 기준 문항의 선택지로 탭 값을 만든다", () => {
     expect(branchOptionValues(trigger)).toEqual(["General", "Buyer", "Press"]);
     expect(branchOptionValues({ ...trigger, options: [{ en: "Student" }, { en: "Sponsor" }] }))

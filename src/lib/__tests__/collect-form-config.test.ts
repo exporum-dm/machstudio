@@ -428,6 +428,13 @@ describe("visibleFields — 유형 문항은 기준 항목 바로 아래", () =>
 });
 
 describe("validateSubmission — 런타임과 서버가 같이 부른다", () => {
+  it("교육박람회 관심품목은 선택한 상위 분류의 하위 품목만 저장한다", () => {
+    const form = cfg({ fields: [{ key: "interest", type: "education_interest", required: true }] });
+    const run = (interest: string) => validateSubmission(form, { interest }, deps);
+    expect(run("에듀테크 / 스마트 스쿨")).toEqual([]);
+    expect(run("에듀테크")).toEqual([{ key: "interest", code: "required" }]);
+    expect(run("에듀테크 / 평생교육")).toEqual([{ key: "interest", code: "not_an_option" }]);
+  });
   it("거주지는 국내 시·도와 세부지역 조합을 검증하고 해외는 국가만 받는다", () => {
     const form = cfg({ fields: [{ key: "place", type: "residence", required: true }] });
     const run = (value: unknown) => validateSubmission(form, { place: value }, deps);

@@ -39,6 +39,7 @@ import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
 import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries } from "@/lib/collect-residence";
+import { EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR } from "@/lib/collect-education-interest";
 import { resolveRedirect } from "@/lib/collect-redirect";
 
 function safeHttpUrl(value: unknown): string {
@@ -578,6 +579,43 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       region.addEventListener("change", () => { updateDistrict(); save(); });
       district.addEventListener("change", save);
       wrap.append(country, region, district);
+    } else if (f.type === "education_interest") {
+      const [savedCategory = "", savedItem = ""] = str(values[f.key]).split(EDUCATION_INTEREST_SEPARATOR);
+      const categoryLabel = t({ ko: "상위 분류", en: "Category" });
+      const itemLabel = t({ ko: "하위 분류", en: "Subcategory" });
+      const category = h("select", {
+        class: "msf-select", id: inputId, "aria-describedby": errId, "aria-invalid": invalid,
+        "aria-required": String(f.required), "data-msf-key": f.key,
+      }) as HTMLSelectElement;
+      const item = h("select", {
+        class: "msf-select msf-dependent-select", "aria-label": labelText + " — " + itemLabel, "aria-describedby": errId,
+      }) as HTMLSelectElement;
+      category.appendChild(h("option", { value: "" }, categoryLabel));
+      for (const group of EDUCATION_INTERESTS) category.appendChild(h("option", { value: group.label.ko }, t(group.label)));
+      category.value = savedCategory;
+      const updateItems = (selected = "") => {
+        const group = EDUCATION_INTERESTS.find(({ label }) => label.ko === category.value);
+        clearNode(item);
+        item.appendChild(h("option", { value: "" }, itemLabel));
+        for (const option of group?.options ?? []) item.appendChild(h("option", { value: option.ko }, t(option)));
+        item.value = selected;
+        item.disabled = !group;
+        item.setAttribute("aria-required", String(Boolean(group)));
+      };
+      const save = () => {
+        values[f.key] = item.value ? category.value + EDUCATION_INTEREST_SEPARATOR + item.value : category.value;
+        clearIssue(f.key);
+        category.removeAttribute("aria-invalid");
+        item.removeAttribute("aria-invalid");
+        err.textContent = "";
+        markStarted();
+        updateSubmitState();
+      };
+      updateItems(savedItem);
+      if (issue && category.value) item.setAttribute("aria-invalid", "true");
+      category.addEventListener("change", () => { updateItems(); save(); });
+      item.addEventListener("change", save);
+      wrap.append(category, item);
     } else if (f.type === "select") {
       const sel = h("select", {
         class: "msf-select", id: inputId, "aria-invalid": invalid,
