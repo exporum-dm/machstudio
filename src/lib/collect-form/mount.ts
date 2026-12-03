@@ -1078,7 +1078,11 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     initial: boolean,
   ): HTMLElement {
     const wrap = h("div", { class: "msf-field" });
-    const cb = h("input", { type: "checkbox" }) as HTMLInputElement;
+    const cb = h("input", {
+      type: "checkbox",
+      "data-msf-key": issueKey,
+      "aria-required": required ? "true" : null,
+    }) as HTMLInputElement;
     cb.checked = initial;
     const err = h("div", { class: "msf-err" }, issueFor(issueKey) ? COPY.consentRequired : "");
     cb.addEventListener("change", () => {
@@ -1530,16 +1534,16 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           (v) => { consent.privacy = v; }, consent.privacy),
       );
     }
+    if (config.consent.thirdParty.enabled) {
+      consentHost.appendChild(
+        renderConsentRow(config.consent.thirdParty, config.consent.thirdParty.required === true, COPY.consentThirdParty, "consent_thirdParty",
+          (v) => { consent.thirdParty = v; }, consent.thirdParty),
+      );
+    }
     if (config.consent.marketing.enabled) {
       consentHost.appendChild(
         renderConsentRow(config.consent.marketing, false, COPY.consentMarketing, "consent_marketing",
           (v) => { consent.marketing = v; }, consent.marketing),
-      );
-    }
-    if (config.consent.thirdParty.enabled) {
-      consentHost.appendChild(
-        renderConsentRow(config.consent.thirdParty, false, COPY.consentThirdParty, "consent_thirdParty",
-          (v) => { consent.thirdParty = v; }, consent.thirdParty),
       );
     }
   }

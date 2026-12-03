@@ -307,6 +307,8 @@ export interface CollectValidation {
 
 export interface CollectConsentItem {
   enabled: boolean;
+  /** 제3자 제공 동의의 제출 필수 여부. */
+  required?: boolean;
   label: Localized;
   /** "자세히" 팝업 본문. 줄바꿈 보존. */
   body: Localized;
@@ -624,12 +626,13 @@ function normalizeConsentItem(raw: unknown, locale: string, fallback: CollectCon
   const r = obj(raw);
   return {
     enabled: r.enabled === undefined ? fallback.enabled : r.enabled !== false,
+    ...(r.required === true ? { required: true } : {}),
     label: toLocalized(r.label, locale),
     body: toLocalized(r.body, locale),
     bodyFormat: r.bodyFormat === "link" ? "link" : "text",
     linkUrl: str(r.linkUrl),
     // 명시적으로 true 일 때만 사전 체크한다 — 기본은 항상 미체크(설계 §7).
-    defaultChecked: r.defaultChecked === true,
+    defaultChecked: r.required !== true && r.defaultChecked === true,
   };
 }
 
@@ -1183,7 +1186,7 @@ export function validateSubmission(
      * 주지 않으면 설정의 기본 국가를 쓴다(옛 호출부 호환).
      */
     countryFor?: (fieldKey: string) => string;
-    consent: { privacy?: boolean; marketing?: boolean };
+    consent: { privacy?: boolean; marketing?: boolean; thirdParty?: boolean };
   },
 ): SubmissionIssue[] {
   const issues: SubmissionIssue[] = [];
@@ -1256,6 +1259,9 @@ export function validateSubmission(
 
   if (config.consent.privacy.enabled && deps.consent.privacy !== true) {
     issues.push({ key: "consent_privacy", code: "consent_required" });
+  }
+  if (config.consent.thirdParty.enabled && config.consent.thirdParty.required && deps.consent.thirdParty !== true) {
+    issues.push({ key: "consent_thirdParty", code: "consent_required" });
   }
   // 안내 블록 중 필수 체크로 승격된 것(파리의 초상권 등)도 같은 규칙으로 본다.
   // **폼 위에 그려지는 배치만** — 완료 화면·이메일에 놓인 안내는 체크할 컨트롤이 없어서
