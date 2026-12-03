@@ -27,6 +27,7 @@ import {
   type NoticePlacement,
 } from "@/lib/collect-form-config";
 import { CollectLegalGenerator } from "@/components/form-builder/CollectLegalGenerator";
+import { putLocalized } from "@/lib/collect-form-i18n";
 import { ConsentBodyField, useWorkspaceLegalProfile } from "@/components/legal/legal-generator-shared";
 import { resolveOrgProfile } from "@/lib/legal-templates";
 import { visitorBadgePalette } from "@/lib/collect-badge";
@@ -258,7 +259,7 @@ export function CollectFormSections({
         <Row label="장소">
           <input
             value={localize(ev.venue, DEFAULT_LOCALE)}
-            onChange={(e) => setEvent({ venue: toLocalized(e.target.value) })}
+            onChange={(e) => setEvent({ venue: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
             placeholder="Los Angeles Convention Center"
             className={FIELD_CLS}
           />
@@ -334,14 +335,14 @@ export function CollectFormSections({
               <div className={`${R.surface} flex items-center gap-1.5 bg-secondary p-2 ${FINISH.s2}`}>
                 <input
                   value={localize(item.label, DEFAULT_LOCALE)}
-                  onChange={(e) => patchRow({ label: toLocalized(e.target.value) })}
+                  onChange={(e) => patchRow({ label: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
                   placeholder="항목명 (예: 주최)"
                   aria-label="항목명"
                   className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/50"
                 />
                 <input
                   value={localize(item.value, DEFAULT_LOCALE)}
-                  onChange={(e) => patchRow({ value: toLocalized(e.target.value) })}
+                  onChange={(e) => patchRow({ value: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
                   placeholder="내용"
                   aria-label="내용"
                   className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/50"
@@ -453,14 +454,14 @@ export function CollectFormSections({
               <div className="mt-1 space-y-1 px-1">
                 <input
                   value={localize(item.title, DEFAULT_LOCALE)}
-                  onChange={(e) => patchRow({ title: toLocalized(e.target.value) })}
+                  onChange={(e) => patchRow({ title: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
                   placeholder="제목 (선택)"
                   aria-label="안내 제목"
                   className="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
                 />
                 <textarea
                   value={localize(item.body, DEFAULT_LOCALE)}
-                  onChange={(e) => patchRow({ body: toLocalized(e.target.value) })}
+                  onChange={(e) => patchRow({ body: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
                   placeholder="본문 — 줄바꿈이 그대로 보여요"
                   aria-label="안내 본문"
                   rows={2}
@@ -532,7 +533,7 @@ export function CollectFormSections({
               </div>
               <input
                 value={localize(item.label, DEFAULT_LOCALE)}
-                onChange={(e) => patch({ consent: { ...config.consent, [kind]: { ...item, label: toLocalized(e.target.value) } } })}
+                onChange={(e) => patch({ consent: { ...config.consent, [kind]: { ...item, label: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } } })}
                 placeholder={meta.placeholder}
                 aria-label={`${kind} 문구`}
                 className="w-full bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/50"
@@ -630,7 +631,7 @@ export function CollectFormSections({
             <Row label="메일 제목" hint="비워 두면 ‘등록이 완료되었습니다 — 행사명’으로 보내요.">
               <input
                 value={localize(confirmationEmail.subject, DEFAULT_LOCALE)}
-                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, subject: toLocalized(e.target.value) } })}
+                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, subject: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } })}
                 placeholder="Registration confirmed — Korea Expo LA"
                 className={FIELD_CLS}
               />
@@ -638,7 +639,7 @@ export function CollectFormSections({
             <Row label="첫 문장" hint="비워 두면 ‘You're registered’가 표시돼요.">
               <input
                 value={localize(confirmationEmail.heading, DEFAULT_LOCALE)}
-                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, heading: toLocalized(e.target.value) } })}
+                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, heading: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } })}
                 placeholder="You're registered"
                 className={FIELD_CLS}
               />
@@ -646,7 +647,7 @@ export function CollectFormSections({
             <Row label="안내 문구" hint="줄바꿈도 이메일에 그대로 보여요.">
               <textarea
                 value={localize(confirmationEmail.body, DEFAULT_LOCALE)}
-                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, body: toLocalized(e.target.value) } })}
+                onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, body: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } })}
                 placeholder="Your pre-registration is complete. Please show this QR code at the venue."
                 rows={4}
                 className={`${FIELD_CLS} resize-y leading-relaxed`}
@@ -657,7 +658,7 @@ export function CollectFormSections({
                 <Row label="QR 안내 박스 제목" hint="메일의 주황 강조 박스 굵은 줄이에요. 비우면 기본 문구로 보내요. 예: 메인 스테이지 접수대에서 보여 달라고 안내할 때.">
                   <input
                     value={localize(confirmationEmail.calloutTitle, DEFAULT_LOCALE)}
-                    onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, calloutTitle: toLocalized(e.target.value) } })}
+                    onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, calloutTitle: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } })}
                     placeholder={DEFAULT_EMAIL_CALLOUT.title}
                     className={FIELD_CLS}
                   />
@@ -665,7 +666,7 @@ export function CollectFormSections({
                 <Row label="QR 안내 박스 설명" hint="박스 아래 작은 줄이에요. 비우면 기본 문구로 보내요. 줄바꿈도 그대로 보여요.">
                   <textarea
                     value={localize(confirmationEmail.calloutBody, DEFAULT_LOCALE)}
-                    onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, calloutBody: toLocalized(e.target.value) } })}
+                    onChange={(e) => patch({ confirmationEmail: { ...confirmationEmail, calloutBody: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) } })}
                     placeholder={DEFAULT_EMAIL_CALLOUT.body}
                     rows={2}
                     className={`${FIELD_CLS} resize-y leading-relaxed`}

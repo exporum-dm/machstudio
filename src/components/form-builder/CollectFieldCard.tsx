@@ -26,10 +26,10 @@ import {
   DEFAULT_LOCALE,
   NOTICE_KEY_PREFIX,
   localize,
-  toLocalized,
   type CollectField,
   type CollectFieldType,
 } from "@/lib/collect-form-config";
+import { putLocalized } from "@/lib/collect-form-i18n";
 
 const COLLECT_TYPE_ORDER: CollectFieldType[] = [...REG_TYPE_ORDER, "residence"];
 const COLLECT_TYPE_META = {
@@ -148,7 +148,7 @@ export function CollectFieldCard({
       <div className="px-3 pb-3 pl-[42px] pt-1">
         <input
           value={labelText}
-          onChange={(e) => patch({ label: toLocalized(e.target.value) })}
+          onChange={(e) => patch({ label: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
           aria-label="항목 이름"
           placeholder="항목 이름 (예: First name)"
           className="w-full bg-transparent pb-1 text-[14px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
@@ -170,7 +170,7 @@ export function CollectFieldCard({
         {(field.type === "text" || field.type === "email" || field.type === "tel" || field.type === "number") && (
           <input
             value={localize(field.placeholder, DEFAULT_LOCALE)}
-            onChange={(e) => patch({ placeholder: toLocalized(e.target.value) })}
+            onChange={(e) => patch({ placeholder: putLocalized(undefined, DEFAULT_LOCALE, e.target.value) })}
             placeholder={
               field.type === "tel"
                 ? "입력 예시 (예: 2025550147)"
@@ -191,7 +191,7 @@ export function CollectFieldCard({
           <div className="mt-2">
             <OptionRows
               value={optionTexts}
-              onChange={(next) => patch({ options: next.map((t) => toLocalized(t)) })}
+              onChange={(next) => patch({ options: next.map((t) => putLocalized(undefined, DEFAULT_LOCALE, t)) })}
               markerShape={field.type === "multiple" ? "square" : "circle"}
               ownerLabel="항목"
               ownerTitle={labelText}

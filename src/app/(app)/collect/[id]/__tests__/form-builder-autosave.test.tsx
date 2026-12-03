@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FormBuilderTab from "../FormBuilderTab";
@@ -65,6 +65,35 @@ function labelInput(): HTMLInputElement {
 }
 
 describe("FormBuilderTab autosave", () => {
+  it("항목 이름과 선택지에 입력한 공백을 자동저장 후에도 유지한다", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    function BuilderWithSavedConfig() {
+      const [config, setConfig] = useState<unknown>({
+        fields: [INITIAL.fields[0], { key: "visitor_type", type: "select", label: { en: "Visitor type" }, options: [{ en: "General" }] }],
+      });
+      return <FormBuilderTab sourceId="source_1" initialConfig={config} previewToken={null} onSaved={setConfig} />;
+    }
+    act(() => root.render(<ConfirmProvider><BuilderWithSavedConfig /></ConfirmProvider>));
+    const label = labelInput();
+    const option = container.querySelector<HTMLInputElement>('input[aria-label="Visitor type 선택지 1"]')!;
+    act(() => type(label, "Visitor "));
+    act(() => type(option, "General "));
+    expect(label.value).toBe("Visitor ");
+    expect(option.value).toBe("General ");
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(label.value).toBe("Visitor ");
+    expect(option.value).toBe("General ");
+
+    act(() => type(label, label.value + "Name"));
+    act(() => type(option, option.value + "Admission"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(label.value).toBe("Visitor Name");
+    expect(option.value).toBe("General Admission");
+  });
+
   it("PATCH 성공한 설정을 상위 source 상태로 올린다", async () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);

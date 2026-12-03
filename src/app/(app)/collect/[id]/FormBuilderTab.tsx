@@ -81,6 +81,7 @@ export default function FormBuilderTab({
   const [editLocale, setEditLocale] = useState<string>(() => normalizeCollectForm(initialConfig).defaultLocale);
 
   const onSavedRef = useRef(onSaved);
+  const lastSavedDraft = useRef<CollectFormConfig | null>(null);
   useEffect(() => {
     onSavedRef.current = onSaved;
   }, [onSaved]);
@@ -93,6 +94,7 @@ export default function FormBuilderTab({
         body: JSON.stringify({ formConfig: next }),
       });
       if (res.ok) {
+        lastSavedDraft.current = next;
         onSavedRef.current?.(next);
         // Email 칸을 이메일 유형으로 고친 직후: 그 전에 들어온 등록 중 이미 같은 이메일이 두 번 들어온 건이 있으면 알린다
         const data = (await res.json().catch(() => null)) as { emailBackfill?: { filled: number; duplicates: number } } | null;
@@ -108,8 +110,10 @@ export default function FormBuilderTab({
 
   // 탭을 떠나며 보낸 저장이 돌아오기 전에 다시 이 탭을 열면, 처음엔 그 직전 값으로 그려진다.
   // 저장이 끝나 상위 값이 바뀌면 따라간다 — 단, 편집 중이면 덮지 않는다(useExternalSync 규칙).
-  const incoming = useMemo(() => normalizeCollectForm(initialConfig), [initialConfig]);
-  useExternalSync(incoming, setConfig, dirty);
+  useExternalSync(initialConfig, (incoming) => {
+    // 자체 저장이 되돌아왔을 때 편집 상태를 다시 정규화하면 끝 공백과 미완성 선택지가 사라진다.
+    if (incoming !== lastSavedDraft.current) setConfig(normalizeCollectForm(incoming));
+  }, dirty);
   // 표시는 껍데기 한 곳에서 그린다(화면당 1개) — 저장 경로는 각자.
   useReportAutosave(saveState, retry);
 
