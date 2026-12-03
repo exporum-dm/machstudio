@@ -7,6 +7,8 @@ import { formLocaleLabel } from "@/lib/form-locale";
 import { formatKstDateTime, kstDateString } from "@/lib/datetime";
 import { logActivity } from "@/lib/activity";
 import { attendanceCsvHeaders, attendanceCsvValues, recordAttendance } from "@/lib/collect-record-attendance";
+import { educationEmsValues, EDUCATION_EMS_FIELD_KEYS } from "@/lib/collect-education-ems";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 
 function csvEscape(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -15,8 +17,9 @@ function csvEscape(value: unknown): string {
   return s;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const ems = new URL(request.url).searchParams.get("format") === "ems";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
@@ -25,7 +28,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     where: { id },
     include: { fieldMappings: { orderBy: { sortOrder: "asc" } } },
   });
-  if (!source) return NextResponse.json({ error: "소스를 찾을 수 없어요" }, { status: 404 });
+  if (!source || (ems && (source.id !== EDUCATION_KOREA_2027_SOURCE || source.mode !== "builder" || source.deletedAt))) {
+    return NextResponse.json({ error: "소스를 찾을 수 없어요" }, { status: 404 });
+  }
 
   const membership = await prisma.workspaceMember.findUnique({
     where: { userId_workspaceId: { userId: user.id, workspaceId: source.workspaceId } },
@@ -36,6 +41,39 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     where: { sourceId: id },
     orderBy: { createdAt: "desc" },
   });
+  if (ems) {
+    const config = normalizeCollectForm(source.formConfig);
+    const rows = [];
+    for (const record of records) {
+      const { values, unmappedKeys } = educationEmsValues(config, (record.data ?? {}) as Record<string, unknown>, record.phoneE164);
+      if (unmappedKeys.length) {
+        const number = record.registrationNo ?? record.id;
+        return NextResponse.json({ error: `등록 ${number}의 EMS 코드를 확인해 주세요 (${unmappedKeys.join(", ")})` }, { status: 422 });
+      }
+      rows.push(EDUCATION_EMS_FIELD_KEYS.map((key) => {
+        if (key === "registrationNo") return record.registrationNo ?? "";
+        const value = values[key];
+        return Array.isArray(value) ? JSON.stringify(value) : value ?? "";
+      }));
+    }
+    const xlsx = await import("xlsx");
+    const book = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([[...EDUCATION_EMS_FIELD_KEYS], ...rows]), "EDU27SEL");
+    const body = new Uint8Array(xlsx.write(book, { bookType: "xlsx", type: "buffer" }));
+    await logActivity({
+      workspaceId: source.workspaceId,
+      sourceId: source.id,
+      userId: user.id,
+      action: "collect.records.exported",
+      meta: { sourceId: source.id, format: "ems", recordCount: records.length },
+    });
+    return new NextResponse(body, {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="EDU27SEL_EMS_${kstDateString()}.xlsx"`,
+      },
+    });
+  }
 
   // 빌더형은 열을 formConfig 에서 파생한다 — 표와 **같은 함수**를 써야 화면과 CSV 가 갈리지 않는다.
   const columns = collectColumnsFor(source);

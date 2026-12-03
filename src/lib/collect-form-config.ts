@@ -16,7 +16,10 @@
 // 한쪽만 고쳐도 컴파일이 통과하고, 그 순간 빌더와 제출 경로가 서로 다른 목록을 보게 된다.
 import { EMPTY_REFERRAL, normalizeReferral, type CollectReferralConfig } from "@/lib/collect-referral";
 import { residenceIssue } from "@/lib/collect-residence";
-import { educationInterestIssue } from "@/lib/collect-education-interest";
+import {
+  educationFieldVisible, educationInterestIssue, EDUCATION_INTEREST_KEYS, EDUCATION_KOREA_2027_SOURCE,
+  EDUCATION_OTHER_LABEL, EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER,
+} from "@/lib/collect-education-interest";
 import { FIELD_TYPES as WEBINAR_FIELD_TYPES, safeHttpUrl, type WebinarFieldType } from "@/lib/webinar-config";
 // 법률 문구 생성기(§legal)도 이 파일처럼 React·Next 에 의존하지 않는 순수 모듈이라 그대로 들여온다.
 import { isLegalCountry, type Country, type ThirdParty, type OrgProfile } from "@/lib/legal-templates/types";
@@ -1187,11 +1190,14 @@ export function validateSubmission(
      */
     countryFor?: (fieldKey: string) => string;
     consent: { privacy?: boolean; marketing?: boolean; thirdParty?: boolean };
+    sourceId?: string;
   },
 ): SubmissionIssue[] {
   const issues: SubmissionIssue[] = [];
-  const fields = visibleFields(config, values);
+  const education = deps.sourceId === EDUCATION_KOREA_2027_SOURCE;
+  const fields = visibleFields(config, values).filter((field) => !education || educationFieldVisible(field.key, values));
   const allowed = new Set(fields.map((f) => f.key));
+  if (education && allowed.has(EDUCATION_VISIT_PURPOSE)) allowed.add(EDUCATION_VISIT_PURPOSE_OTHER);
   // 체크박스로 쓰이는 안내 블록도 **정당한 폼 입력**이다. 항목 key 만 허용하면 필수 안내에
   // 동의한 제출이 unknown_key 로 거부된다(등록이 통째로 막힌다).
   for (const n of config.notices) {
@@ -1257,6 +1263,21 @@ export function validateSubmission(
     }
   }
 
+  if (education) {
+    const selected = values[EDUCATION_VISIT_PURPOSE];
+    if (Array.isArray(selected) && selected.includes(EDUCATION_OTHER_LABEL)) {
+      const other = safeStr(values[EDUCATION_VISIT_PURPOSE_OTHER]).trim();
+      if (!other) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "required" });
+      else if (other.length > 50) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "too_many" });
+    }
+    const seen = new Set<unknown>();
+    for (const key of EDUCATION_INTEREST_KEYS) {
+      const value = values[key];
+      if (!value || !allowed.has(key)) continue;
+      if (seen.has(value)) issues.push({ key, code: "not_an_option" });
+      seen.add(value);
+    }
+  }
   if (config.consent.privacy.enabled && deps.consent.privacy !== true) {
     issues.push({ key: "consent_privacy", code: "consent_required" });
   }

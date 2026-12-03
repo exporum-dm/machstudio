@@ -1,4 +1,21 @@
+import { KOREA_RESIDENCE, RESIDENCE_SEPARATOR } from "@/lib/collect-residence";
+
 export const EDUCATION_KOREA_2027_SOURCE = "cmw4oysah0000domy6xb1epwb";
+export const EDUCATION_VISIT_PURPOSE = "survey.visitPurpose";
+export const EDUCATION_VISIT_PURPOSE_OTHER = "survey.visitPurposeEtc";
+export const EDUCATION_OTHER_LABEL = "기타: 직접입력";
+export const EDUCATION_INTEREST_KEYS = ["survey.interestItem1", "survey.interestItem2", "survey.interestItem3"];
+
+export function educationFieldVisible(key: string, values: Record<string, unknown>): boolean {
+  if (key === "firstNameEn" || key === "lastNameEn" || key === "companyNameEn") {
+    return typeof values.country === "string" && values.country.split(RESIDENCE_SEPARATOR)[0] === KOREA_RESIDENCE;
+  }
+  if (key === EDUCATION_INTEREST_KEYS[2]) {
+    const previous = values[EDUCATION_INTEREST_KEYS[1]];
+    return typeof previous === "string" && previous !== "" && educationInterestIssue(previous) === undefined;
+  }
+  return true;
+}
 
 export const EDUCATION_INTERESTS = [
   { label: { ko: "평생·직업교육", en: "Lifelong and Vocational Education" }, options: [

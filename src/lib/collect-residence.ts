@@ -80,7 +80,7 @@ export const RESIDENCE_REGIONS: ReadonlyMap<string, readonly string[]> = /* @__P
   ["광주광역시", ["광산구", "남구", "동구", "북구", "서구"]],
   ["대전광역시", ["대덕구", "동구", "서구", "유성구", "중구"]],
   ["울산광역시", ["울주군", "남구", "동구", "북구", "중구"]],
-  ["세종특별자치시", ["가람동", "고운동", "금남면", "나성동", "다정동", "대평동", "도담동", "반곡동", "보람동", "부강면", "새롬동", "소담동", "소정면", "아름동", "세롬동", "연기면", "연동면", "연서면", "장군면", "전동면", "전의면", "조치원읍", "종촌동", "한솔동"]],
+  ["세종특별자치시", ["가람동", "고운동", "금남면", "나성동", "다정동", "대평동", "도담동", "반곡동", "보람동", "부강면", "새롬동", "소담동", "소정면", "아름동", "어진동", "연기면", "연동면", "연서면", "장군면", "전동면", "전의면", "조치원읍", "종촌동", "한솔동"]],
   ["경기도", ["가평군", "고양시", "과천시", "광명시", "광주시", "구리시", "군포시", "김포시", "남양주시", "동두천시", "부천시", "성남시", "수원시", "시흥시", "안산", "안성시", "안양시", "양주시", "양평군", "여주시", "연천군", "오산시", "용인시", "의왕시", "의정부시", "이천시", "파주시", "평택시", "포천시", "하남시", "화성시"]],
   ["강원도", ["강릉시", "고성군", "동해시", "삼척시", "속초시", "양구군", "양양군", "영월군", "원주시", "인제군", "정선군", "철원군", "춘천시", "태백시", "평창군", "홍천군", "화천군", "횡성군"]],
   ["충청북도", ["괴산군", "단양군", "보은군", "영동군", "옥천군", "음성군", "제천시", "증평군", "진천군", "청주시", "충주시"]],
@@ -112,7 +112,7 @@ const englishAreas = /* @__PURE__ */ new Map<string, string>([
   ["가람동", "Garam-dong"], ["고운동", "Goun-dong"], ["금남면", "Geumnam-myeon"], ["나성동", "Naseong-dong"],
   ["다정동", "Dajeong-dong"], ["대평동", "Daepyeong-dong"], ["도담동", "Dodam-dong"], ["반곡동", "Bangok-dong"],
   ["보람동", "Boram-dong"], ["부강면", "Bugang-myeon"], ["새롬동", "Saerom-dong"], ["소담동", "Sodam-dong"],
-  ["소정면", "Sojeong-myeon"], ["아름동", "Areum-dong"], ["세롬동", "Serom-dong"], ["연기면", "Yeongi-myeon"],
+  ["소정면", "Sojeong-myeon"], ["아름동", "Areum-dong"], ["어진동", "Eojin-dong"], ["연기면", "Yeongi-myeon"],
   ["연동면", "Yeondong-myeon"], ["연서면", "Yeonseo-myeon"], ["장군면", "Janggun-myeon"], ["전동면", "Jeondong-myeon"],
   ["전의면", "Jeonui-myeon"], ["조치원읍", "Jochiwon-eup"], ["종촌동", "Jongchon-dong"], ["한솔동", "Hansol-dong"],
   ["경기도", "Gyeonggi-do"], ["가평군", "Gapyeong-gun"], ["고양시", "Goyang-si"], ["과천시", "Gwacheon-si"],
@@ -177,5 +177,6 @@ export function residenceIssue(value: unknown): "required" | "not_an_option" | u
   if (!countryCodes.has(country) || rest.length > 0) return "not_an_option";
   if (country !== KOREA_RESIDENCE) return region === undefined ? undefined : "not_an_option";
   if (!region || !district) return "required";
-  if (!RESIDENCE_REGIONS.get(region)?.includes(district)) return "not_an_option";
+  const legacyDistrict = region === "세종특별자치시" && district === "세롬동" ? "새롬동" : district;
+  if (!RESIDENCE_REGIONS.get(region)?.includes(legacyDistrict)) return "not_an_option";
 }

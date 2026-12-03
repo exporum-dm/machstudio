@@ -1,5 +1,6 @@
 "use client";
 import { collectBuilderLabel } from "@/lib/collect-builder-type";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 import { attendanceCsvHeaders, attendanceCsvValues, type RecordAttendance } from "@/lib/collect-record-attendance";
 import { AttendanceCell } from "./AttendanceDisplay";
 
@@ -859,6 +860,29 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
     }
   };
 
+  const handleExportEms = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const response = await fetch(`/api/collect-sources/${id}/records/export?format=ems`);
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        toast.error(body?.error ?? "EMS 엑셀을 내려받지 못했어요");
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "EDU27SEL_EMS.xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("EMS 엑셀을 내려받지 못했어요");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleSaveFields = async () => {
     setIsSavingFields(true);
     try {
@@ -1307,6 +1331,17 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                   >
                     {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}CSV 내보내기
                   </motion.button>
+                  {id === EDUCATION_KOREA_2027_SOURCE && source.mode === "builder" && (
+                    <button
+                      type="button"
+                      onClick={handleExportEms}
+                      disabled={isExporting}
+                      className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary disabled:opacity-40"
+                      title="전체 등록 응답을 EMS 키와 코드가 들어 있는 엑셀로 내려받습니다"
+                    >
+                      <Download className="h-3.5 w-3.5" />EMS 엑셀
+                    </button>
+                  )}
                   <motion.button
                     whileTap={{ scale: 0.92 }} transition={spring}
                     onClick={() => fetchRecords()}
