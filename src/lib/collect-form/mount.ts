@@ -38,7 +38,7 @@ import {
 import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
-import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR } from "@/lib/collect-residence";
+import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries } from "@/lib/collect-residence";
 import { resolveRedirect } from "@/lib/collect-redirect";
 
 function safeHttpUrl(value: unknown): string {
@@ -534,15 +534,16 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         class: "msf-select msf-residence-region", "aria-label": districtLabel, "aria-describedby": errId,
         autocomplete: "address-level2",
       }) as HTMLSelectElement;
-      const setOptions = (select: HTMLSelectElement, placeholder: string, choices: Iterable<string>, selected: string) => {
+      const setOptions = (select: HTMLSelectElement, placeholder: string, choices: Iterable<string>, selected: string, labelFor = (value: string) => value) => {
         clearNode(select);
         select.appendChild(h("option", { value: "" }, placeholder));
-        for (const choice of choices) select.appendChild(h("option", { value: choice }, choice));
+        for (const choice of choices) select.appendChild(h("option", { value: choice }, labelFor(choice)));
         select.value = selected;
         if (select.selectedIndex < 0) select.value = "";
       };
+      const areaLabel = lang === "en" ? englishResidenceArea : undefined;
       const updateDistrict = (selected = "") => {
-        setOptions(district, districtLabel, RESIDENCE_REGIONS.get(region.value) ?? [], selected);
+        setOptions(district, districtLabel, RESIDENCE_REGIONS.get(region.value) ?? [], selected, areaLabel);
         district.disabled = !region.value;
       };
       const updateRegionVisibility = () => {
@@ -559,8 +560,10 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         markStarted();
         updateSubmitState();
       };
-      setOptions(country, t(f.placeholder) || COPY.select, RESIDENCE_COUNTRIES, savedCountry);
-      setOptions(region, regionLabel, RESIDENCE_REGIONS.keys(), savedCountry === KOREA_RESIDENCE ? savedRegion : "");
+      const englishCountries = lang === "en" ? new Map(englishResidenceCountries().map(({ value, label }) => [value, label])) : null;
+      setOptions(country, t(f.placeholder) || COPY.select, englishCountries?.keys() ?? RESIDENCE_COUNTRIES, savedCountry,
+        englishCountries ? (value) => englishCountries.get(value) ?? value : undefined);
+      setOptions(region, regionLabel, RESIDENCE_REGIONS.keys(), savedCountry === KOREA_RESIDENCE ? savedRegion : "", areaLabel);
       updateDistrict(savedDistrict);
       updateRegionVisibility();
       if (issue && !region.hidden) {
