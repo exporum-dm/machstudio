@@ -129,6 +129,28 @@ describe("빌더형", () => {
     expect(k.filter((x) => x === "note")).toHaveLength(1);
   });
 
+  it("두 유형이 같은 설문 키를 쓰면 선택지를 한 열에 모은다", () => {
+    const choice = (id: string, label: string) => ({
+      id, key: "survey.visitPurpose", label: "Purpose of visit", type: "multiple", options: [label],
+    });
+    const columns = collectColumnsFor({
+      mode: "builder",
+      formConfig: {
+        ...FORM_CONFIG,
+        branch: {
+          enabled: true, fieldKey: "visitor_type",
+          groups: [
+            { value: "General", fields: [choice("g", "General visit")] },
+            { value: "Buyer", fields: [choice("b", "Contact existing suppliers")] },
+          ],
+        },
+      },
+    });
+    const matches = columns.filter(({ key }) => key === "survey.visitPurpose");
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.options).toEqual(["General visit", "Contact existing suppliers"]);
+  });
+
   it("빈 formConfig 여도 동의 열은 남는다 — 폼이 비어도 표가 통째로 비지는 않는다", () => {
     expect(keys({ mode: "builder", formConfig: null })).toEqual(["__consent_privacy", "__consent_marketing"]);
   });

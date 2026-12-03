@@ -61,12 +61,16 @@ export function collectColumnsFor(source: {
    * 그 응답은 저장돼 있는데 **화면에서 영영 안 보인다.** visibleFields 는 값이 있어야
    * 그룹을 펴므로, 여기서는 정의된 모든 그룹을 직접 이어 붙인다.
    */
-  const seen = new Set<string>();
+  const byKey = new Map<string, CollectColumn>();
   const out: CollectColumn[] = [];
   const push = (key: string, label: string, type: string, required: boolean, showInDashboard = true, options: string[] = []) => {
-    if (!key || seen.has(key)) return;
-    seen.add(key);
-    out.push({
+    if (!key) return;
+    const existing = byKey.get(key);
+    if (existing) {
+      if (existing.type === type) existing.options = [...new Set([...(existing.options ?? []), ...options])];
+      return;
+    }
+    const column = {
       // id 는 React key 와 정렬 버튼에만 쓰인다 — 저장 키가 곧 안정적인 식별자다.
       id: `bc:${key}`,
       index: out.length,
@@ -77,7 +81,9 @@ export function collectColumnsFor(source: {
       isRequired: required,
       showInDashboard,
       sortOrder: out.length,
-    });
+    };
+    byKey.set(key, column);
+    out.push(column);
   };
 
   for (const f of config.fields) {
