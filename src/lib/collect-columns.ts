@@ -15,6 +15,7 @@
  *  곳에 두는 일이라 반드시 갈라진다. 항목 하나를 지우면 두 곳을 맞춰야 한다.)
  */
 import { normalizeCollectForm, localize } from "@/lib/collect-form-config";
+import { EDUCATION_KOREA_2027_SOURCE, EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER } from "@/lib/collect-education-interest";
 
 /** 표·CSV 가 기대하는 열 한 개. FieldMapping 행과 같은 모양이다. */
 export interface CollectColumn {
@@ -48,6 +49,7 @@ const CONSENT_COLUMNS: ReadonlyArray<{ key: string; label: string }> = [
  * 화면으로 운영 중이라 **한 글자도 바뀌면 안 된다.**
  */
 export function collectColumnsFor(source: {
+  id?: string;
   mode: string;
   formConfig?: unknown;
   fieldMappings?: CollectColumn[] | null;
@@ -95,6 +97,9 @@ export function collectColumnsFor(source: {
         for (const gf of g.fields) {
           if (!gf.enabled) continue;
           push(gf.key, localize(gf.label, config.defaultLocale), gf.type, false, gf.showInDashboard !== false, gf.options.map((option) => localize(option, config.defaultLocale)).filter(Boolean));
+          if (source.id === EDUCATION_KOREA_2027_SOURCE && gf.key === EDUCATION_VISIT_PURPOSE && gf.allowOther) {
+            push(EDUCATION_VISIT_PURPOSE_OTHER, "참관목적 기타 응답", "text", false, false);
+          }
         }
       }
     }

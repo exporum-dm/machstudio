@@ -15,6 +15,10 @@ import { isValidPhoneForCountry, toE164 } from "@/lib/collect-phone";
 import { isKnownCountry } from "@/lib/collect-country";
 import { generateRegistrationNo, domesticRegistrationNo } from "@/lib/collect-registration-no";
 import {
+  educationFieldVisible, EDUCATION_KOREA_2027_SOURCE, EDUCATION_OTHER_LABEL,
+  EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER,
+} from "@/lib/collect-education-interest";
+import {
   collectFormLocales,
   entryChannelAt,
   resolveRegistrationStatus,
@@ -153,6 +157,7 @@ export function prepareBuilderSubmission(
   config: CollectFormConfig,
   input: SubmissionInput,
   now: Date,
+  sourceId?: string,
 ): PrepareResult {
   // ── 1. 접수 창 ─────────────────────────────────────────────────────
   // **서버에서도 반드시 본다.** 클라이언트만 막으면 마감 후 API 로 등록이 들어온다(§5.1).
@@ -165,8 +170,13 @@ export function prepareBuilderSubmission(
   // 검증은 unknown_key 로 거부하지만, 그 전에 **분기 밖 값**을 떨어내야 한다. 유형을 바꿔
   // 가며 채운 사람의 요청에는 지금 안 보이는 그룹의 값이 남아 있고(런타임이 공통 입력값을
   // 유지하므로 정상 동작이다), 그대로 넘기면 고칠 칸도 없는 오류로 등록이 영영 막힌다.
-  const fields = visibleFields(config, rawValues);
+  const education = sourceId === EDUCATION_KOREA_2027_SOURCE;
+  const fields = visibleFields(config, rawValues).filter((field) => !education || educationFieldVisible(field.key, rawValues));
   const allowed = new Set(fields.map((f) => f.key));
+  const purposes = rawValues[EDUCATION_VISIT_PURPOSE];
+  if (education && allowed.has(EDUCATION_VISIT_PURPOSE) && Array.isArray(purposes) && purposes.includes(EDUCATION_OTHER_LABEL)) {
+    allowed.add(EDUCATION_VISIT_PURPOSE_OTHER);
+  }
   for (const n of config.notices) {
     if (n.enabled && n.mode !== "notice") allowed.add(`notice_${n.id}`);
   }
@@ -198,6 +208,7 @@ export function prepareBuilderSubmission(
     isValidPhone: (v, country) => isValidPhoneForCountry(v, country),
     countryFor,
     consent,
+    sourceId,
   });
   if (issues.length > 0) return { ok: false, code: "invalid", issues };
 

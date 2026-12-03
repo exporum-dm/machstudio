@@ -39,7 +39,10 @@ import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
 import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries } from "@/lib/collect-residence";
-import { EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR, EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
+import {
+  educationFieldVisible, EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR, EDUCATION_KOREA_2027_SOURCE,
+  EDUCATION_OTHER_LABEL, EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER,
+} from "@/lib/collect-education-interest";
 import { resolveRedirect } from "@/lib/collect-redirect";
 
 function safeHttpUrl(value: unknown): string {
@@ -251,6 +254,7 @@ function openTermsPopup(
 }
 
 export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHandle {
+  const education = opts.sourceId === EDUCATION_KOREA_2027_SOURCE;
   ensureFormStyles(opts.styleRoot);
 
   const { config, mount } = opts;
@@ -271,7 +275,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     const input = h("input", {
       class: "msf-input msf-other-input",
       type: "text",
-      maxlength: "200",
+      maxlength: education && f.key === EDUCATION_VISIT_PURPOSE ? "50" : "200",
       placeholder: COPY.otherPlaceholder,
       "aria-label": `${label} — ${COPY.other}`,
     }) as HTMLInputElement;
@@ -494,8 +498,15 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   // ── 항목 ────────────────────────────────────────────────────────────
   const fieldsHost = h("div", { class: "msf-stack" });
 
+  function updateEducationFields(): void {
+    if (!education) return;
+    for (const field of fieldsHost.querySelectorAll<HTMLElement>("[data-msf-field]")) {
+      field.style.display = educationFieldVisible(field.dataset.msfField ?? "", values) ? "" : "none";
+    }
+  }
+
   function renderField(f: CollectField): HTMLElement {
-    const wrap = h("div", { class: "msf-field" });
+    const wrap = h("div", { class: "msf-field", "data-msf-field": education ? f.key : null });
     const labelText = t(f.label) || f.key;
     const inputId = `msf-${opts.sourceId}-${f.key}`;
 
@@ -575,6 +586,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         updateDistrict();
         updateRegionVisibility();
         save();
+        updateEducationFields();
       });
       region.addEventListener("change", () => { updateDistrict(); save(); });
       district.addEventListener("change", save);
@@ -604,6 +616,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       };
       const save = () => {
         values[f.key] = item.value ? category.value + EDUCATION_INTEREST_SEPARATOR + item.value : category.value;
+        updateEducationFields();
         clearIssue(f.key);
         category.removeAttribute("aria-invalid");
         item.removeAttribute("aria-invalid");
@@ -763,6 +776,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       if (options.length === 0) {
         wrap.appendChild(h("div", { class: "msf-hint" }, COPY.noOptions));
       } else {
+        const separateOther = education && f.key === EDUCATION_VISIT_PURPOSE;
         const picked = () => (Array.isArray(values[f.key]) ? (values[f.key] as unknown[]).map(str) : []);
         // 기타 — 선택지에 없는 값이 곧 적은 글자다. 글자를 안 적었어도 고른 순간 개수에 센다(최대 개수 판정)
         const regular = () => picked().filter((v) => options.includes(v));
@@ -773,7 +787,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         const otherOn = () => f.allowOther === true && otherOpen.has(f.key);
         const commit = (nextRegular: string[]) => {
           const text = (otherText.get(f.key) ?? "").trim();
-          values[f.key] = otherOn() && text ? nextRegular.concat([text]) : nextRegular;
+          values[f.key] = !separateOther && otherOn() && text ? nextRegular.concat([text]) : nextRegular;
         };
         const chips = h("div", { class: "msf-chips" });
         const atMax = () => f.maxSelect != null && regular().length + (otherOn() ? 1 : 0) >= f.maxSelect;
@@ -1011,6 +1025,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       if (typeOptions.length && f.key === config.branch.fieldKey) continue;
       fieldsHost.appendChild(renderField(f));
     }
+    updateEducationFields();
   }
 
   function markStarted(): void {
@@ -1157,13 +1172,20 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
 
   /** 제출에 실을 값 — **지금 보이는 항목만**. 분기를 되돌렸을 때 남은 값이 unknown_key 가 되지 않게. */
   function payloadValues(): Record<string, unknown> {
-    const fields = visibleFields(config, values);
+    const fields = visibleFields(config, values).filter((field) => !education || educationFieldVisible(field.key, values));
     const allowed = new Set(fields.map((f) => f.key));
     for (const n of config.notices) {
       if (n.enabled && n.mode !== "notice") allowed.add(noticeValueKey(n.id));
     }
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(values)) if (allowed.has(k)) out[k] = values[k];
+    if (education && allowed.has(EDUCATION_VISIT_PURPOSE) && otherOpen.has(EDUCATION_VISIT_PURPOSE)) {
+      const purposes = out[EDUCATION_VISIT_PURPOSE];
+      const other = (otherText.get(EDUCATION_VISIT_PURPOSE) ?? "").trim();
+      const choices = Array.isArray(purposes) ? purposes : [];
+      out[EDUCATION_VISIT_PURPOSE] = [...choices, EDUCATION_OTHER_LABEL];
+      out[EDUCATION_VISIT_PURPOSE_OTHER] = other;
+    }
     return out;
   }
 
@@ -1209,6 +1231,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       isValidPhone: (v) => v.trim().length > 0,
       countryFor: (key) => phoneCountries[key] ?? config.validation.defaultCountry,
       consent,
+      sourceId: opts.sourceId,
     });
     if (issues.length > 0) {
       renderFields();

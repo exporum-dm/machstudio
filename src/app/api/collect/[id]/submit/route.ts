@@ -21,6 +21,8 @@ import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
 import { generateRegistrationNo } from "@/lib/collect-registration-no";
 import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
 import { generateReferralCode, normalizeReferralCode } from "@/lib/collect-referral";
+import { educationEmsSnapshot } from "@/lib/collect-education-ems";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 
 function normalizeOrigin(s: string): string {
   try {
@@ -131,7 +133,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // ── 검증 — 런타임과 **같은 함수** ───────────────────────────────────
   const config = normalizeCollectForm(source.formConfig);
   // 본문 → 입력 변환은 collect-submit 한 곳에 있다. 여기서 손으로 고르면 항목이 늘 때 떨어진다.
-  const prep = prepareBuilderSubmission(config, submissionInputFromBody(body), new Date());
+  const prep = prepareBuilderSubmission(config, submissionInputFromBody(body), new Date(), source.id);
 
   if (!prep.ok) {
     if (prep.code === "closed") {
@@ -155,6 +157,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const utm = (body._utm ?? null) as Record<string, unknown> | null;
   const pick = (k: string) => (utm && typeof utm[k] === "string" ? (utm[k] as string) : null);
+  const savedValues = {
+    ...p.data,
+    __consent_privacy: p.consent.privacy,
+    __consent_marketing: p.consent.marketing,
+    __consent_thirdParty: p.consent.thirdParty,
+  };
+  const ems = source.id === EDUCATION_KOREA_2027_SOURCE ? educationEmsSnapshot(config, savedValues, p.phoneE164) : null;
 
   const base = {
     sourceId: source.id,
@@ -163,10 +172,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // 동의는 항목 키와 섞지 않는다 — CSV 열이 뒤죽박죽이 되고, 나중에 필수 동의를 항목으로
     // 착각해 지우는 사고가 난다. 예약 접두를 붙여 한 칸에 같이 둔다.
     data: {
-      ...p.data,
-      __consent_privacy: p.consent.privacy,
-      __consent_marketing: p.consent.marketing,
-      __consent_thirdParty: p.consent.thirdParty,
+      ...savedValues,
+      ...(ems ? { __ems: ems } : {}),
     } as never,
     emailNormalized: p.emailNormalized,
     phoneE164: p.phoneE164,
