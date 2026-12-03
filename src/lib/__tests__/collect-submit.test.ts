@@ -150,6 +150,23 @@ describe("정규화 컬럼", () => {
     if (r2.ok) expect(r2.prepared.consent.thirdParty).toBe(false);
   });
 
+  it("제3자 제공을 필수로 설정하면 명시적으로 동의해야 저장한다", () => {
+    const config = normalizeCollectForm({
+      ...OPEN,
+      consent: {
+        ...OPEN.consent,
+        thirdParty: { enabled: true, required: true, defaultChecked: true },
+      },
+    });
+    expect(config.consent.thirdParty.defaultChecked).toBe(false);
+    expect(prepareBuilderSubmission(config, { values: ok, consent: yes }, NOW)).toMatchObject({
+      ok: false,
+      issues: [{ key: "consent_thirdParty", code: "consent_required" }],
+    });
+    expect(prepareBuilderSubmission(config, { values: ok, consent: { ...yes, thirdParty: true } }, NOW))
+      .toMatchObject({ ok: true, prepared: { consent: { marketing: false, thirdParty: true } } });
+  });
+
   /** 아무 문자열이나 저장하면 언어별 재발송이 그 값으로 갈라져 보낼 수 없는 언어가 생긴다. */
   it("로케일은 폼이 아는 것만 받는다", () => {
     const r = prepareBuilderSubmission(OPEN, { values: ok, consent: yes, locale: "zz" }, NOW);

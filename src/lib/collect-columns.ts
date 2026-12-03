@@ -108,6 +108,9 @@ export function collectColumnsFor(source: {
   }
 
   for (const c of CONSENT_COLUMNS) push(c.key, c.label, "checkbox", false, false);
+  if (config.consent.thirdParty.enabled) {
+    push("__consent_thirdParty", "제3자 제공 동의", "checkbox", config.consent.thirdParty.required === true, false);
+  }
 
   return out;
 }

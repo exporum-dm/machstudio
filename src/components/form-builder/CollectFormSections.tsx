@@ -35,7 +35,7 @@ import { visitorBadgePalette } from "@/lib/collect-badge";
 const CONSENT_KIND_META = {
   privacy: { label: "개인정보 (필수)", noun: "개인정보", placeholder: "개인정보 수집·이용에 동의합니다" },
   marketing: { label: "마케팅 (선택)", noun: "마케팅", placeholder: "마케팅 정보 수신에 동의합니다" },
-  thirdParty: { label: "제3자 제공 (선택)", noun: "제3자 제공", placeholder: "개인정보 제3자 제공에 동의합니다" },
+  thirdParty: { label: "제3자 제공", noun: "제3자 제공", placeholder: "개인정보 제3자 제공에 동의합니다" },
 } as const;
 
 type Patch = (next: Partial<CollectFormConfig>) => void;
@@ -519,7 +519,7 @@ export function CollectFormSections({
 
       {/* ── 동의 ─────────────────────────────────────────────────── */}
       <Block title="동의" desc="사전 체크는 기본 꺼짐이에요 — GDPR 관할에서는 유효한 동의로 인정되지 않습니다.">
-        {(["privacy", "marketing", "thirdParty"] as const).map((kind) => {
+        {(["privacy", "thirdParty", "marketing"] as const).map((kind) => {
           const item = config.consent[kind];
           const meta = CONSENT_KIND_META[kind];
           return (
@@ -527,6 +527,15 @@ export function CollectFormSections({
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold">{meta.label}</span>
                 <span className="flex-1" />
+                {kind === "thirdParty" && item.enabled && (
+                  <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    필수<Switch
+                      checked={item.required === true}
+                      onChange={(required) => patch({ consent: { ...config.consent, thirdParty: { ...item, required, defaultChecked: false } } })}
+                      label="제3자 제공 동의 필수"
+                    />
+                  </label>
+                )}
                 <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                   사용<Switch checked={item.enabled} onChange={(v) => patch({ consent: { ...config.consent, [kind]: { ...item, enabled: v } } })} label={`${meta.noun} 동의 사용`} />
                 </label>
@@ -568,14 +577,14 @@ export function CollectFormSections({
                   ? "동의 문구 옆 ‘자세히’를 누르면 새 창에서 열려요."
                   : "입력한 글과 줄바꿈을 그대로 표시해요."}
               </p>
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              {!(kind === "thirdParty" && item.required) && <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <Switch
                   checked={item.defaultChecked}
                   onChange={(v) => patch({ consent: { ...config.consent, [kind]: { ...item, defaultChecked: v } } })}
                   label={`${meta.noun} 동의 사전 체크`}
                 />
                 미리 체크해 두기
-              </label>
+              </label>}
               {item.defaultChecked && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-600">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
