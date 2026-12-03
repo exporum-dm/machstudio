@@ -4,6 +4,7 @@ import { mountCollectForm } from "../mount";
 import { normalizeCollectForm } from "@/lib/collect-form-config";
 import { isValidRegistrationNo } from "@/lib/collect-registration-no";
 import { KOREA_RESIDENCE, RESIDENCE_REGIONS, englishResidenceArea } from "@/lib/collect-residence";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 
 /**
  * 등록 폼 런타임 — **임베드·미리보기·빌더 옆칸이 전부 이 함수를 탄다.**
@@ -54,6 +55,19 @@ const submitBtn = () => [...host.querySelectorAll("button")].find((b) => b.class
 const labels = () => [...host.querySelectorAll(".msf-label")].map((l) => l.textContent ?? "");
 
 describe("등록 폼 렌더", () => {
+  it.each([["ko", ["성*", "이름*"]], ["en", ["First name*", "Last name*"]]] as const)(
+    "교육박람회 성명 두 칸을 %s 언어 순서로 그린다",
+    (locale, expected) => {
+      const config = normalizeCollectForm({
+        fields: [
+          { key: "lastName", type: "text", required: true, label: { ko: "성", en: "Last name" } },
+          { key: "firstName", type: "text", required: true, label: { ko: "이름", en: "First name" } },
+        ],
+      });
+      mount({ config, locale, sourceId: EDUCATION_KOREA_2027_SOURCE });
+      expect(labels()).toEqual(expected);
+    },
+  );
   it("HTML 안내의 정책 링크는 표시하고 활성 스크립트는 제거한다", () => {
     const body = '<a href="https://www.educationkorea.kr/?mode=privacy">Privacy policy</a><script>untrusted()</script>';
     mount({ config: normalizeCollectForm({ notices: [{ placement: "above-consent", bodyFormat: "html", body }] }) });

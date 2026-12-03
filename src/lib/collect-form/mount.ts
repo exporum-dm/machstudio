@@ -39,7 +39,7 @@ import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
 import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries } from "@/lib/collect-residence";
-import { EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR } from "@/lib/collect-education-interest";
+import { EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR, EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 import { resolveRedirect } from "@/lib/collect-redirect";
 
 function safeHttpUrl(value: unknown): string {
@@ -989,11 +989,20 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     return typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/[^\w-]/g, "\\$&");
   }
 
+  function fieldsInDisplayOrder(fields: CollectField[]): CollectField[] {
+    if (opts.sourceId !== EDUCATION_KOREA_2027_SOURCE || lang !== "en") return fields;
+    const last = fields.findIndex((field) => field.key === "lastName");
+    if (last < 0 || fields[last + 1]?.key !== "firstName") return fields;
+    const ordered = [...fields];
+    [ordered[last], ordered[last + 1]] = [ordered[last + 1], ordered[last]];
+    return ordered;
+  }
+
   function renderFields(): void {
     fieldsHost.id = `msf-fields-${opts.sourceId}`;
     if (typeOptions.length) fieldsHost.setAttribute("role", "tabpanel");
     clearNode(fieldsHost);
-    const fields = visibleFields(config, values);
+    const fields = fieldsInDisplayOrder(visibleFields(config, values));
     if (fields.length === 0) {
       fieldsHost.appendChild(h("div", { class: "msf-hint" }, COPY.empty));
       return;
@@ -1473,7 +1482,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   } {
     const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
     const namePattern = /^(first|last|given|family|full)[_-]?names?$|^names?$|^surnames?$|^(first|last|given|family)$/i;
-    const name = config.fields
+    const name = fieldsInDisplayOrder(config.fields)
       .filter((field) => [field.key, ...Object.values(field.label)]
         .map((value) => String(value).trim().replace(/\s+/g, "_"))
         .some((candidate) => namePattern.test(candidate)))
