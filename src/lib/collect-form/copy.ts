@@ -325,13 +325,15 @@ const LOOKUP_JA: LookupCopy = {
   previewFlag: "プレビュー — 保存されません",
 };
 
-type CopyLang = "ko" | "en" | "fr" | "ja";
+export type CopyLang = "ko" | "en" | "fr" | "ja";
 
 // Record 로 둔다 — 언어를 늘렸는데 표 한 줄이 비면 컴파일이 깨진다(대회 문구와 같은 규칙).
 const FORM_DICT: Record<CopyLang, FormCopy> = { ko: KO, en: EN, fr: FR, ja: JA };
 const LOOKUP_DICT: Record<CopyLang, LookupCopy> = { ko: LOOKUP_KO, en: LOOKUP_EN, fr: LOOKUP_FR, ja: LOOKUP_JA };
 
-const copyLang = (locale: string | undefined): CopyLang => {
+/** 언어 코드("ko", "ko-KR", "ja", "fr" …) → 우리가 사전을 가진 언어. 모르는 언어는 영어.
+ *  확인 메일 사전(lib/collect-email-copy)도 같은 판정을 써야 화면과 메일의 언어가 갈리지 않는다. */
+export const copyLang = (locale: string | undefined): CopyLang => {
   const base = (locale ?? "").toLowerCase().split(/[-_]/)[0];
   return base === "ko" || base === "fr" || base === "ja" ? base : "en";
 };

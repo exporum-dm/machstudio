@@ -337,12 +337,6 @@ export interface CollectCompletion {
   showQr: boolean;
 }
 
-/** 확인 메일 QR 강조 박스의 기본 문구 — 운영자가 비워 두면 이걸 쓴다(빌더 칸의 placeholder 도 같은 값). */
-export const DEFAULT_EMAIL_CALLOUT = {
-  title: "Show this QR code at the registration desk",
-  body: "to check in and enter the event.",
-} as const;
-
 export const COLLECT_EMAIL_TIMINGS = ["disabled", "immediate", "approval"] as const;
 export type CollectEmailTiming = (typeof COLLECT_EMAIL_TIMINGS)[number];
 export type CollectEmailTypeTiming = { value: string; timing: CollectEmailTiming };
