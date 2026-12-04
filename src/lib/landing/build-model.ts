@@ -8,6 +8,7 @@
  */
 
 import { webinarRadiusScale } from "@/lib/webinar-radius";
+import { normalizeLocaleTag } from "@/lib/form-locale";
 import { formatKst } from "@/lib/datetime";
 import { DEFAULT_LANDING_AUDIENCE_TITLE, DEFAULT_LANDING_CTA_LABEL,
   DEFAULT_LANDING_HIGHLIGHTS_TITLE, DEFAULT_LANDING_SPONSORS_TITLE, DEFAULT_LANDING_VENUE,
@@ -104,7 +105,7 @@ export function buildLandingModel(webinar: LandingWebinar, opts: BuildLandingMod
   const titleLines = lp.titleLines.length ? lp.titleLines : [webinar.name];
   const subtitle = lp.subtitle.trim() || (webinar.description ?? "").split("\n")[0] || "";
   // 24시간제는 formatKst 기본값이다(datetime.ts) — 여기서 다시 넘기면 규칙이 두 곳에 산다.
-  const dateStr = `${formatKst(webinar.liveStartAt, { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" })} KST`;
+  const dateStr = `${formatKst(webinar.liveStartAt, { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" }, normalizeLocaleTag(locale ?? lp.defaultLocale) ?? undefined)} KST`;
   // 상태별 CTA — 예전엔 상태와 무관하게 항상 "사전 등록하기 → ?view=signup" 이었다.
   // 종료된 웨비나가 등록을 권하고, 라이브 중에는 ?view=signup 이 대기 화면을 고정해
   // 등록자가 입장하지 못했다(배너는 상태별로 바뀌는데 히어로만 안 바뀜).

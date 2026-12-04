@@ -47,13 +47,13 @@ export const SURVEY_FORM_CSS = `
 .stk-live .sv-nps { display:grid; grid-template-columns:repeat(11, 1fr); gap:5px; }
 .stk-live .sv-nps button { height:38px; border:0; border-radius:calc(9px * var(--r-scale, 1)); background:var(--card-2); box-shadow:var(--btn-shadow); font:inherit; font-size:13px; font-weight:650; color:var(--muted); cursor:pointer; transition:transform .12s ease, background .12s ease, color .12s ease; }
 .stk-live .sv-nps button:hover { transform:translateY(-2px); }
-.stk-live .sv-nps button.on { background:var(--key); color:#fff; box-shadow:var(--btn-shadow-key); }
+.stk-live .sv-nps button.on { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
 .stk-live .sv-nps-labels { display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:var(--sub); }
 .stk-live .sv-text { width:100%; min-height:88px; padding:12px 14px; border:1.5px solid var(--line-md); border-radius:var(--radius-sm); background:var(--card-2); color:var(--text); font:inherit; font-size:14px; resize:vertical; outline:none; transition:border-color .15s ease; }
 .stk-live .sv-text:focus { border-color:var(--key); }
 .stk-live .sv-err { font-size:13px; color:#ef4444; margin:0 0 12px; }
 .stk-live .sv-q-err { font-size:12px; color:#ef4444; margin:8px 0 0; }
-.stk-live .sv-submit { display:flex; align-items:center; justify-content:center; width:100%; height:50px; border:0; border-radius:var(--radius-sm); background:var(--key); color:#fff; font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .15s ease; }
+.stk-live .sv-submit { display:flex; align-items:center; justify-content:center; width:100%; height:50px; border:0; border-radius:var(--radius-sm); background:var(--key); color:var(--on-key); font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .15s ease; }
 .stk-live .sv-submit:hover:not(:disabled) { transform:translateY(-2px); }
 .stk-live .sv-submit:disabled { opacity:.55; cursor:not-allowed; }
 @media (max-width:480px){ .stk-live .sv-star { width:38px; height:38px; font-size:19px; } .stk-live .sv-nps button { height:32px; font-size:12px; } }

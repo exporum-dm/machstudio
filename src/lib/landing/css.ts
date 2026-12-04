@@ -316,15 +316,16 @@ export const LANDING_CSS = `
     rgba(4, 6, 11, calc(.5 * var(--lnd-hero-overlay, 1))),
     rgba(4, 6, 11, calc(.82 * var(--lnd-hero-overlay, 1))));
 }
-.lnd .hero-inner {
+.lnd .lnd-hero-inner {
   position: relative; z-index: 2; align-self: stretch; justify-self: center;
   width: min(100% - 40px, 980px);
   display: grid; place-items: center;
   padding: 96px 0 clamp(40px, 6vh, 76px);
 }
 .lnd .hero-copy { text-align: center; }
-.lnd .eyebrow {
-  margin: 0 0 6px;
+.lnd .lnd-hero-eyebrow {
+  margin: 0 0 9px;
+  font-family: inherit;
   font-size: clamp(15px, 1.8vw, 22px); font-weight: 900; letter-spacing: -.03em;
   color: var(--primary-bright);
 }
@@ -334,7 +335,7 @@ export const LANDING_CSS = `
    형광 라임(#d4f85a)은 거의 흰색이 되어, 밝은 사진 위에서 글자가 사라졌다
    (2026-12 THE MINT 히어로). 사진의 밝기는 이미지마다 다르니 대비를 미리 잴 수도 없다.
    판을 깔면 글자 뒤 면이 키컬러로 고정되고, 글자는 --on-primary 가 대비를 보장한다. */
-.lnd .hero.hero-has-media .eyebrow {
+.lnd .hero.hero-has-media .lnd-hero-eyebrow {
   display: inline-block;
   padding: 5px 13px;
   background: var(--primary);
@@ -919,7 +920,7 @@ ${sessionLogoCss(".lnd .schedule-logo", { fixedWidth: false })}
 .lnd .rv.in { transform: translateY(0); }
 
 @media (max-width: 760px) {
-  .lnd .hero-inner { width: min(100% - 32px, 980px); padding-bottom: 150px; }
+  .lnd .lnd-hero-inner { width: min(100% - 32px, 980px); padding-bottom: 150px; }
   .lnd .hero h1, .lnd .hero h2 { font-size: clamp(38px, 13vw, 66px); }
   .lnd .hero-subtitle { font-size: 17px; }
   .lnd .hero-meta { left: 50%; bottom: 116px; transform: translateX(-50%); width: 100%; text-align: center; font-size: 15px; }

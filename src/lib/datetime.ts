@@ -26,8 +26,9 @@ function toDate(input: Date | string | number): Date {
 export function formatKst(
   input: Date | string | number,
   options: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" },
+  locale = "ko-KR",
 ): string {
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hourCycle: "h23", ...options }).format(toDate(input));
+  return new Intl.DateTimeFormat(locale, { timeZone: KST, hourCycle: "h23", ...options }).format(toDate(input));
 }
 
 // "YYYY-MM-DD HH:mm:ss" KST (CSV/엑셀에 쓰기 좋은 형식)

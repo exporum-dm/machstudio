@@ -159,11 +159,11 @@ export function renderHero(m: LandingModel): HTMLElement {
     mediaBox,
     h(
       "div",
-      { class: "hero-inner" },
+      { class: "lnd-hero-inner" },
       h(
         "div",
         { class: "hero-copy" },
-        h("p", { class: "eyebrow" }, m.brand),
+        h("p", { class: "lnd-hero-eyebrow" }, m.brand),
         heading,
         m.subtitle ? h("p", { class: "hero-subtitle" }, m.subtitle) : null,
       ),

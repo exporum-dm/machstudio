@@ -26,7 +26,7 @@ const VIEWER_DIRS = [
  * 배경을 키컬러로 칠하는 줄. 인라인 style 뿐 아니라 Tailwind 임의값
  * (`bg-[var(--acc)]`)도 본다 — 설문 화면이 그 표기를 쓴다.
  */
-const ACCENT_BG = /background(?:Color)?:\s*(accent|onAccent|var\(--[\w-]*acc[\w-]*\))|bg-\[var\(--[\w-]*acc[\w-]*\)\]/;
+const ACCENT_BG = /background(?:Color)?:\s*(accent|onAccent|var\(--(?:key|[\w-]*acc[\w-]*)\))|bg-\[var\(--[\w-]*acc[\w-]*\)\]/;
 /** 흰 글자를 못 박는 표현들. */
 const HARD_WHITE = /\btext-white\b|color:\s*["'`]?#(?:fff|ffffff)\b|color:\s*["'`]?white\b/i;
 /** 배경 줄과 글자색 줄이 떨어져 있어도 같은 요소로 보는 간격. */

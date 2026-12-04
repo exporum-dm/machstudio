@@ -35,7 +35,7 @@ const EXTRA_CSS = `
 .stk-live .en-act h3 { font-size:16.5px; font-weight:780; letter-spacing:-.02em; color:var(--text); margin:0; }
 .stk-live .en-act p { font-size:13.5px; line-height:1.6; color:var(--muted); margin:0 0 8px; flex:1; word-break:keep-all; }
 .stk-live .en-btn { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; height:44px; border:0; border-radius:var(--radius-sm); font:inherit; font-size:14px; font-weight:750; cursor:pointer; text-decoration:none; transition:transform .16s ease, box-shadow .16s ease, opacity .16s ease; }
-.stk-live .en-btn.primary { background:var(--key); color:#fff; box-shadow:var(--btn-shadow-key); }
+.stk-live .en-btn.primary { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
 .stk-live .en-btn.soft { background:var(--card-2); color:var(--text); box-shadow:var(--btn-shadow); }
 .stk-live .en-btn:hover { transform:translateY(-2px); }
 .stk-live .en-btn:disabled { opacity:.6; cursor:default; transform:none; }
