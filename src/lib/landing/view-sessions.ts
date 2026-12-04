@@ -11,6 +11,7 @@
  * ESC·포커스 트랩·스크롤 잠금도 여기서 하지 않는다(레이어를 소유한 mount 쪽 책임).
  */
 
+import { renderSectionDescription } from "./view-sections";
 import { isPauseSession, sessionHasSpeaker, sessionTypeMeta } from "@/lib/webinar-sessions";
 import { normalizeSpeakerLinks, type SpeakerLink } from "@/lib/webinar-speaker-links";
 import { safeHttpUrl } from "@/lib/webinar-config";
@@ -133,6 +134,7 @@ export function renderSessions(
     "section",
     { class: "section accent-zone", id: m.sectionId("lnd-sessions"), "aria-labelledby": titleId },
     h("h2", { class: "section-title rv", id: titleId }, "Sessions"),
+    renderSectionDescription(m, "sessions"),
     h(
       "div",
       { class: "session-cards rv" },
@@ -171,6 +173,7 @@ export function renderTimetable(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section accent-zone", id: m.sectionId("lnd-timetable"), "aria-labelledby": titleId },
     h("h2", { class: "section-title rv", id: titleId }, "Time Table"),
+    renderSectionDescription(m, "timetable"),
     h(
       "ul",
       { class: "schedule rv" },

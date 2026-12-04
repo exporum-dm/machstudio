@@ -10,6 +10,7 @@
  * 그 변경이 모든 언어에 그대로 간다. 언어마다 항목 수가 다르면 같은 상세페이지가 언어별로
  * 다른 구조가 되고, 그러면 "하나를 만들어 여러 언어에 쓴다" 는 전제가 깨진다.
  */
+import { LANDING_DESCRIPTION_SECTIONS } from "@/lib/webinar-config";
 import type { TranslationEntry } from "@/lib/translation-entry";
 import type {
   LandingPageConfig,
@@ -225,6 +226,24 @@ export function landingTranslationEntries(lp: LandingPageConfig, locale: string)
         }),
       );
     });
+  }
+
+  const descriptionGroups = {
+    intro: "소개", sessions: "세션", timetable: "타임테이블", programs: "프로그램", audience: "추천 대상",
+    highlights: "혜택", join: "참여 방법", faq: "자주 묻는 질문", sponsors: "주최 · 후원",
+  };
+  for (const section of LANDING_DESCRIPTION_SECTIONS) {
+    if (!lp[section].enabled) continue;
+    push("sectionDescriptions:" + section, descriptionGroups[section], "제목 아래 한 문장", lp.sectionDescriptions[section] ?? "",
+      tr.sectionDescriptions?.[section], false, (c, value) =>
+        writeTr(c, locale, (t) => {
+          const sectionDescriptions = { ...t.sectionDescriptions };
+          const translation = opt(value);
+          if (translation) sectionDescriptions[section] = translation;
+          else delete sectionDescriptions[section];
+          return { ...t, sectionDescriptions };
+        }),
+    );
   }
 
   return out;

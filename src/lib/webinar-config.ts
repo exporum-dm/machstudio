@@ -460,6 +460,21 @@ export const LANDING_BG_SECTIONS = [
   { key: "sponsors", label: "스폰서", note: "로고는 어느 모드에서든 흰 판 위에 올라갑니다" },
 ] as const;
 
+export const LANDING_DESCRIPTION_SECTIONS = ["intro","sessions","timetable","programs","audience","highlights","join","faq","sponsors"] as const;
+export type LandingDescriptionSection = (typeof LANDING_DESCRIPTION_SECTIONS)[number];
+export type LandingSectionDescriptions = Partial<Record<LandingDescriptionSection, string>>;
+
+function normalizeLandingSectionDescriptions(raw: unknown): LandingSectionDescriptions {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const descriptions = raw as Record<string, unknown>;
+  const result: LandingSectionDescriptions = {};
+  for (const section of LANDING_DESCRIPTION_SECTIONS) {
+    const value = descriptions[section];
+    if (typeof value === "string" && value.trim()) result[section] = value;
+  }
+  return result;
+}
+
 export type LandingBgSectionKey = (typeof LANDING_BG_SECTIONS)[number]["key"];
 export type LandingSectionBgMap = Record<LandingBgSectionKey, LandingSectionBg>;
 
@@ -510,6 +525,7 @@ export interface LandingTranslationItem {
 }
 
 export interface LandingPageTranslation {
+  sectionDescriptions?: LandingSectionDescriptions;
   brand?: string;
   titleLines?: string[];
   subtitle?: string;
@@ -528,6 +544,7 @@ export interface LandingPageTranslation {
 export type LandingPageI18n = Record<string, LandingPageTranslation>;
 
 export interface LandingPageConfig {
+  sectionDescriptions: LandingSectionDescriptions;
   enabled: boolean;
   heroMedia: LandingHeroMedia;
   /** 히어로 상단 작은 브랜드 라벨 — 비우면 웨비나 이름 */
@@ -730,6 +747,7 @@ export function normalizeLandingPageConfig(
   const sponsors = obj(lp.sponsors);
 
   const result: LandingPageConfig = {
+    sectionDescriptions: normalizeLandingSectionDescriptions(lp.sectionDescriptions),
     enabled: bool(lp.enabled, false),
     heroMedia,
     brand: str(lp.brand),
@@ -882,6 +900,7 @@ function normalizeLandingI18n(raw: unknown): LandingPageI18n {
     const faq = o(v.faq);
     const sponsors = o(v.sponsors);
     out[key] = {
+      sectionDescriptions: normalizeLandingSectionDescriptions(v.sectionDescriptions),
       brand: opt(v.brand),
       titleLines: Array.isArray(v.titleLines) ? v.titleLines.map((x) => (typeof x === "string" ? x : "")) : undefined,
       subtitle: opt(v.subtitle),
@@ -943,6 +962,7 @@ export function applyLandingLocale(lp: LandingPageConfig, locale: string): Landi
 
   return {
     ...lp,
+    sectionDescriptions: { ...lp.sectionDescriptions, ...tr.sectionDescriptions },
     brand: pickLanding(tr.brand, lp.brand),
     /**
      * 줄 나눔은 언어마다 달라야 한다 — 한국어로 두 줄인 제목이 영어로는 세 줄이 되기도 한다.
@@ -1003,6 +1023,7 @@ function landingTranslationHasText(tr: LandingPageTranslation): boolean {
     (rows ?? []).some((r) => some(r.title, r.description));
   return (
     some(
+      ...Object.values(tr.sectionDescriptions ?? {}),
       tr.brand,
       tr.subtitle,
       tr.venue,

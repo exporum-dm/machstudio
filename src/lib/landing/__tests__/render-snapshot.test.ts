@@ -82,7 +82,7 @@ function fixture(overrides: Partial<LandingWebinar> = {}): LandingWebinar {
   };
 }
 
-function render(webinar: LandingWebinar, opts: { embedded?: boolean; isPreview?: boolean } = {}): string {
+function render(webinar: LandingWebinar, opts: { embedded?: boolean; isPreview?: boolean; locale?: string } = {}): string {
   const mount = document.createElement("div");
   document.body.appendChild(mount);
   const handle = mountLanding({
@@ -90,6 +90,7 @@ function render(webinar: LandingWebinar, opts: { embedded?: boolean; isPreview?:
     embedded: opts.embedded ?? false,
     isPreview: opts.isPreview ?? false,
     origin: "https://example.test",
+    locale: opts.locale,
   });
   const html = mount.innerHTML;
   handle.destroy();
@@ -126,5 +127,24 @@ describe("웨비나 랜딩 렌더 — 리팩터 기준선", () => {
 
   it("CSS 가 그대로다", () => {
     expect(LANDING_CSS).toMatchSnapshot();
+  });
+
+  it("타임테이블 설명은 제목 바로 아래에 표시하고 번역과 공개 설정을 따른다", () => {
+    const landingPage = {
+      enabled: true,
+      timetable: { enabled: true },
+      sectionDescriptions: { timetable: "세션별 진행 시간입니다.", sessions: "  " },
+      i18n: { en: { sectionDescriptions: { timetable: "Explore the session schedule." } } },
+    };
+    const webinar = fixture({ config: { landingPage } });
+    const mount = document.createElement("div");
+    mount.innerHTML = render(webinar, { embedded: true, locale: "en" });
+    const description = mount.querySelector("h2 + .lnd-section-description");
+    expect(description?.previousElementSibling?.textContent).toBe("Time Table");
+    expect(description?.textContent).toBe("Explore the session schedule.");
+    expect(mount.querySelectorAll(".lnd-section-description")).toHaveLength(1);
+    expect(render(webinar)).toContain("세션별 진행 시간입니다.");
+    const hidden = fixture({ config: { landingPage: { ...landingPage, timetable: { enabled: false } } } });
+    expect(render(hidden)).not.toContain("lnd-section-description");
   });
 });
