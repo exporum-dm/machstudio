@@ -5,6 +5,8 @@ import { Prisma } from "@/generated/prisma";
 import { logActivity, logWebinarUpdate } from "@/lib/activity";
 import { summarizeWebinarChanges } from "@/lib/webinar-change-summary";
 import { isWebinarStatusOverride } from "@/lib/webinar-status";
+import { normalizeHexColor } from "@/lib/color";
+import { normalizeWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { LIVE_SESSION_SLOTS, normalizeLiveSessionDisplay } from "@/lib/webinar-config";
 import { parseBannerSchedule } from "@/lib/webinar-banner-schedule";
 import { assertScheduleOrder, parseWebinarDate, WebinarScheduleError } from "@/lib/webinar-schedule";
@@ -107,8 +109,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // 이 값들은 임베드 로더를 통해 파트너 사이트의 href·stylesheet 로 들어간다.
   // javascript: 스킴이나 CSS 이스케이프 문자가 저장되면 남의 도메인에서 실행·훼손된다.
   const URL_KEYS = ["surveyUrl", "calendarUrl"];
-  const sanitizeConfig = (input: Record<string, unknown>) => {
+  const sanitizeConfig = async (input: Record<string, unknown>) => {
     const out = { ...input };
+    if (Object.hasOwn(out, "sourceEnglish")) {
+      const sessions = await prisma.webinarSession.findMany({ where: { webinarId: id }, select: { id: true } });
+      out.sourceEnglish = normalizeWebinarSourceEnglish(out.sourceEnglish, sessions.map((session) => session.id));
+    }
     for (const k of URL_KEYS) {
       const v = out[k];
       if (typeof v !== "string" || !v.trim()) continue;
@@ -128,6 +134,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const sanitizeTheme = (input: Record<string, unknown>) => {
     const out = { ...input };
     for (const [k, v] of Object.entries(out)) {
+      if (k === "accentTextColor") {
+        out[k] = typeof v === "string" ? normalizeHexColor(v) : null;
+        continue;
+      }
       if (typeof v !== "string") continue;
       const s = v.trim();
       const ok = k.toLowerCase().includes("radius") ? SAFE_LENGTH.test(s)
@@ -167,7 +177,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           theme: mergeJson(webinar.theme, theme && typeof theme === "object" && !Array.isArray(theme) ? sanitizeTheme(theme as Record<string, unknown>) : theme),
         }),
         ...(config !== undefined && {
-          config: mergeJson(webinar.config, config && typeof config === "object" && !Array.isArray(config) ? sanitizeConfig(config as Record<string, unknown>) : config),
+          config: mergeJson(webinar.config, config && typeof config === "object" && !Array.isArray(config) ? await sanitizeConfig(config as Record<string, unknown>) : config),
         }),
         ...(statusOverride !== undefined && { statusOverride }),
         ...(endedNow && { broadcastEndedAt: new Date() }),

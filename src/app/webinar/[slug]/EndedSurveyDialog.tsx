@@ -28,6 +28,7 @@ export default function EndedSurveyDialog({
   fallbackTitle,
   registrationId,
   accent,
+  accentText,
   surface,
   text,
   soft,
@@ -40,6 +41,7 @@ export default function EndedSurveyDialog({
   fallbackTitle: string;
   registrationId: string | null;
   accent: string;
+  accentText?: string;
   surface: string;
   text: string;
   soft: (pct: number) => string;
@@ -130,7 +132,7 @@ export default function EndedSurveyDialog({
           <button
             onClick={onClose}
             className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold"
-            style={{ background: accent, color: onAccentColor(accent) }}
+            style={{ background: accent, color: accentText ?? onAccentColor(accent) }}
           >
             닫기
           </button>

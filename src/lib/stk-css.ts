@@ -1,8 +1,8 @@
-import { onAccentColor, readableTextOn } from "@/lib/color";
+import { onAccentColor, readableTextOn, webinarAccentText } from "@/lib/color";
 import { webinarRadiusScale } from "@/lib/webinar-radius";
 
 // 공개 화면과 임베드가 공유하는 STK 토큰과 기본 스타일.
-export function buildStkCss(accent: string, text: string, surface: string, borderRadius?: string) {
+export function buildStkCss(accent: string, text: string, surface: string, borderRadius?: string, accentTextColor?: string) {
   const rs = webinarRadiusScale(borderRadius);
   /**
    * 글자색은 **운영자가 고른 값을 그대로 쓰되, 배경 위에서 안 읽히면 뒤집는다**(readableTextOn).
@@ -14,7 +14,7 @@ export function buildStkCss(accent: string, text: string, surface: string, borde
    */
   const ink = readableTextOn(surface, text);
   return `
-.stk-live { --key: ${accent}; --on-key: ${onAccentColor(accent)}; --key-dim: color-mix(in srgb, ${accent} 12%, transparent); --key-border: color-mix(in srgb, ${accent} 36%, transparent);
+.stk-live { --key: ${accent}; --on-key: var(--webinar-on-accent, ${accentTextColor === undefined ? onAccentColor(accent) : webinarAccentText(accent, accentTextColor)}); --key-dim: color-mix(in srgb, ${accent} 12%, transparent); --key-border: color-mix(in srgb, ${accent} 36%, transparent);
   --text:${ink}; --muted:color-mix(in srgb, ${ink} 62%, transparent); --sub:color-mix(in srgb, ${ink} 42%, transparent);
   --card:${surface}; --card-2:color-mix(in srgb, ${ink} 5%, ${surface});
   --line:color-mix(in srgb, ${ink} 10%, transparent); --line-md:color-mix(in srgb, ${ink} 17%, transparent); --r-scale:${rs}; --radius-sm:${12 * rs}px; --radius:${20 * rs}px; --radius-lg:${28 * rs}px;

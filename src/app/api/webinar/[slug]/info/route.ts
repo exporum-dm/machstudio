@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { surveyOpenState } from "@/lib/webinar-survey";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { prisma } from "@/lib/prisma";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
 
@@ -75,6 +76,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     surveyUrl: rawConfig.surveyUrl,
     livePage: rawConfig.livePage,
     registrationForm: rawConfig.registrationForm,
+    sourceEnglish: normalizeWebinarSourceEnglish(rawConfig.sourceEnglish, webinar.sessions.map((session) => session.id)),
   };
 
   // 미공개 랜딩은 **서버에서** 콘텐츠를 제거한다. 예전엔 landingPage 를 무조건 실어 보내고

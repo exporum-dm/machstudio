@@ -20,7 +20,13 @@
  * 다른 창이 방금 저장한 값을 되돌린다. 화면상 표시를 하나로 합치는 것은 별건이다(0단계 항목).
  */
 
-import { type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
+import { TranslationTable } from "@/components/form-builder/TranslationTable";
+import { useReportAutosave } from "@/components/ui/autosave-scope";
+import { Segmented } from "@/components/ui/primitives";
+import { useAutosave, useExternalSync } from "@/components/ui/use-autosave";
+import type { TranslationEntry } from "@/lib/translation-entry";
+import { ENGLISH_SESSION_FIELDS, normalizeWebinarSourceEnglish, type WebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import BasicInfoTab from "./BasicInfoTab";
 import SessionsTab from "./SessionsTab";
 import BrandSection from "./BrandSection";
@@ -37,6 +43,7 @@ type Webinar = BasicWebinar & {
   id: string;
   theme: Record<string, string>;
   sessions: Sessions;
+  config: Record<string, unknown>;
 };
 
 /**
@@ -67,6 +74,14 @@ function AreaDivider({ label, hint, tone = "neutral" }: { label: string; hint: s
   );
 }
 
+const ENGLISH_FIELD_LABELS = {
+  title: "세션 제목",
+  description: "세션 소개",
+  speaker: "연사 이름",
+  speakerCompany: "연사 소속·직책",
+  speakerBio: "연사 약력",
+} as const;
+
 export default function SourceInfoTab({
   webinar,
   onUpdate,
@@ -76,6 +91,40 @@ export default function SourceInfoTab({
   onUpdate: () => void;
   onSilentUpdate: () => void;
 }) {
+  const [language, setLanguage] = useState<"ko" | "en">("ko");
+  const incomingEnglish = useMemo(() => normalizeWebinarSourceEnglish(
+    webinar.config?.sourceEnglish, webinar.sessions.map((session) => session.id),
+  ), [webinar.config?.sourceEnglish, webinar.sessions]);
+  const [english, setEnglish] = useState(incomingEnglish);
+  const saveEnglish = async () => {
+    const res = await fetch("/api/webinars/" + webinar.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({ config: { sourceEnglish: english } }),
+    });
+    if (res.ok) onSilentUpdate();
+    return res.ok;
+  };
+  const { state: englishSaveState, dirty, retry } = useAutosave(english, saveEnglish);
+  useReportAutosave(englishSaveState, retry);
+  useExternalSync(incomingEnglish, setEnglish, dirty);
+
+  const englishEntries: TranslationEntry<WebinarSourceEnglish>[] = [
+    ...(["name", "description"] as const).map((key) => ({
+      id: key, group: "웨비나 기본 정보", context: key === "name" ? "웨비나 이름" : "웨비나 설명",
+      base: webinar[key] ?? "", value: english[key] ?? "", multiline: key === "description",
+      write: (current: WebinarSourceEnglish, value: string) => ({ ...current, [key]: value }),
+    })),
+    ...webinar.sessions.flatMap((session) => ENGLISH_SESSION_FIELDS.map((key) => ({
+      id: session.id + ":" + key, group: session.number + ". " + session.title, context: ENGLISH_FIELD_LABELS[key],
+      base: session[key] ?? "", value: english.sessions[session.id]?.[key] ?? "",
+      multiline: key === "description" || key === "speakerBio",
+      write: (current: WebinarSourceEnglish, value: string) => ({
+        ...current, sessions: { ...current.sessions, [session.id]: { ...current.sessions[session.id], [key]: value } },
+      }),
+    }))),
+  ];
   /**
    * 패딩은 **이 컨테이너 한 곳**이 소유한다.
    *
@@ -86,18 +135,27 @@ export default function SourceInfoTab({
    */
   return (
     <div className="space-y-8 px-4 pb-10 sm:px-6 lg:px-8">
-      {/* 정체성·일정 — embedded 로 자기 패딩·위험 구역을 끈다(둘 다 이 화면이 소유) */}
-      <BasicInfoTab webinar={webinar} onSilentUpdate={onSilentUpdate} embedded />
+      <Segmented label="원본 정보 언어" value={language} onChange={setLanguage} options={[
+        { value: "ko", label: "한국어 원문" }, { value: "en", label: "English" },
+      ]} />
+      {language === "en" && (
+        <TranslationTable config={english} entries={englishEntries} locale="en" baseLocale="ko" onChange={setEnglish} emptyHint="에서 원본 정보를 입력해 주세요." />
+      )}
+      <div hidden={language !== "ko"} className="space-y-8">
+        {/* 정체성·일정 — embedded 로 자기 패딩·위험 구역을 끈다(둘 다 이 화면이 소유) */}
+        <BasicInfoTab webinar={webinar} onSilentUpdate={onSilentUpdate} embedded />
 
-      <AreaDivider
-        label="진행 순서"
-        hint="랜딩 카드·타임테이블·대기 화면 아젠다·시청 화면이 모두 이 표를 읽어가요."
-      />
-      <SessionsTab webinarId={webinar.id} sessions={webinar.sessions} onUpdate={onUpdate} />
+        <AreaDivider
+          label="진행 순서"
+          hint="랜딩 카드·타임테이블·대기 화면 아젠다·시청 화면이 모두 이 표를 읽어가요."
+        />
+        <SessionsTab webinarId={webinar.id} sessions={webinar.sessions} onUpdate={onUpdate} />
 
-      <AreaDivider label="브랜드" hint="한 번 정하면 공개 화면 전체가 같은 색과 폰트를 씁니다." />
-      <div className="max-w-2xl">
-        <BrandSection webinarId={webinar.id} theme={webinar.theme} onSilentUpdate={onSilentUpdate} />
+        <AreaDivider label="브랜드" hint="한 번 정하면 공개 화면 전체가 같은 색과 폰트를 씁니다." />
+        <div className="max-w-2xl">
+          <BrandSection webinarId={webinar.id} theme={webinar.theme} onSilentUpdate={onSilentUpdate} />
+        </div>
+
       </div>
 
       {/* 위험 구역은 이 화면에 없다 — IA 문서가 웨비나 삭제를 **만들기 밖 껍데기 ··· 메뉴**로

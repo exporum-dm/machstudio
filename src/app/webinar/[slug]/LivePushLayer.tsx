@@ -133,6 +133,7 @@ export default function LivePushLayer({
   slug,
   registrationId,
   accentColor,
+  accentText,
   surfaceColor,
   textColor,
   popup: incomingPopup,
@@ -145,6 +146,7 @@ export default function LivePushLayer({
   slug: string;
   registrationId: string | null;
   accentColor?: string;
+  accentText?: string;
   surfaceColor?: string;
   textColor?: string;
   popup: LivePopup | null;
@@ -170,7 +172,7 @@ export default function LivePushLayer({
   const surveyFetchRef = useRef<string | null>(null); // 문항 로드 중/완료된 키 — 폴마다 재요청 방지
   const openedTallyRef = useRef<Set<string>>(new Set());
   const accent = accentColor || "#6d28d9";
-  const onAccent = onAccentColor(accent);
+  const onAccent = accentText ?? onAccentColor(accent);
   // 팝업/투표 카드도 테마(표면·텍스트)를 따르게 — 없으면 기존 다크 폴백
   const surface = surfaceColor || "#1a1a1f";
   const text = textColor || "#ffffff";

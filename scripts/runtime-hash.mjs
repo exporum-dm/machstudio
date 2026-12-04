@@ -48,6 +48,7 @@ function dirTs(root, rel) {
 export function landingSourceFiles(root) {
   return ([
     join(root, "src/embed/landing-entry.ts"),
+    join(root, "src/lib/webinar-source-i18n.ts"),
     ...dirTs(root, "src/lib/landing"),
     // 랜딩 밖에 있지만 번들에 들어간다 (esbuild metafile 로 실측한 목록)
     join(root, "src/lib/dom/h.ts"),

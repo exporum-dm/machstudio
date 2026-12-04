@@ -104,6 +104,16 @@ export function onAccentColor(accent: string): string {
   return contrastRatio(ON_DARK, normalized) < WHITE_KEEP_MIN ? ON_LIGHT : ON_DARK;
 }
 
+export const WEBINAR_ACCENT_MIN_CONTRAST = 4.5;
+
+export function webinarAccentText(accent: string, preferred?: unknown): string {
+  const chosen = typeof preferred === "string" ? normalizeHexColor(preferred) : null;
+  if (chosen && contrastRatio(chosen, accent) >= WEBINAR_ACCENT_MIN_CONTRAST) return chosen;
+  const automatic = onAccentColor(accent);
+  if (!isHexColor(accent) || contrastRatio(automatic, accent) >= WEBINAR_ACCENT_MIN_CONTRAST) return automatic;
+  return contrastRatio("#ffffff", accent) >= WEBINAR_ACCENT_MIN_CONTRAST ? "#ffffff" : "#000000";
+}
+
 /**
  * 배경 위에서 읽히는 **본문 글자색**.
  *

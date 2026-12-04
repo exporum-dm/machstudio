@@ -306,7 +306,7 @@ ${ON_ACCENT_JS}  function theme() {
     var accent = t.accentColor || "#6d28d9";
     return {
       accent: accent,
-      onAccent: publicFormOnAccent(accent),
+      onAccent: /^#[a-f0-9]{6}$/i.test(CFG && CFG.resolvedAccentText || "") ? CFG.resolvedAccentText : publicFormOnAccent(accent),
       radius: t.borderRadius || "12px",
       radiusScale: (function () { var m = /^(\\d+(?:\\.\\d+)?)(?:px)?$/.exec(String(t.borderRadius || "").trim()); return m ? Number(m[1]) / 16 : 1; })(),
       text: t.textColor || "#111",
@@ -1259,7 +1259,7 @@ ${ON_ACCENT_JS}  function theme() {
       clear(mount);
       var frame = document.createElement("iframe");
       frame.className = "mw-live-frame";
-      frame.src = BASE + "/webinar/" + CFG.slug + "/live";
+      frame.src = BASE + "/webinar/" + CFG.slug + "/live" + (CFG.sourceLocale === "en" ? "?lang=en" : "");
       frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen";
       frame.setAttribute("allowfullscreen", "true");
       mount.appendChild(frame);

@@ -13,6 +13,8 @@ import { prisma } from "@/lib/prisma";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
 import { endedSurveyLinks } from "@/lib/webinar-ended-surveys";
 import { buildPublicRegistrationFormPayload, publicRegistrationFormLocales } from "@/lib/webinar-public-registration-form";
+import { webinarAccentText } from "@/lib/color";
+import { normalizeWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { parseLocaleSignalParam, resolveLocaleFromRawSignals } from "@/lib/form-locale";
 
 const CORS_HEADERS = {
@@ -157,9 +159,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ siteId: 
       (id) => `${appOrigin}/webinar/${encodeURIComponent(webinar.slug)}/survey/${id}?src=ended`,
     )[0]?.url ?? null;
 
+  const sourceLocale = resolveLocaleFromRawSignals(localeSignals, ["en"], "ko");
+  const theme = (webinar.theme ?? {}) as Record<string, unknown>;
+  const englishName = sourceLocale === "en" ? normalizeWebinarSourceEnglish(config.sourceEnglish, []).name : undefined;
+  const accent = typeof theme.accentColor === "string" ? theme.accentColor : "#6d28d9";
   const payload = {
     slug: webinar.slug,
-    name: webinar.name,
+    name: englishName ?? webinar.name,
+    sourceLocale,
     status: statusInfo.status,
     statusOverride: webinar.statusOverride ?? null,
     serverNow: new Date().toISOString(),
@@ -177,7 +184,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ siteId: 
       const comps = (webinar.components ?? {}) as Record<string, unknown>;
       return typeof comps.allowLiveRegistration === "boolean" ? comps.allowLiveRegistration : null;
     })(),
-    theme: webinar.theme ?? {},
+    theme,
+    resolvedAccentText: webinarAccentText(accent, theme.accentTextColor),
     components: webinar.components ?? {},
     registrationForm: buildPublicRegistrationFormPayload(webinar.config, viewerLocale),
     links: {
