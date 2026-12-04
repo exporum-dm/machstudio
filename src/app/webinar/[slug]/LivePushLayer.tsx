@@ -499,8 +499,8 @@ export default function LivePushLayer({
               {popup.buttonLabel && (primaryIsTally ? (
                 <button
                   onClick={() => { trackCta(popup.id, "tally"); openTally(popup.tallyFormId!, { layout: popup.tallyLayout, width: popup.tallyWidth, autoClose: popup.tallyAutoClose, emojiText: popup.tallyEmojiText, emojiAnimation: popup.tallyEmojiAnimation }, registrationId); }}
-                  className="flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold text-white transition-transform hover:-translate-y-px"
-                  style={{ background: accent }}
+                  className="flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold transition-transform hover:-translate-y-px"
+                  style={{ background: accent, color: onAccent }}
                 >
                   {popup.buttonLabel}
                 </button>
@@ -510,8 +510,8 @@ export default function LivePushLayer({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackCta(popup.id, "cta")}
-                  className="flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold text-white transition-transform hover:-translate-y-px"
-                  style={{ background: accent }}
+                  className="flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold transition-transform hover:-translate-y-px"
+                  style={{ background: accent, color: onAccent }}
                 >
                   {popup.buttonLabel}
                 </a>

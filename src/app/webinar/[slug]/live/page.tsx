@@ -1333,7 +1333,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           게이팅이 없으면 사전등록하러 나간 대기 화면이나 종료 화면에 이전 라이브 공지가 잔류한다. */}
       {view === "live" && announcements.length > 0 && (
         <div
-          style={{ backgroundColor: accent }}
+          style={{ backgroundColor: accent, color: onAccentColor(accent) }}
           className="px-4 py-2.5 text-center text-sm font-medium"
         >
           {announcements[0].message}
@@ -1476,8 +1476,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                     <button
                       type="button"
                       onClick={() => { setViewParam(null); void fetchStatus(); }}
-                      className="mt-4 flex w-full items-center justify-center font-bold text-white transition-opacity hover:opacity-90"
-                      style={{ backgroundColor: accent, borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
+                      className="mt-4 flex w-full items-center justify-center font-bold transition-opacity hover:opacity-90"
+                      style={{ backgroundColor: accent, color: onAccentColor(accent), borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
                     >
                       웨비나 입장하기 →
                     </button>
@@ -1498,8 +1498,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                           setRegistrationOpener(event.currentTarget);
                           setRegModalOpen(true);
                         }}
-                        className="mt-4 flex w-full items-center justify-center font-bold text-white transition-opacity hover:opacity-90"
-                        style={{ backgroundColor: accent, borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
+                        className="mt-4 flex w-full items-center justify-center font-bold transition-opacity hover:opacity-90"
+                        style={{ backgroundColor: accent, color: onAccentColor(accent), borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
                       >
                         사전등록하기 →
                       </button>
