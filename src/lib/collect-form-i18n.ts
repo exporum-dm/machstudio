@@ -253,6 +253,23 @@ export function collectTranslationEntries(config: CollectFormConfig, locale: str
     });
   }
 
+  /**
+   * 행사명 — 폼 제목·확인 메일 머리·입장권에 그대로 나간다. `eventInfo.enabled` 와 묶지 않는다:
+   * 개요 표를 꺼도 제목과 메일에는 계속 쓰여서, 번역이 비면 영문 페이지에 기본 언어가 샌다.
+   */
+  const eventNameText = localize(config.legal.eventName, base);
+  if (eventNameText) {
+    out.push({
+      id: "legal:eventName",
+      group: "행사 개요",
+      context: "행사명 — 폼 제목·확인 메일·입장권",
+      base: eventNameText,
+      value: exactLocalized(config.legal.eventName, locale),
+      multiline: false,
+      write: (c, next) => ({ ...c, legal: { ...c.legal, eventName: putLocalized(c.legal.eventName, locale, next) } }),
+    });
+  }
+
   if (config.eventInfo.enabled) {
     const venueText = localize(config.eventInfo.venue, base);
     if (venueText) {

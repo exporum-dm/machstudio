@@ -243,3 +243,40 @@ describe("기존 폼에 언어를 더하는 길 — 실제 시나리오", () => 
     expect(localize(legacy.fields[0].label, "en")).toBe("성함");
   });
 });
+
+/**
+ * 행사명 — 폼 제목의 **앞쪽 절반**이다. 뒤쪽(유형 이름)은 처음부터 번역 표에 있었는데
+ * 행사명만 단일 문자열이라, 영문 페이지 제목이 "2027 대한민국 교육박람회 Buyer" 로 나갔다
+ * (2026-12-04 educationkorea.kr). 반쪽 번역은 번역이 안 된 것보다 나빠 보인다.
+ */
+describe("행사명 번역", () => {
+  it("예전에 저장된 단일 문자열은 기본 언어 값으로 읽힌다", () => {
+    const legacy = normalizeCollectForm({ defaultLocale: "ko", legal: { eventName: "2027 대한민국 교육박람회" } });
+    expect(localize(legacy.legal.eventName, "ko")).toBe("2027 대한민국 교육박람회");
+  });
+
+  it("번역 표에 행사명 칸이 있고, 채우면 그 언어로 나온다", () => {
+    const config = normalizeCollectForm({
+      defaultLocale: "ko",
+      legal: { eventName: "2027 대한민국 교육박람회" },
+      fields: [{ id: "f1", key: "name", label: { ko: "성함" }, type: "text", enabled: true }],
+    });
+    const entry = collectTranslationEntries(config, "en").find((e) => e.id === "legal:eventName");
+    expect(entry?.base).toBe("2027 대한민국 교육박람회");
+    expect(entry?.value).toBe("");
+
+    const filled = entry!.write(config, "Education Korea 2027");
+    expect(localize(filled.legal.eventName, "en")).toBe("Education Korea 2027");
+    // 기본 언어는 그대로 — 번역은 덮어쓰기가 아니다.
+    expect(localize(filled.legal.eventName, "ko")).toBe("2027 대한민국 교육박람회");
+  });
+
+  it("개요 표를 꺼도 행사명 칸은 남는다 — 제목·확인 메일이 계속 쓴다", () => {
+    const config = normalizeCollectForm({
+      defaultLocale: "ko",
+      legal: { eventName: "2027 대한민국 교육박람회" },
+      eventInfo: { enabled: false },
+    });
+    expect(collectTranslationEntries(config, "en").some((e) => e.id === "legal:eventName")).toBe(true);
+  });
+});
