@@ -10,10 +10,12 @@ export function educationFieldVisible(key: string, values: Record<string, unknow
   if (key === "firstNameEn" || key === "lastNameEn" || key === "companyNameEn") {
     return typeof values.country === "string" && values.country.split(RESIDENCE_SEPARATOR)[0] === KOREA_RESIDENCE;
   }
-  if (key === EDUCATION_INTEREST_KEYS[2]) {
-    const previous = values[EDUCATION_INTEREST_KEYS[1]];
-    return typeof previous === "string" && previous !== "" && educationInterestIssue(previous) === undefined;
-  }
+  /*
+   * 관심품목 1·2·3순위는 **처음부터 셋 다 보인다**(2026-12-04 요청).
+   * 전에는 3순위를 2순위가 채워질 때까지 감췄는데, 어차피 나타날 칸을 숨기면
+   * 등록자는 "2개뿐인가?" 로 읽고 운영자도 설정이 틀린 줄 안다 — 실제로 그렇게 물어 왔다.
+   * 필수는 1순위뿐이고 2·3순위는 선택이라, 다 보여도 아무도 더 채워야 하지 않는다.
+   */
   return true;
 }
 

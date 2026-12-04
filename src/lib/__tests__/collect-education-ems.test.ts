@@ -48,7 +48,12 @@ describe("2027 교육박람회 EMS 키 매핑", () => {
       survey: { visitPurpose: [1263, 1321], visitPurposeEtc: "교구 상담", interestItem1: 1275 },
     });
     expect(educationFieldVisible("companyNameEn", { country: "미국 +1" })).toBe(false);
-    expect(educationFieldVisible("survey.interestItem3", { "survey.interestItem2": "에듀테크" })).toBe(false);
-    expect(educationFieldVisible("survey.interestItem3", { "survey.interestItem2": answers["survey.interestItem1"] })).toBe(true);
+    /*
+     * 관심품목은 1·2·3순위가 **처음부터 다 보인다**(2026-12-04). 전에는 3순위를 2순위가
+     * 채워질 때까지 감췄는데, 어차피 나타날 칸을 숨기니 등록자는 "2개뿐인가" 로 읽고
+     * 운영자도 설정이 빠진 줄 알았다. 필수는 1순위뿐이라 다 보여도 부담이 늘지 않는다.
+     */
+    expect(educationFieldVisible("survey.interestItem3", {})).toBe(true);
+    expect(educationFieldVisible("survey.interestItem3", { "survey.interestItem2": "에듀테크" })).toBe(true);
   });
 });

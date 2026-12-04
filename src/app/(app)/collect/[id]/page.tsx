@@ -47,6 +47,8 @@ import RetentionPolicyEditor from "./RetentionPolicyEditor";
 import DateRangeField from "@/components/DateRangeField";
 import { formatKst, formatKstDateTime } from "@/lib/datetime";
 import { formatCollectValue } from "@/lib/collect-columns";
+import { collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
+import { formLocaleLabel } from "@/lib/form-locale";
 
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
@@ -121,6 +123,8 @@ interface CollectRecord {
   data: Record<string, string>;
   /** 빌더형에만 있다 — 현장 입장의 열쇠이므로 목록에서 대조할 수 있어야 한다(§9.1·§12). */
   registrationNo?: string | null;
+  /** 어느 언어 폼에서 등록했는지 — 다국어 폼은 국문·영문 등록이 한 테이블에 섞여 들어온다. */
+  locale?: string | null;
   emailStatus?: string | null;
   /** 현장 체크인 요약 — 한 번이라도 스캔된 레코드에만 온다. */
   attendance?: RecordAttendance | null;
@@ -1216,6 +1220,26 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
   // 입장 열 — 체크인을 켰거나, 끈 뒤에도 이미 스캔 기록이 있으면 보인다(기록이 사라져 보이지 않게).
   const showCheckinCol = Boolean(source.checkinEnabled) || records.some((r) => r.checkIn || r.attendance);
 
+  /*
+   * ── 구분값 두 개를 앞으로 꺼낸다 ──────────────────────────────────────
+   *
+   * "일반인지 바이어인지", "국문 폼에서 왔는지 영문 폼에서 왔는지" 는 명단을 볼 때마다
+   * 쓰는 값인데 지금까지 **CSV 를 받아야만** 알 수 있었다(2026-12-04 요청). 등록 유형은
+   * 폼 순서대로 열이 깔려 한참 오른쪽에 있었고, 작성 언어는 화면에 아예 없었다.
+   *
+   * 둘 다 시간·등록번호 옆에 고정한다 — 가로로 스크롤해도 따라오는 자리다. 열 순서를
+   * 바꾸지 않고 **따로 뽑아** 거는 이유: `collectColumnsFor` 의 순서가 곧 CSV 열 순서라,
+   * 여기서 당기면 받아 쓰는 엑셀 양식이 말없이 어긋난다.
+   */
+  const builderForm = source.mode === "builder" ? normalizeCollectForm(source.formConfig) : null;
+  const typeColumnKey = builderForm?.branch.enabled ? builderForm.branch.fieldKey : "";
+  const typeColumn = typeColumnKey ? source.fieldMappings.find((f) => f.key === typeColumnKey) : undefined;
+  /** 작성 언어 열은 **번역이 둘 이상일 때만** — 한 언어 폼에서는 모든 행이 같은 값이라 잡음이다(CSV 와 같은 규칙). */
+  const formLocales = builderForm ? collectFormLocales(builderForm) : [];
+  const showLocaleCol = formLocales.length > 1;
+  /** 앞으로 꺼낸 열은 뒤쪽 목록에서 뺀다 — 같은 값이 두 번 나오면 어느 쪽이 참인지 세게 된다. */
+  const dataColumns = source.fieldMappings.filter((f) => !f.hidden && !(typeColumn && f.key === typeColumn.key));
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* 헤더 */}
@@ -1644,6 +1668,30 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                             </div>
                           </th>
                         )}
+                        {typeColumn && (
+                          <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <button onClick={() => cycleSort("field", typeColumn.key)} className="flex items-center gap-1 transition-colors hover:text-foreground">
+                                {typeColumn.label} {sortIcon("field", typeColumn.key)}
+                              </button>
+                              <ColumnFilterButton
+                                sourceId={source.id}
+                                column={`field:${typeColumn.key}`}
+                                label={typeColumn.label}
+                                value={columnFilters[`field:${typeColumn.key}`]}
+                                onChange={(next) => setColumnFilter(`field:${typeColumn.key}`, next)}
+                              />
+                            </div>
+                          </th>
+                        )}
+                        {showLocaleCol && (
+                          <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              작성 언어
+                              <ColumnFilterButton sourceId={source.id} column="locale" label="작성 언어" value={columnFilters.locale} onChange={(next) => setColumnFilter("locale", next)} />
+                            </div>
+                          </th>
+                        )}
                         {showCheckinCol && (
                           <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">
                             <div className="flex items-center gap-1">
@@ -1652,7 +1700,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                             </div>
                           </th>
                         )}
-                        {source.fieldMappings.filter((f) => !f.hidden).map((f) => {
+                        {dataColumns.map((f) => {
                           const colWidth = f.type === "email" ? "max-w-[240px]"
                             : (f.type === "select" || f.type === "checkbox") ? "max-w-[140px]"
                             : "max-w-[200px]";
@@ -1736,12 +1784,25 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                               )}
                             </td>
                           )}
+                          {/* 등록 유형 — 저장된 값이 이미 라벨("일반 사전등록")이다. EMS 코드(912)는 내보낼 때만 붙는다. */}
+                          {typeColumn && (
+                            <td className="px-4 py-3 text-xs whitespace-nowrap">
+                              {formatCollectValue(record.data[typeColumn.key])
+                                ? <span className="rounded-md bg-secondary px-1.5 py-0.5 font-medium">{formatCollectValue(record.data[typeColumn.key])}</span>
+                                : <span className="text-muted-foreground">-</span>}
+                            </td>
+                          )}
+                          {showLocaleCol && (
+                            <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground">
+                              {formLocaleLabel(record.locale || formLocales[0])}
+                            </td>
+                          )}
                           {showCheckinCol && (
                             <td className="min-w-[180px] max-w-[320px] px-4 py-3 text-xs tabular-nums">
                               <AttendanceCell attendance={record.attendance} timezone={source.checkinTimezone ?? "Asia/Seoul"} />
                             </td>
                           )}
-                          {source.fieldMappings.filter((f) => !f.hidden).map((f) => {
+                          {dataColumns.map((f) => {
                             const colWidth = f.type === "email" ? "max-w-[240px]"
                               : (f.type === "select" || f.type === "checkbox") ? "max-w-[80px]"
                               : "max-w-[200px]";
