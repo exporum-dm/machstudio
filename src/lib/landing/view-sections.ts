@@ -15,6 +15,7 @@
  * - 문자열 HTML 금지: 사용자 입력(제목/설명/질문/답변 등)은 전부 자식 텍스트노드로만 들어간다.
  */
 
+import type { LandingDescriptionSection } from "@/lib/webinar-config";
 import { h } from "@/lib/dom/h";
 import { IMAGE_PRESETS, transformedImageUrl } from "@/lib/webinar-image";
 import type { LandingModel } from "./types";
@@ -50,6 +51,7 @@ export function renderIntro(m: LandingModel): HTMLElement | null {
         h("span", { class: "intro-pc" }, m.introTitle),
         h("span", { class: "intro-mobile" }, m.introTitleMobile),
       ),
+      renderSectionDescription(m, "intro"),
       (m.introBody || m.introBodyMobile) &&
         h(
           "p",
@@ -80,6 +82,7 @@ export function renderAudience(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section", id: m.sectionId("lnd-audience"), "aria-labelledby": titleId },
     h("h2", { class: "section-title rv", id: titleId }, m.audienceTitle),
+    renderSectionDescription(m, "audience"),
     h(
       "ul",
       { class: "audience-list rv" },
@@ -107,6 +110,7 @@ export function renderPrograms(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section", id: m.sectionId("lnd-programs"), "aria-labelledby": m.sectionId("lnd-programs-title") },
     h("h2", { class: "section-title rv", id: m.sectionId("lnd-programs-title") }, "Programs"),
+    renderSectionDescription(m, "programs"),
     h(
       "div",
       { class: "program-grid rv" },
@@ -144,6 +148,7 @@ export function renderHighlights(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section benefit-zone", id: m.sectionId("lnd-highlights"), "aria-labelledby": m.sectionId("lnd-highlights-title") },
     h("h2", { class: "section-title rv", id: m.sectionId("lnd-highlights-title") }, m.highlightsTitle),
+    renderSectionDescription(m, "highlights"),
     h(
       "ol",
       { class: "benefit-list rv" },
@@ -172,6 +177,7 @@ export function renderJoin(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section", id: m.sectionId("lnd-join"), "aria-labelledby": m.sectionId("lnd-join-title") },
     h("h2", { class: "section-title rv", id: m.sectionId("lnd-join-title") }, "How to Join"),
+    renderSectionDescription(m, "join"),
     h(
       "div",
       { class: "join-grid rv" },
@@ -210,6 +216,7 @@ export function renderFaq(m: LandingModel, ctx: FaqViewCtx): HTMLElement | null 
     "section",
     { class: "section", id: m.sectionId("lnd-faq"), "aria-labelledby": m.sectionId("lnd-faq-title") },
     h("h2", { class: "section-title rv", id: m.sectionId("lnd-faq-title") }, "FAQ"),
+    renderSectionDescription(m, "faq"),
     m.faqCategories.length > 1 &&
       h(
         "div",
@@ -291,6 +298,7 @@ export function renderSponsors(m: LandingModel): HTMLElement | null {
     "section",
     { class: "section sponsors", id: m.sectionId("lnd-sponsors"), "aria-labelledby": titleId },
     h("h2", { class: "section-title rv", id: titleId }, m.sponsorsTitle),
+    renderSectionDescription(m, "sponsors"),
     m.sponsorGroups.map((group) =>
       h(
         "div",
@@ -305,4 +313,9 @@ export function renderSponsors(m: LandingModel): HTMLElement | null {
       ),
     ),
   );
+}
+
+export function renderSectionDescription(m: LandingModel, section: LandingDescriptionSection): HTMLElement | null {
+  const text = m.lp.sectionDescriptions[section]?.trim();
+  return text ? h("p", { class: "lnd-section-description rv" }, text) : null;
 }

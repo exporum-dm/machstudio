@@ -17,6 +17,7 @@ import {
   DEFAULT_LANDING_COLORS,
   LANDING_BG_SECTIONS,
   type LandingColors,
+  type LandingDescriptionSection,
   type LandingSectionBg,
   type LandingSectionBgMap,
   type LandingFaqItem,
@@ -82,6 +83,7 @@ interface EditorState {
   colors: LandingColors;
   /** 섹션별 배경 모드 */
   sectionBg: LandingSectionBgMap;
+  sectionDescriptions: LandingPageConfig["sectionDescriptions"];
   sessionsEnabled: boolean;
   sessionsDetailPopup: boolean;
   timetableEnabled: boolean;
@@ -116,6 +118,7 @@ function toEditorState(config: Record<string, unknown>): EditorState {
     intro: lp.intro,
     colors: lp.colors,
     sectionBg: lp.sectionBg,
+    sectionDescriptions: lp.sectionDescriptions,
     sessionsEnabled: lp.sessions.enabled,
     sessionsDetailPopup: lp.sessions.detailPopup,
     timetableEnabled: lp.timetable.enabled,
@@ -146,6 +149,7 @@ function toConfigPayload(s: EditorState) {
     intro: s.intro,
     colors: s.colors,
     sectionBg: s.sectionBg,
+    sectionDescriptions: s.sectionDescriptions,
     sessions: { enabled: s.sessionsEnabled, detailPopup: s.sessionsDetailPopup },
     timetable: { enabled: s.timetableEnabled },
     audience: { ...s.audience, items: stripRowKeys(s.audience.items) },
@@ -293,6 +297,21 @@ export default function LandingPageTab({
   const [trackingDraft, setTrackingDraft] = useState(() => String(state.heroTitleTracking));
 
   const patch = (updates: Partial<EditorState>) => setState((prev) => ({ ...prev, ...updates }));
+  const descriptionField = (section: LandingDescriptionSection, label = "제목 아래 한 문장 (선택)") => (
+    <div>
+      <label htmlFor={uid + "-description-" + section} className={labelCls}>{label}</label>
+      <input
+        id={uid + "-description-" + section}
+        className={inputCls}
+        value={state.sectionDescriptions[section] ?? ""}
+        onChange={(event) => {
+          const value = event.target.value;
+          setState((prev) => ({ ...prev, sectionDescriptions: { ...prev.sectionDescriptions, [section]: value } }));
+        }}
+      />
+    </div>
+  );
+
 
   // How to Join 마감 줄 — 비워 두면 공개 페이지에 그대로 나가는 기본 문구(날짜는 실제 일정으로).
   const joinDeadlinePlaceholder = `${formatKst(webinar.liveStartAt, { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" })} KST 라이브 시작 · 사전 등록 후 입장 안내를 보내드려요`;
@@ -698,6 +717,7 @@ export default function LandingPageTab({
             enabled={state.intro.enabled}
             onToggle={(v) => patch({ intro: { ...state.intro, enabled: v } })}
           >
+            {descriptionField("intro")}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor={`${uid}-intro-title`} className={labelCls}>제목 · PC (줄바꿈 = 줄 나눔)</label>
@@ -750,7 +770,7 @@ export default function LandingPageTab({
 
           {/* 세션 · 타임테이블 */}
           {/* hint 와 아래 문단이 "세션에서 관리해요" 를 똑같이 두 번 말하고 있었다 — 한 번만, 대신 누를 수 있게. */}
-          <SectionCard title="세션 · 타임테이블" hint="여기서는 랜딩 노출만 켜고 끕니다.">
+          <SectionCard title="세션 · 타임테이블" hint="랜딩 노출과 제목 아래 설명을 설정해요.">
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2.5 text-sm ${FINISH.s2}`}>
                 연사 카드 (세션 소개)
@@ -768,6 +788,10 @@ export default function LandingPageTab({
               </span>
               <Switch checked={state.sessionsDetailPopup} onChange={(v) => patch({ sessionsDetailPopup: v })} disabled={!state.sessionsEnabled} label="상세 팝업 열기" />
             </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {descriptionField("sessions", "세션 제목 아래 한 문장 (선택)")}
+              {descriptionField("timetable", "타임테이블 제목 아래 한 문장 (선택)")}
+            </div>
             <p className="text-[11px] text-muted-foreground">
               내용(소속·직책·약력 포함)은{" "}
               {onGoToSource ? <JumpLink onClick={onGoToSource}>원본 정보 › 세션</JumpLink> : "원본 정보 › 세션"}에서
@@ -782,6 +806,7 @@ export default function LandingPageTab({
             enabled={state.programs.enabled}
             onToggle={(v) => patch({ programs: { ...state.programs, enabled: v } })}
           >
+            {descriptionField("programs")}
             <EditableList
               listId="lp-programs" itemNoun="프로그램" reorderable
               items={state.programs.items} onChange={(next) => setRows("programs", next)}
@@ -814,6 +839,7 @@ export default function LandingPageTab({
             enabled={state.audience.enabled}
             onToggle={(v) => patch({ audience: { ...state.audience, enabled: v } })}
           >
+            {descriptionField("audience")}
             {/* 머리글 — 다른 섹션은 영문 고정(Programs·FAQ)인데 이 섹션만 편집 가능하다.
                 머리글 자체가 카피라서다("이런 분들께 추천합니다" / "이런 고민이 있다면"). */}
             <div className="space-y-1.5">
@@ -856,6 +882,7 @@ export default function LandingPageTab({
             enabled={state.highlights.enabled}
             onToggle={(v) => patch({ highlights: { ...state.highlights, enabled: v } })}
           >
+            {descriptionField("highlights")}
             {/* 머리글 — audience 와 같은 이유로 편집 가능하다: 머리글 자체가 카피다
                 ("참여하면 얻어가는 것" / "이 30분으로 가져갈 것"). */}
             <div className="space-y-1.5">
@@ -891,6 +918,7 @@ export default function LandingPageTab({
             enabled={state.join.enabled}
             onToggle={(v) => patch({ join: { ...state.join, enabled: v } })}
           >
+            {descriptionField("join")}
             <EditableList
               listId="lp-join" itemNoun="단계" reorderable
               items={state.join.steps} onChange={(steps) => patch({ join: { ...state.join, steps } })}
@@ -926,6 +954,7 @@ export default function LandingPageTab({
             enabled={state.faq.enabled}
             onToggle={(v) => patch({ faq: { ...state.faq, enabled: v } })}
           >
+            {descriptionField("faq")}
             <EditableList
               listId="lp-faq" itemNoun="질문" reorderable
               items={state.faq.items} onChange={(next) => setRows("faq", next)}
@@ -954,6 +983,7 @@ export default function LandingPageTab({
             enabled={state.sponsors.enabled}
             onToggle={(v) => patch({ sponsors: { ...state.sponsors, enabled: v } })}
           >
+            {descriptionField("sponsors")}
             <div className="space-y-1.5">
               <label className="text-xs text-muted-foreground" htmlFor="lp-sponsors-title">머리글</label>
               <input

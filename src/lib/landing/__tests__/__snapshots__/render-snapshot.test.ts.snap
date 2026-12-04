@@ -401,6 +401,14 @@ exports[`웨비나 랜딩 렌더 — 리팩터 기준선 > CSS 가 그대로다 
   text-align: center;
   font-size: clamp(30px, 4vw, 44px); font-weight: 900; line-height: 1; letter-spacing: -.04em; text-transform: uppercase;
 }
+.lnd .section-title:has(+ .lnd-section-description) { margin-bottom: 14px; }
+.lnd .lnd-section-description {
+  max-width: min(62ch, 100%); margin: 0 auto clamp(32px, 5vw, 54px);
+  text-align: center; color: var(--body); line-height: 1.65;
+  font-size: clamp(15px, 1.6vw, 18px); white-space: pre-line; overflow-wrap: anywhere;
+}
+.lnd .intro .lnd-section-description { margin: 14px auto 0; font-size: clamp(15px, 1.6vw, 18px); }
+.lnd.on-accent .accent-zone .lnd-section-description { color: var(--on-primary); }
 .lnd .accent-zone .section-title { transition: color .8s ease; }
 .lnd.on-accent .accent-zone .section-title { color: var(--on-primary); }
 
