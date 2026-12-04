@@ -34,8 +34,8 @@ const EXTRA_CSS = `
 .stk-live .plw-btn:hover { transform:translateY(-2px); box-shadow:var(--btn-shadow-hover); }
 .stk-live .plw-btn:disabled { opacity:.55; cursor:default; }
 .stk-live .plw-btn svg { width:17px; height:17px; }
-.stk-live .plw-btn.primary { background:var(--key); color:#fff; box-shadow:var(--btn-shadow-key); }
-.stk-live .plw-btn.on { background:var(--key); color:#fff; box-shadow:var(--btn-shadow-key); }
+.stk-live .plw-btn.primary { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
+.stk-live .plw-btn.on { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
 .stk-live .plw-err { margin-top:10px; text-align:center; font-size:12.5px; color:#ef4444; }
 .stk-live .plw-band { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:56px 0 40px; align-items:start; }
 .stk-live .plw-info-stack { display:flex; flex-direction:column; gap:20px; }
@@ -181,7 +181,7 @@ const EXTRA_CSS = `
   background:var(--key);
   /* 흰 글자 고정(요청). --on-key 는 밝은 키컬러에서 진한 글자로 뒤집는데, 그 판정이
      YIQ 0.6 임계라 주황(#ff8500 → 0.605)이 간신히 넘어 검은 글자가 나오고 있었다. */
-  color:#fff;
+  color:var(--on-key);
   font-size:14px;
   font-weight:800;
   box-shadow:var(--btn-shadow-key);

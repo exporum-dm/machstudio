@@ -22,13 +22,13 @@ const EXTRA_CSS = `
 .stk-live .ev-sub { margin:9px 0 24px; font-size:14px; line-height:1.6; color:var(--muted); word-break:keep-all; }
 .stk-live .ev-seg { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--radius-sm); background:color-mix(in srgb,var(--text) 5%,transparent); margin-bottom:12px; }
 .stk-live .ev-seg-btn { position:relative; z-index:1; padding:11px 0; border:0; background:transparent; border-radius:calc(9px * var(--r-scale, 1)); font:inherit; font-size:13.5px; font-weight:700; color:var(--muted); cursor:pointer; transition:color .2s ease; }
-.stk-live .ev-seg-btn.on { color:#fff; }
+.stk-live .ev-seg-btn.on { color:var(--on-key); }
 .stk-live .ev-knob { position:absolute; inset:4px auto 4px 4px; width:calc(50% - 4px); background:var(--key); border-radius:calc(9px * var(--r-scale, 1)); box-shadow:var(--btn-shadow-key); z-index:0; transition:transform .28s cubic-bezier(.32,.72,0,1); }
 .stk-live .ev-knob.email { transform:translateX(100%); }
 .stk-live .ev-input { width:100%; height:50px; padding:0 16px; border:1.5px solid var(--line-md); border-radius:var(--radius-sm); background:var(--card-2); color:var(--text); font:inherit; font-size:15px; outline:none; text-align:center; transition:border-color .18s ease, box-shadow .18s ease; }
 .stk-live .ev-input:focus { border-color:var(--key); box-shadow:0 0 0 4px var(--key-dim); }
 .stk-live .ev-err { font-size:12.5px; color:#ef4444; margin:8px 0 0; }
-.stk-live .ev-primary { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:14px; border:0; border-radius:var(--radius-sm); background:var(--key); color:#fff; font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .16s ease, box-shadow .16s ease; }
+.stk-live .ev-primary { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:14px; border:0; border-radius:var(--radius-sm); background:var(--key); color:var(--on-key); font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .16s ease, box-shadow .16s ease; }
 .stk-live .ev-primary:hover:not(:disabled) { transform:translateY(-2px); }
 .stk-live .ev-primary:disabled { opacity:.55; cursor:not-allowed; }
 .stk-live .ev-primary svg { width:18px; height:18px; }

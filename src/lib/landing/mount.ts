@@ -110,7 +110,7 @@ export function mountLanding(opts: MountLandingOptions): LandingHandle {
 
   const root = h("div", {
     class: `lnd${embedded ? " embedded" : ""}`,
-    lang: "ko",
+    lang: opts.locale ?? m.lp.defaultLocale,
     style: {
       "--primary": m.accent,
       "--on-primary": m.onPrimary,
