@@ -47,7 +47,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 function loadTicket(regNo: string, key?: string) {
   return prisma.collectRecord.findUnique({
     where: { registrationNo: regNo, ...(isDomesticRegistrationNo(regNo) ? {id:key ?? ""} : {}) },
-    select: { registrationNo: true, data: true, sourceId: true, source: { select: { name: true, formConfig: true, deletedAt: true } } },
+    select: { registrationNo: true, data: true, sourceId: true, locale: true, source: { select: { name: true, formConfig: true, deletedAt: true } } },
   });
 }
 
@@ -135,7 +135,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const view = buildTicketView(config, record);
   if (!view) notFound();
 
-  const korean = config.defaultLocale === "ko";
+  /**
+   * 입장권은 **그 사람이 등록한 언어**로 보여 준다. 폼 기본 언어만 보면, 국문·영문 두
+   * 페이지가 한 폼을 쓰는 전시에서 영문으로 등록한 사람도 한국어 입장권을 받는다
+   * (2026-12-04). 레코드의 언어가 비어 있는 예전 등록만 폼 기본 언어로 떨어진다.
+   */
+  const ticketLocale = record.locale || config.defaultLocale;
+  const korean = ticketLocale === "ko";
   const dates = config.eventInfo.enabled ? config.eventInfo.eventDates : [];
   const accent = accentTint(config.theme.accentColor);
 
@@ -242,7 +248,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             QR만 저장하지 않고 행사명·배지·이름·연락처·등록번호를 한 장으로 만든다.
           */}
           <TicketDownloadButton korean={korean} ticket={{
-            eventName: localize(config.legal.eventName, config.defaultLocale) || record.source.name,
+            eventName: localize(config.legal.eventName, ticketLocale) || record.source.name,
             registrationNo: view.registrationNo,
             qrUrl: `/api/collect/qr/${encodeURIComponent(view.registrationNo)}`,
             name: view.name,

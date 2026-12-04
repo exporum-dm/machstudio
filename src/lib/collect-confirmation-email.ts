@@ -1,5 +1,7 @@
 import { visitorBadgePalette } from "@/lib/collect-badge";
-import { DEFAULT_EMAIL_CALLOUT, localize, type CollectFormConfig } from "@/lib/collect-form-config";
+import { localize, type CollectFormConfig } from "@/lib/collect-form-config";
+import { emailCopy, type EmailCopy } from "@/lib/collect-email-copy";
+import { fill } from "@/lib/collect-form/copy";
 import { buildTicketView } from "@/lib/collect-lookup";
 
 const escapeHtml = (value: string) => value
@@ -24,16 +26,16 @@ function tint(hex: string, amount: number): string {
   return `#${[mix(16), mix(8), mix(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function eventRows(config: CollectFormConfig, locale: string) {
+function eventRows(config: CollectFormConfig, locale: string, copy: EmailCopy) {
   if (!config.confirmationEmail.includeEventInfo) return [];
   const rows: Array<[string, string]> = [];
-  if (config.eventInfo.eventDates.length) rows.push(["Date", config.eventInfo.eventDates.join(" · ")]);
+  if (config.eventInfo.eventDates.length) rows.push([copy.date, config.eventInfo.eventDates.join(" · ")]);
   const venue = localize(config.eventInfo.venue, locale);
-  if (venue) rows.push(["Venue", venue]);
+  if (venue) rows.push([copy.venue, venue]);
   if (config.eventInfo.openingHours.length) {
-    rows.push(["Opening hours", config.eventInfo.openingHours.map((item) => {
+    rows.push([copy.openingHours, config.eventInfo.openingHours.map((item) => {
       const hours = [item.open, item.close].filter(Boolean).join(" – ");
-      const last = item.lastEntrance ? ` (Last entrance ${item.lastEntrance})` : "";
+      const last = item.lastEntrance ? " " + fill(copy.lastEntrance, { time: item.lastEntrance }) : "";
       return `${item.date}${hours ? ` ${hours}` : ""}${last}`;
     }).join("\n")]);
   }
@@ -65,15 +67,19 @@ export function buildCollectConfirmationEmail({
   data: unknown;
 }) {
   const email = config.confirmationEmail;
+  /**
+   * 운영자가 **안 적었을 때** 쓰는 기본 문구 — 폼 언어를 따른다. 예전에는 영어로 박혀 있어
+   * 한국어 폼으로 등록해도 "You're registered" 가 날아갔다(2026-12-04 교육박람회).
+   */
+  const copy = emailCopy(locale);
   const eventName = localize(config.legal.eventName, locale) || sourceName;
   const ticket = buildTicketView(config, { registrationNo, data });
-  const subject = localize(email.subject, locale) || `Registration confirmed — ${eventName}`;
-  const heading = localize(email.heading, locale) || "You're registered";
-  const body = localize(email.body, locale)
-    || "Your pre-registration is complete. Please show this QR code at the venue.";
+  const subject = localize(email.subject, locale) || fill(copy.subject, { event: eventName });
+  const heading = localize(email.heading, locale) || copy.heading;
+  const body = localize(email.body, locale) || copy.body;
   const accent = config.theme.accentColor || "#F28C18";
   const qrContentId = "registration-qr";
-  const details = eventRows(config, locale);
+  const details = eventRows(config, locale, copy);
   const emailNotices = config.notices.filter((notice) => notice.enabled && notice.placement === "email");
 
   const detailHtml = details.length
@@ -87,8 +93,8 @@ export function buildCollectConfirmationEmail({
   // Phone/E-mail 과 운영자가 showOnTicket 을 켠 항목(예: 동반 인원 수)을 같은 줄 목록으로 이어 붙인다
   // — 티켓 화면·완료 화면과 같은 규칙(collect-lookup.buildTicketView 의 extras).
   const contactRows: Array<[string, string]> = [];
-  if (ticket?.maskedPhone) contactRows.push(["Phone", ticket.maskedPhone]);
-  if (ticket?.maskedEmail) contactRows.push(["E-mail", ticket.maskedEmail]);
+  if (ticket?.maskedPhone) contactRows.push([copy.phone, ticket.maskedPhone]);
+  if (ticket?.maskedEmail) contactRows.push([copy.email, ticket.maskedEmail]);
   if (ticket) for (const extra of ticket.extras) contactRows.push([extra.label, extra.value]);
 
   const contactHtml = contactRows.length
@@ -111,15 +117,15 @@ export function buildCollectConfirmationEmail({
    */
   const qrBlockHtml = `<table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:18px auto 12px;border-collapse:collapse;">
         <tr><td bgcolor="#ffffff" style="padding:20px;background:#ffffff;border-radius:16px;line-height:0;font-size:0;">
-          <img src="cid:${qrContentId}" width="220" height="220" alt="Registration QR code" style="display:block;width:220px;height:220px;background:#ffffff;" />
+          <img src="cid:${qrContentId}" width="220" height="220" alt="${escapeHtml(copy.qrAlt)}" style="display:block;width:220px;height:220px;background:#ffffff;" />
         </td></tr>
       </table>`;
 
   // 등록 데스크에서 QR 을 보여 달라는 요청이 문의로 자주 들어와, 본문 안내 문구와 별개로
   // 눈에 띄는 강조 박스를 하나 더 둔다(완료 화면·티켓 페이지와 같은 문구·같은 강조 방식).
   // 문구는 행사마다 다르다(입구 접수대 / 메인 스테이지 접수대 …) — 비우면 기본 문구.
-  const calloutTitle = localize(email.calloutTitle, locale) || DEFAULT_EMAIL_CALLOUT.title;
-  const calloutBody = localize(email.calloutBody, locale) || DEFAULT_EMAIL_CALLOUT.body;
+  const calloutTitle = localize(email.calloutTitle, locale) || copy.calloutTitle;
+  const calloutBody = localize(email.calloutBody, locale) || copy.calloutBody;
   const checkinCalloutHtml = email.showQr
     ? `<div style="margin:20px 0 0;padding:16px 18px;border-radius:14px;border-left:4px solid ${accent};background:${tint(accent, 0.16)};">
         <div style="font-size:14px;font-weight:800;color:${accent};line-height:1.5;">${escapeHtml(calloutTitle)}</div>
@@ -133,7 +139,7 @@ export function buildCollectConfirmationEmail({
   ];
   const socialHtml = socialLinks.length
     ? `<div style="margin-top:22px;padding-top:18px;border-top:1px solid #e8e8e8;text-align:center;">
-        <div style="font-size:11px;color:#999;margin-bottom:8px;">Follow us for event updates</div>
+        <div style="font-size:11px;color:#999;margin-bottom:8px;">${escapeHtml(copy.followUs)}</div>
         <div style="font-size:13px;font-weight:700;">
           ${socialLinks.map(([label, url]) => `<a href="${escapeHtml(url)}" style="color:${accent};text-decoration:none;">${escapeHtml(label)}</a>`).join('<span style="color:#ccc;padding:0 8px;">·</span>')}
         </div>
@@ -176,7 +182,7 @@ export function buildCollectConfirmationEmail({
             ${email.showQr ? qrBlockHtml : ""}
             ${contactHtml}
             <div style="margin-top:18px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:17px;font-weight:800;letter-spacing:.18em;color:#171717;">${escapeHtml(registrationNo)}</div>
-            <div style="margin-top:6px;color:#777;font-size:11px;">Show this at the venue</div>
+            <div style="margin-top:6px;color:#777;font-size:11px;">${escapeHtml(copy.showAtVenue)}</div>
           </div>
           ${noticesHtml}
           ${socialHtml}

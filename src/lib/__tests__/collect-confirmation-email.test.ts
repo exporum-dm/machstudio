@@ -146,3 +146,62 @@ describe("noAutoLink", () => {
     expect(noAutoLink("Day 1")).toBe("Day 1");
   });
 });
+
+/**
+ * 운영자가 메일 문구를 **안 적었을 때** 나가는 기본 문구는 폼 언어를 따라야 한다.
+ * 영어로 박혀 있어서 한국어 폼으로 등록해도 "You're registered" 가 날아갔다
+ * (2026-12-04 교육박람회 — 메일이 처음 나간 날 바로 드러났다).
+ */
+describe("기본 문구는 폼 언어를 따른다", () => {
+  const base = {
+    eventInfo: { enabled: true, eventDates: ["2027-01-27"], venue: "코엑스 A홀", openingHours: [{ date: "2027-01-27", open: "10:00", close: "17:00", lastEntrance: "16:30" }] },
+    legal: { eventName: { ko: "2027 대한민국 교육박람회", en: "Education Korea 2027" } },
+    confirmationEmail: { enabled: true, showQr: true, includeEventInfo: true },
+    fields: [{ key: "email", label: { ko: "이메일" }, type: "email", enabled: true }],
+  };
+
+  it("한국어 폼은 제목·머리글·본문·표 라벨이 전부 한국어", () => {
+    const result = buildCollectConfirmationEmail({
+      config: normalizeCollectForm({ ...base, defaultLocale: "ko" }),
+      sourceName: "등록", locale: "ko", registrationNo: "90000001", data: { email: "a@b.com" },
+    });
+    expect(result.subject).toBe("2027 대한민국 교육박람회 사전등록이 완료됐어요");
+    expect(result.html).toContain("등록이 완료됐어요");
+    expect(result.html).toContain("기간");
+    expect(result.html).toContain("장소");
+    expect(result.html).toContain("마지막 입장 16:30");
+    expect(result.html).toContain("현장에서 보여 주세요");
+    // 영어 기본 문구가 한 조각도 남지 않아야 한다.
+    expect(result.html).not.toContain("You&#39;re registered");
+    expect(result.html).not.toContain("Show this at the venue");
+  });
+
+  it("같은 폼이라도 영문으로 등록한 사람에게는 영어로 간다", () => {
+    const result = buildCollectConfirmationEmail({
+      config: normalizeCollectForm({ ...base, defaultLocale: "ko" }),
+      sourceName: "등록", locale: "en", registrationNo: "90000002", data: { email: "a@b.com" },
+    });
+    expect(result.subject).toBe("Registration confirmed — Education Korea 2027");
+    expect(result.html).toContain("Show this at the venue");
+  });
+
+  it("운영자가 적은 문구가 있으면 그게 기본 문구를 이긴다", () => {
+    const result = buildCollectConfirmationEmail({
+      config: normalizeCollectForm({
+        ...base, defaultLocale: "ko",
+        confirmationEmail: { ...base.confirmationEmail, subject: { ko: "교박 등록 확인" }, heading: { ko: "반갑습니다" } },
+      }),
+      sourceName: "등록", locale: "ko", registrationNo: "90000003", data: { email: "a@b.com" },
+    });
+    expect(result.subject).toBe("교박 등록 확인");
+    expect(result.html).toContain("반갑습니다");
+  });
+
+  it("모르는 언어는 영어로 떨어진다 — 빈 화면이 나가지 않게", () => {
+    const result = buildCollectConfirmationEmail({
+      config: normalizeCollectForm({ ...base, defaultLocale: "ko" }),
+      sourceName: "등록", locale: "de", registrationNo: "90000004", data: { email: "a@b.com" },
+    });
+    expect(result.subject).toContain("Registration confirmed");
+  });
+});
