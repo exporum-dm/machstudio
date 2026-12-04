@@ -14,9 +14,19 @@ import { contrastRatio, onAccentColor, WHITE_KEEP_MIN } from "@/lib/color";
  * 그래서 사람이 매번 기억하는 대신 여기서 센다: 시청자 화면에서 키컬러를 배경으로 쓰는
  * 줄 근처에 흰 글자 지정이 있으면 실패한다.
  */
-const VIEWER_DIRS = ["src/app/webinar", "src/components/webinar"];
-/** 배경을 키컬러로 칠하는 줄. */
-const ACCENT_BG = /background(?:Color)?:\s*(accent|onAccent|var\(--[\w-]*accent[\w-]*\))/;
+const VIEWER_DIRS = [
+  "src/app/webinar",      // 랜딩·대기·시청·종료
+  "src/app/q",            // 만족도 조사
+  "src/app/register",     // 등록 폼
+  "src/app/show",         // 발표 화면
+  "src/app/creator-portal", "src/app/creator-show",
+  "src/components/webinar", "src/components/survey", "src/components/creator",
+];
+/**
+ * 배경을 키컬러로 칠하는 줄. 인라인 style 뿐 아니라 Tailwind 임의값
+ * (`bg-[var(--acc)]`)도 본다 — 설문 화면이 그 표기를 쓴다.
+ */
+const ACCENT_BG = /background(?:Color)?:\s*(accent|onAccent|var\(--[\w-]*acc[\w-]*\))|bg-\[var\(--[\w-]*acc[\w-]*\)\]/;
 /** 흰 글자를 못 박는 표현들. */
 const HARD_WHITE = /\btext-white\b|color:\s*["'`]?#(?:fff|ffffff)\b|color:\s*["'`]?white\b/i;
 /** 배경 줄과 글자색 줄이 떨어져 있어도 같은 요소로 보는 간격. */
