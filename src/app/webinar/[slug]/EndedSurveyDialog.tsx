@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { onAccentColor } from "@/lib/color";
 import { formatSurveyOpensAt } from "@/lib/webinar-survey";
 import ViewerModal from "./ViewerModal";
 import SurveyForm, { SURVEY_FORM_CSS, clearSurveyDraft } from "./SurveyForm";
@@ -128,8 +129,8 @@ export default function EndedSurveyDialog({
           )}
           <button
             onClick={onClose}
-            className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold text-white"
-            style={{ background: accent }}
+            className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold"
+            style={{ background: accent, color: onAccentColor(accent) }}
           >
             닫기
           </button>
