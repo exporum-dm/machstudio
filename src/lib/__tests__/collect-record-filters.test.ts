@@ -54,3 +54,28 @@ describe("열 필터 표시", () => {
     expect(isColumnFilterActive({ c: "field:a" })).toBe(false);
   });
 });
+
+/**
+ * 작성 언어 — 국문 페이지와 영문 페이지의 등록이 한 테이블에 섞여 들어온다(한 폼, 여러 언어).
+ * CSV 에는 "작성 언어" 열이 있었는데 **화면에는 없었고 필터도 못 걸었다**(2026-12-04 요청).
+ */
+describe("작성 언어 필터", () => {
+  it("고정 열로 받는다", () => {
+    expect(parseColumnFilters(JSON.stringify([{ c: "locale", values: ["ko"] }])))
+      .toEqual([{ c: "locale", values: ["ko"] }]);
+  });
+
+  it("data 가 아니라 레코드 컬럼으로 거른다", () => {
+    const [sql] = columnFilterConditions(parseColumnFilters(JSON.stringify([{ c: "locale", values: ["en"] }])));
+    expect(sql.strings.join("?")).toContain('COALESCE("locale"');
+    expect(sql.values).toContain("en");
+  });
+
+  it("고르는 칸에는 코드가 아니라 언어 이름이 보인다", () => {
+    expect(filterValueLabel("ko", "locale")).toBe("한국어");
+    expect(filterValueLabel("en", "locale")).toBe("English");
+    // 다른 열에서는 그대로 — 'ko' 라는 응답값을 언어로 바꿔 버리면 안 된다.
+    expect(filterValueLabel("ko", "field:code")).toBe("ko");
+    expect(summarizeFilter({ c: "locale", values: ["ko", "en"] })).toBe("한국어, English");
+  });
+});

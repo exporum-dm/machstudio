@@ -26,6 +26,7 @@ function textExpr(c: ColumnFilterKey): Prisma.Sql {
   if (c === "utmSource") return Prisma.sql`COALESCE("utmSource", '')`;
   if (c === "utmMedium") return Prisma.sql`COALESCE("utmMedium", '')`;
   if (c === "registrationNo") return Prisma.sql`COALESCE("registrationNo", '')`;
+  if (c === "locale") return Prisma.sql`COALESCE("locale", '')`;
   const key = c.slice(6);
   return Prisma.sql`COALESCE("data"->>${key}, '')`;
 }
