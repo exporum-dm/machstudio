@@ -1726,6 +1726,14 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                           {source.mode === "builder" && (
                             <td className="px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                               {record.emailStatus === "awaiting_approval" ? <span className="text-amber-700 dark:text-amber-400">승인 대기</span> : record.registrationNo ?? "-"}
+                              {/*
+                                확정 메일 실패는 지금까지 레코드를 하나씩 열어야만 보였다 — 2026-12-04
+                                교육박람회 첫 등록이 Resend 403(발신 도메인 미승인)으로 조용히 실패했고,
+                                아무도 그날 알아채지 못했다. 목록을 훑을 때 바로 보이게 표시만 얹는다.
+                              */}
+                              {(record.emailStatus === "failed" || record.emailStatus === "skipped") && (
+                                <span className="ml-2 font-sans text-[10px] font-medium text-destructive" title="확정 메일이 나가지 않았어요. 행을 열어 재발송할 수 있어요.">메일 실패</span>
+                              )}
                             </td>
                           )}
                           {showCheckinCol && (

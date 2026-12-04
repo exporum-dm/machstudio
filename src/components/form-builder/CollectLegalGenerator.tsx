@@ -23,6 +23,7 @@ import {
   toLocalized,
   type CollectFormConfig,
 } from "@/lib/collect-form-config";
+import { exactLocalized, putLocalized } from "@/lib/collect-form-i18n";
 import {
   LEGAL_COUNTRIES,
   generateConsentDocuments,
@@ -62,7 +63,7 @@ export function CollectLegalGenerator({
         purpose,
         org,
         event: {
-          eventName: legal.eventName || "[행사명 미입력]",
+          eventName: localize(legal.eventName, config.defaultLocale) || "[행사명 미입력]",
           eventDates: config.eventInfo.eventDates,
           venue: localize(config.eventInfo.venue, DEFAULT_LOCALE),
           contactEmail: org.privacyContactEmail,
@@ -150,8 +151,8 @@ export function CollectLegalGenerator({
         <label className="block">
           <span className="mb-1 block text-[11px] font-medium text-muted-foreground">행사명</span>
           <input
-            value={legal.eventName}
-            onChange={(e) => setLegal({ eventName: e.target.value })}
+            value={exactLocalized(legal.eventName, config.defaultLocale)}
+            onChange={(e) => setLegal({ eventName: putLocalized(legal.eventName, config.defaultLocale, e.target.value) })}
             placeholder="Korea Expo LA 2026"
             className={FIELD_CLS}
           />

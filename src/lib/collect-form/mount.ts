@@ -1472,7 +1472,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         canShare ? h("button", {
           type: "button",
           class: "msf-invite-btn msf-invite-primary",
-          onclick: () => { if (!preview) void navigator.share({ title: config.legal.eventName || document.title, url: inviteUrl }).catch(() => undefined); },
+          onclick: () => { if (!preview) void navigator.share({ title: t(config.legal.eventName) || document.title, url: inviteUrl }).catch(() => undefined); },
         }, COPY.inviteShare) : null,
         h("button", { type: "button", class: canShare ? "msf-invite-btn" : "msf-invite-btn msf-invite-primary", onclick: () => { void copy(); } }, COPY.inviteCopy),
       ),
@@ -1493,7 +1493,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       type: "button",
       class: "msf-save",
       onclick: () => { void downloadTicketImage({
-        eventName: config.legal.eventName,
+        eventName: t(config.legal.eventName),
         registrationNo: regNo,
         qrUrl: `${opts.origin}/api/collect/qr/${encodeURIComponent(regNo)}`,
         ...identity,
@@ -1690,7 +1690,16 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         tabs.appendChild(button);
       });
       stack.appendChild(tabs);
-      if (config.legal.eventName) stack.appendChild(h("h2",{class:"msf-state-title"},`${config.legal.eventName} ${typeOptions.find(o=>o.value===canonicalBranchValue(config,str(values[config.branch.fieldKey])))?.label ?? ""}`));
+      /*
+       * 폼 제목 — 행사명 + 지금 고른 유형. 둘 다 번역 표를 거쳐야 영문 페이지에서
+       * "2027 대한민국 교육박람회 Buyer" 처럼 반쪽만 번역돼 나오지 않는다(2026-12-04).
+       *
+       * 전용 클래스를 쓰는 이유: 이건 `h2` 라 호스트 테마의 `.page h2{}`(0,1,1) 가
+       * 한 클래스짜리 규칙(0,1,0)을 이긴다 — 아임웹에서 제목이 두 줄로 터져 나왔다.
+       * msf-state-title(마감 안내 등)은 `div` 라 같은 문제가 없어 따로 둔다.
+       */
+      const eventTitle = t(config.legal.eventName);
+      if (eventTitle) stack.appendChild(h("h2",{class:"msf-event-title"},`${eventTitle} ${typeOptions.find(o=>o.value===canonicalBranchValue(config,str(values[config.branch.fieldKey])))?.label ?? ""}`.trim()));
     }
 
     if (config.eventInfo.enabled) {

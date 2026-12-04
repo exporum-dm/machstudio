@@ -934,3 +934,40 @@ describe("전문 팝업 — 빌린 자리", () => {
     expect(slot.layer.querySelectorAll(".msf-overlay")).toHaveLength(1);
   });
 });
+
+/**
+ * 폼 제목 — 행사명 + 지금 고른 유형. 아임웹에 박혔을 때 두 가지로 깨졌다(2026-12-04):
+ * 영문 페이지에서 행사명만 한국어로 남았고, `h2` 라 호스트 테마가 글자 크기를 눌러
+ * 제목이 두 줄로 터졌다. 둘 다 여기서 막는다.
+ */
+describe("폼 제목", () => {
+  const titled = normalizeCollectForm({
+    defaultLocale: "ko",
+    builderVariant: "domestic",
+    legal: { eventName: { ko: "2027 대한민국 교육박람회", en: "Education Korea 2027" } },
+    fields: [{
+      id: "t1", key: "type", label: { ko: "참가 구분", en: "Visitor type" }, type: "select", enabled: true,
+      options: [{ ko: "일반 사전등록", en: "General visitor" }, { ko: "바이어", en: "Buyer" }],
+    }],
+    branch: { enabled: true, fieldKey: "type", groups: [{ value: "바이어", fields: [] }] },
+  });
+  const title = () => host.querySelector(".msf-event-title")?.textContent ?? "";
+
+  it("영문 페이지에서는 행사명과 유형이 **같이** 영어로 나온다", () => {
+    mount({ config: titled, locale: "en" });
+    expect(title()).toBe("Education Korea 2027 General visitor");
+  });
+
+  it("한국어 페이지는 그대로 한국어다", () => {
+    mount({ config: titled, locale: "ko" });
+    expect(title()).toBe("2027 대한민국 교육박람회 일반 사전등록");
+  });
+
+  /** 마감 안내(div)와 **같은 클래스를 쓰지 않는다** — 호스트 테마와 부딪히는 쪽만 따로 못 박는다. */
+  it("제목은 전용 클래스를 쓴다", () => {
+    mount({ config: titled, locale: "ko" });
+    const heading = host.querySelector("h2.msf-event-title");
+    expect(heading).not.toBeNull();
+    expect(heading?.classList.contains("msf-state-title")).toBe(false);
+  });
+});

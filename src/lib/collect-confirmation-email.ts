@@ -65,7 +65,7 @@ export function buildCollectConfirmationEmail({
   data: unknown;
 }) {
   const email = config.confirmationEmail;
-  const eventName = config.legal.eventName || sourceName;
+  const eventName = localize(config.legal.eventName, locale) || sourceName;
   const ticket = buildTicketView(config, { registrationNo, data });
   const subject = localize(email.subject, locale) || `Registration confirmed — ${eventName}`;
   const heading = localize(email.heading, locale) || "You're registered";

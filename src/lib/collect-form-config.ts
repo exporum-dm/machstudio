@@ -398,8 +398,14 @@ export interface CollectLookup {
  */
 export interface CollectEventLegal {
   country: Country;
-  /** 문서에 쓸 행사명. 비면 생성기가 소스 이름으로 대신 채운다(호출부 책임). */
-  eventName: string;
+  /**
+   * 행사명. 법률 문서와 **폼 제목**이 같이 쓴다 — 비면 생성기가 소스 이름으로 대신 채운다(호출부 책임).
+   *
+   * 로케일 맵인 이유: 영문 페이지 제목이 "2027 대한민국 교육박람회 Buyer" 처럼 반쪽만 번역돼
+   * 나왔다(2026-12-04). 유형 이름은 번역 표에 있는데 행사명만 단일 문자열이라 기본 언어 값이
+   * 그대로 샜다. 번역 표(§collect-form-i18n)에 올려 한 곳에서 채우게 한다.
+   */
+  eventName: Localized;
   onSitePhotography: boolean;
   thirdParties: ThirdParty[];
   dataRetentionNote: string;
@@ -508,7 +514,7 @@ export const EMPTY_FORM_CONFIG: CollectFormConfig = {
      보여 주는 화면이라, 운영자가 의식적으로 켜야 한다. 이 파일의 다른 토글도 전부 닫힘이 기본이다
      (eventInfo.enabled, consent.marketing.enabled, branch.enabled). or/showQr 은 켠 뒤의 기본값. */
   lookup: { enabled: false, fields: ["email", "phone"], logic: "or", showQr: true },
-  legal: { country: "us", eventName: "", onSitePhotography: false, thirdParties: [], dataRetentionNote: "", effectiveDate: "", adultsOnly: false },
+  legal: { country: "us", eventName: {}, onSitePhotography: false, thirdParties: [], dataRetentionNote: "", effectiveDate: "", adultsOnly: false },
   theme: { accentColor: "", textColor: "", surfaceColor: "" },
   submitLabel: {},
   defaultLocale: DEFAULT_LOCALE,
@@ -843,7 +849,7 @@ export function normalizeCollectForm(raw: unknown): CollectFormConfig {
     },
     legal: {
       country: isLegalCountry(legalRaw.country) ? legalRaw.country : EMPTY_FORM_CONFIG.legal.country,
-      eventName: str(legalRaw.eventName),
+      eventName: toLocalized(legalRaw.eventName, locale),
       onSitePhotography: legalRaw.onSitePhotography === true,
       thirdParties: thirdPartiesRaw
         .map((t) => {
