@@ -81,10 +81,13 @@ async function settle() {
   await Promise.resolve();
 }
 
-async function boot(successCta: SuccessCta, accentColor = "#6d28d9", successRedirectUrl = "") {
+async function boot(successCta: SuccessCta, accentColor = "#6d28d9", successRedirectUrl = "", locale = "ko") {
   const fetchMock = vi.fn(async (url: string) => {
-    if (url.includes("/config")) return response(config(successCta, accentColor, successRedirectUrl));
-    if (url.endsWith("/register")) return response({ id: "registration-test" });
+    if (url.includes("/config")) {
+      const data = config(successCta, accentColor, successRedirectUrl);
+      return response({ ...data, name: locale === "en" ? "Test webinar" : data.name, registrationForm: { ...data.registrationForm, locale } });
+    }
+    if (new URL(url).pathname.endsWith("/register")) return response({ id: "registration-test" });
     throw new Error(`Unexpected request: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -120,6 +123,20 @@ afterEach(() => {
 });
 
 describe("임베드 등록 완료 CTA", () => {
+  it("영문 등록 폼은 필수값 오류부터 완료 팝업까지 영어로 안내한다", async () => {
+    const fetchMock = await boot({ enabled: false, label: "", url: "" }, undefined, "", "en");
+    const card = document.querySelector(".mw-form-card")!;
+    expect(card.querySelector(".mw-form-title")?.textContent).toBe("Register for Test webinar");
+    expect(card.textContent).toContain("Other (please specify)");
+    expect(card.textContent).toContain("Selection limit: 1");
+    card.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(card.querySelector(".mw-msg")?.textContent).toMatch(/^Please complete/);
+    const done = await submitRegistration();
+    expect(done.textContent).toContain("Registration complete");
+    expect(done.textContent).not.toMatch(/[가-힣]/);
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/register?lang=en"))).toBe(true);
+  });
+
   it("공개 폼 클래스와 저장된 테마 토큰을 런타임에 적용한다", async () => {
     await boot({ enabled: false, label: "", url: "" });
     const css = document.getElementById("mw-styles")?.textContent ?? "";

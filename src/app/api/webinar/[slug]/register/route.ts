@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createQaHistoryToken } from "@/lib/webinar-qa-history-token";
+import { webinarRegistrationCopy } from "@/lib/webinar-registration-copy";
 import { prisma } from "@/lib/prisma";
 import { rateLimitAsync } from "@/lib/ratelimit";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
@@ -29,6 +30,8 @@ function clean(value: unknown) {
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const language = new URL(request.url).searchParams.get("lang");
+  let copy = webinarRegistrationCopy(language);
 
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
@@ -44,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const rl = await rateLimitAsync(`webinar-register:${slug}:${ip}`, { limit: 600, windowMs: 60_000 });
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "요청이 너무 잦아요. 잠시 후 다시 시도해주세요." },
+      { error: copy.limited },
       { status: 429, headers: { ...CORS_HEADERS, "Retry-After": Math.ceil(rl.retryAfterMs / 1000).toString() } },
     );
   }
@@ -56,19 +59,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   // project.deletedAt 이 있으면 그 프로젝트가 삭제 유예(30일) 중 — 파기 예정 데이터에
   // 새 등록이 쌓이는 것을 막기 위해 못 찾은 웨비나와 동일하게 응답한다.
   if (!webinar || webinar.project.deletedAt !== null) {
-    return NextResponse.json({ error: "없는 웨비나예요" }, { status: 404, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.missing }, { status: 404, headers: CORS_HEADERS });
   }
 
   // 상태 머신 단일 판정 — signupDeadline 직접 비교 제거.
   // registration 이면 허용, live 중에는 components.allowLiveRegistration(미설정 시 기존 마감 규칙) 을 따른다.
   const statusInfo = resolveWebinarStatus(webinar);
   if (!statusInfo.canRegister) {
-    return NextResponse.json({ error: "사전등록이 마감됐어요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.closed }, { status: 400, headers: CORS_HEADERS });
   }
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return NextResponse.json({ error: "요청 형식이 올바르지 않아요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.invalidRequest }, { status: 400, headers: CORS_HEADERS });
   }
 
   // 허니팟 — 봇이 자동완성하는 hidden 필드. 값이 들어오면 봇으로 간주.
@@ -95,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     tooLong(jobTitle, registrantFieldMaxLength(fieldLabels, "jobTitle")) ||
     tooLong(industry, registrantFieldMaxLength(fieldLabels, "industry")) || tooLong(memo, MEMO_MAX)
   ) {
-    return NextResponse.json({ error: "입력이 너무 길어요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.tooLong }, { status: 400, headers: CORS_HEADERS });
   }
   const normalizedPhone = normalizePhone(phone);
   const normalizedEmail = normalizeEmail(email);
@@ -114,6 +117,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const baseForm = normalizeRegistrationForm(webinar.config);
   const askedLocale = typeof body?.locale === "string" ? body.locale.trim().toLowerCase() : "";
   const viewerLocale = askedLocale && baseForm.i18n[askedLocale] ? askedLocale : baseForm.defaultLocale;
+  copy = webinarRegistrationCopy(language ?? viewerLocale);
   const toBase = (key: string, value: unknown) =>
     typeof value === "string" ? toBaseLocaleAnswer(baseForm, viewerLocale, key, value) : value;
 
@@ -141,9 +145,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     if (CHOICE_FIELD_TYPES.includes(field.type) && !(field.options ?? []).length && field.allowOther !== true) continue;
     const value = field.system ? body[field.key] : customAnswers[field.key];
     if (field.type === "checkbox") {
-      if (!value) return NextResponse.json({ error: `${field.label} 항목에 동의해주세요` }, { status: 400, headers: CORS_HEADERS });
+      if (!value) return NextResponse.json({ error: copy.fieldAgree.replace("{field}", () => field.label) }, { status: 400, headers: CORS_HEADERS });
     } else if (String(value ?? "").trim() === "") {
-      return NextResponse.json({ error: `${field.label} 항목을 입력해주세요` }, { status: 400, headers: CORS_HEADERS });
+      return NextResponse.json({ error: copy.fieldRequired.replace("{field}", () => field.label) }, { status: 400, headers: CORS_HEADERS });
     }
   }
 
@@ -162,7 +166,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     const picked = splitMultiValue(raw);
     if (picked.length > max) {
       return NextResponse.json(
-        { error: `${field.label} 항목은 최대 ${max}개까지 선택할 수 있어요` },
+        { error: copy.fieldMax.replace("{max}", String(max)).replace("{field}", () => field.label) },
         { status: 400, headers: CORS_HEADERS },
       );
     }
@@ -173,24 +177,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   // "동의함" 으로 기록됐다(두 렌더러 모두 이 값을 보낸다).
   if (agreePrivacy !== true) {
     return NextResponse.json(
-      { error: "개인정보 수집 및 이용에 동의해주세요" },
+      { error: copy.privacyError },
       { status: 400, headers: CORS_HEADERS },
     );
   }
 
   if (!name?.trim()) {
-    return NextResponse.json({ error: "이름을 입력해주세요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.nameRequired }, { status: 400, headers: CORS_HEADERS });
   }
   if (!normalizedPhone && !normalizedEmail) {
-    return NextResponse.json({ error: "입장 확인을 위해 연락처 또는 이메일 중 하나를 입력해주세요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.contactRequired }, { status: 400, headers: CORS_HEADERS });
   }
   // 형식 검증 — 클라이언트 중복확인(check)과 같은 규칙. 서버에 규칙이 없으면 중복확인이 영영 잡지 못하는
   // 등록(예: 16자리 번호)이 생긴다.
   if (normalizedPhone && !isValidPhone(normalizedPhone)) {
-    return NextResponse.json({ error: "올바른 연락처를 입력해주세요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.invalidPhone }, { status: 400, headers: CORS_HEADERS });
   }
   if (normalizedEmail && !isValidEmail(normalizedEmail)) {
-    return NextResponse.json({ error: "올바른 이메일을 입력해주세요" }, { status: 400, headers: CORS_HEADERS });
+    return NextResponse.json({ error: copy.invalidEmail }, { status: 400, headers: CORS_HEADERS });
   }
 
   const memoPayload = {
@@ -258,11 +262,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     // 소유권 증명이 없어서 **남의 전화번호만 알면 그 사람의 마케팅 동의를 켤 수 있었다**
     // (409 를 받기 전에 update 가 실행됐다). 마케팅 수신 동의는 법적 효력이 있는 값이므로
     // 본인 확인 없는 변경 경로를 없앤다. 어트리뷰션 백필도 같은 이유로 제거(캠페인 성과 위조 가능).
-    const dupField = normalizedPhone && duplicate.phone === normalizedPhone ? "연락처" : "이메일";
+    const duplicateField = normalizedPhone && duplicate.phone === normalizedPhone ? "phone" : "email";
     return NextResponse.json(
       {
-        error: `이미 사전등록된 ${dupField}예요. 웨비나 당일 이 ${dupField}로 바로 입장할 수 있어요.`,
-        duplicateField: dupField === "연락처" ? "phone" : "email",
+        error: duplicateField === "phone" ? copy.duplicatePhone : copy.duplicateEmail,
+        duplicateField,
         alreadyRegistered: true,
       },
       { status: 409, headers: CORS_HEADERS },
@@ -310,11 +314,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     if (code === "P2002" && hitShareCode) {
       registration = await prisma.webinarRegistration.create({ data: createData(generateShareCode()) });
     } else if (code === "P2002") {
-      const dupField = normalizedPhone ? "연락처" : "이메일";
+      const duplicateField = normalizedPhone ? "phone" : "email";
       return NextResponse.json(
         {
-          error: `이미 사전등록된 ${dupField}예요. 웨비나 당일 이 ${dupField}로 바로 입장할 수 있어요.`,
-          duplicateField: normalizedPhone ? "phone" : "email",
+          error: duplicateField === "phone" ? copy.duplicatePhone : copy.duplicateEmail,
+          duplicateField,
           alreadyRegistered: true,
         },
         { status: 409, headers: CORS_HEADERS },

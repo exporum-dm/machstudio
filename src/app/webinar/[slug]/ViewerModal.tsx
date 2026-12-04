@@ -25,6 +25,8 @@ export default function ViewerModal({
   text,
   soft,
   label,
+  closeLabel = "닫기",
+  locale,
   onClose,
   restoreFocusTo,
   zIndex = 65,
@@ -37,6 +39,8 @@ export default function ViewerModal({
   soft: (pct: number) => string;
   /** 스크린리더용 이름 — 모달이 무엇인지 말한다. */
   label: string;
+  closeLabel?: string;
+  locale?: string;
   /** 닫기(× · 배경 클릭). 닫을 수 없는 모달은 이 값을 주지 않는다. */
   onClose?: () => void;
   /** 호출부가 보존한 열기 버튼. 없으면 모달이 열릴 때의 포커스 요소를 사용한다. */
@@ -129,12 +133,13 @@ export default function ViewerModal({
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        lang={locale}
         tabIndex={-1}
       >
         {onClose && (
           <button
             onClick={onClose}
-            aria-label="닫기"
+            aria-label={closeLabel}
             className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-xl text-base transition-colors sm:h-8 sm:w-8"
             style={{ color: soft(50), background: soft(6) }}
           >

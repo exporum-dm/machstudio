@@ -24,6 +24,7 @@
 import { ATTRIBUTION_CORE_JS } from "./attribution-core";
 import { PHONE_MIN_DIGITS, PHONE_MAX_DIGITS, EMAIL_REGEX } from "./webinar-config";
 import { PUBLIC_REGISTRATION_FORM_CSS } from "./webinar-public-form-css";
+import { webinarRegistrationCopy } from "./webinar-registration-copy";
 import { ON_ACCENT_JS } from "./color-embed-js";
 
 export function buildWebinarLoaderScript({ siteId, baseUrl }: { siteId: string; baseUrl: string }): string {
@@ -475,10 +476,17 @@ ${ON_ACCENT_JS}  function theme() {
     } catch (e) { warn("calendar open failed", e); }
   }
 
+  var REGISTRATION_COPY = { ko: ${JSON.stringify(webinarRegistrationCopy("ko"))}, en: ${JSON.stringify(webinarRegistrationCopy("en"))} };
+  function registrationCopy() {
+    return CFG && CFG.registrationForm && CFG.registrationForm.locale === "en" ? REGISTRATION_COPY.en : REGISTRATION_COPY.ko;
+  }
+
   /* ── 등록 폼 ── */
   function buildFormInto(container, opts) {
+    var copy = registrationCopy();
     clear(container);
     container.classList.add("mw-reset");
+    if (CFG.registrationForm && CFG.registrationForm.locale) container.lang = CFG.registrationForm.locale;
     var status = computeStatus();
     var card = el("div", "mw-form-card");
     var titleTarget = opts && opts.titleTarget;
@@ -489,9 +497,9 @@ ${ON_ACCENT_JS}  function theme() {
     }
 
     if (status === "ended") {
-      appendTitle((CFG.name || "웨비나") + "가 종료되었습니다");
+      appendTitle(copy.ended.replace("{name}", function() { return CFG.name || copy.webinar; }));
       if (endedMode() === "survey" && surveyUrl()) {
-        var sBtn = el("a", "mw-btn mw-btn-primary mw-submit", "만족도 조사 참여하기");
+        var sBtn = el("a", "mw-btn mw-btn-primary mw-submit", copy.survey);
         sBtn.href = surveyUrl();
         sBtn.target = "_blank";
         sBtn.rel = "noopener noreferrer";
@@ -502,9 +510,9 @@ ${ON_ACCENT_JS}  function theme() {
     }
 
     if (!canRegisterNow(status)) {
-      appendTitle("사전등록이 마감되었습니다");
+      appendTitle(copy.closed);
       if (isEntryOpen(status)) {
-        var eBtn = el("a", "mw-btn mw-btn-primary mw-submit", labels().live || "웨비나 입장하기");
+        var eBtn = el("a", "mw-btn mw-btn-primary mw-submit", labels().live || copy.join);
         eBtn.href = livePageUrl();
         card.appendChild(eBtn);
       }
@@ -514,7 +522,7 @@ ${ON_ACCENT_JS}  function theme() {
 
     var form = (CFG.registrationForm || {});
     var fields = form.fields || [];
-    appendTitle((CFG.name || "웨비나") + " 사전등록");
+    appendTitle(copy.title.replace("{name}", function() { return CFG.name || copy.webinar; }));
 
     var formEl = document.createElement("form");
     formEl.noValidate = true;
@@ -535,7 +543,7 @@ ${ON_ACCENT_JS}  function theme() {
           cb.type = "checkbox";
           cb.setAttribute("data-mw-key", field.key);
           lab.appendChild(cb);
-          var span = el("span", "", field.label + (field.required ? " (필수)" : ""));
+          var span = el("span", "", field.label + (field.required ? copy.required : ""));
           lab.appendChild(span);
           wrap.appendChild(lab);
           inputs[field.key] = { el: cb, field: field };
@@ -578,14 +586,14 @@ ${ON_ACCENT_JS}  function theme() {
               otherBox = document.createElement("input");
               otherBox.type = "checkbox";
               oLab.appendChild(otherBox);
-              oLab.appendChild(el("span", "", "기타(직접입력)"));
+              oLab.appendChild(el("span", "", copy.other));
               input.appendChild(oLab);
               otherText = document.createElement("input");
               otherText.className = "mw-input";
               otherText.type = "text";
-              otherText.placeholder = "직접 입력해주세요";
+              otherText.placeholder = copy.otherPlaceholder;
               otherText.style.display = "none";
-              otherText.setAttribute("aria-label", field.label + " 직접 입력");
+              otherText.setAttribute("aria-label", copy.otherField.replace("{field}", function() { return field.label; }));
               // 쉼표를 써도 된다 — __mwRead 가 제출 시점에 구분자와 안 섞이게 인용해 담는다.
               input.appendChild(otherText);
               otherBox.addEventListener("change", function() {
@@ -594,7 +602,7 @@ ${ON_ACCENT_JS}  function theme() {
                 syncLocks();
               });
             }
-            if (mMax) input.appendChild(el("div", "mw-hint", "최대 " + mMax + "개까지 선택할 수 있어요"));
+            if (mMax) input.appendChild(el("div", "mw-hint", copy.max.replace("{max}", String(mMax))));
             /* 값 읽기를 엔트리에 붙인다 — 아래 수집 루프가 el.value 하나만 읽기 때문이다.
                항목에 쉼표(구분자)나 큰따옴표가 있으면 CSV 필드 인용 규칙대로 큰따옴표로 감싼다 —
                webinar-config.ts 의 joinMultiValue 와 같은 규칙이다(인라인이라 손으로 다시 적는다).
@@ -616,7 +624,7 @@ ${ON_ACCENT_JS}  function theme() {
             input.className = "mw-select";
             var empty = document.createElement("option");
             empty.value = "";
-            empty.textContent = "선택해주세요";
+            empty.textContent = copy.pick;
             input.appendChild(empty);
             var options = field.options || [];
             for (var j = 0; j < options.length; j++) {
@@ -630,14 +638,14 @@ ${ON_ACCENT_JS}  function theme() {
                  마커를 저장하면 등록자 목록·CSV 에 "기타" 만 남아 아무 정보가 없다. */
               var sOther = document.createElement("option");
               sOther.value = "__mw_other__";
-              sOther.textContent = "기타(직접입력)";
+              sOther.textContent = copy.other;
               input.appendChild(sOther);
               var sText = document.createElement("input");
               sText.className = "mw-input";
               sText.type = "text";
-              sText.placeholder = "직접 입력해주세요";
+              sText.placeholder = copy.otherPlaceholder;
               sText.style.display = "none";
-              sText.setAttribute("aria-label", field.label + " 직접 입력");
+              sText.setAttribute("aria-label", copy.otherField.replace("{field}", function() { return field.label; }));
               var sel = input;
               sel.addEventListener("change", function() {
                 sText.style.display = sel.value === "__mw_other__" ? "" : "none";
@@ -699,7 +707,7 @@ ${ON_ACCENT_JS}  function theme() {
                   dupFlags[field.key] = exists;
                   updateSubmitState();
                   if (exists) {
-                    dupNote.textContent = "이미 사전등록된 " + (field.key === "phone" ? "연락처" : "이메일") + "예요. 웨비나 당일 이 정보로 바로 입장할 수 있어요.";
+                    dupNote.textContent = (field.key === "phone" ? copy.duplicatePhone : copy.duplicateEmail);
                     dupNote.style.display = "block";
                   }
                 }).catch(function() {});
@@ -727,11 +735,11 @@ ${ON_ACCENT_JS}  function theme() {
       row.style.cssText = "display:flex;gap:8px;margin-top:14px;";
       var closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.textContent = "닫기";
+      closeBtn.textContent = copy.close;
       closeBtn.style.cssText = "flex:1;padding:10px;border:1px solid rgba(0,0,0,.15);border-radius:10px;background:#fff;color:#333;font:inherit;cursor:pointer;";
       var agreeBtn = document.createElement("button");
       agreeBtn.type = "button";
-      agreeBtn.textContent = "동의합니다";
+      agreeBtn.textContent = copy.agree;
       agreeBtn.style.cssText = "flex:1;padding:10px;border:0;border-radius:10px;background:#111;color:#fff;font:inherit;font-weight:700;cursor:pointer;";
       function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
       closeBtn.addEventListener("click", close);
@@ -765,7 +773,7 @@ ${ON_ACCENT_JS}  function theme() {
     privacyCb.checked = form.privacyDefaultChecked === true;
     privacyCb.setAttribute("data-mw-key", "__privacy");
     privacyLab.appendChild(privacyCb);
-    privacyLab.appendChild(consentSpan(form.privacyText || "[필수] 개인정보 수집 및 이용에 동의합니다", form.privacyBody || "", privacyCb));
+    privacyLab.appendChild(consentSpan(form.privacyText || copy.privacy, form.privacyBody || "", privacyCb));
     formEl.appendChild(privacyLab);
 
     var mktLab = el("label", "mw-check");
@@ -774,7 +782,7 @@ ${ON_ACCENT_JS}  function theme() {
     mktCb.checked = form.marketingDefaultChecked === true;
     mktCb.setAttribute("data-mw-key", "__marketing");
     mktLab.appendChild(mktCb);
-    mktLab.appendChild(consentSpan(form.marketingText || "[선택] 마케팅 정보 수신에 동의합니다", form.marketingBody || "", mktCb));
+    mktLab.appendChild(consentSpan(form.marketingText || copy.marketing, form.marketingBody || "", mktCb));
     formEl.appendChild(mktLab);
 
     /* 제3자 제공 동의 — 쓰는 웨비나만(thirdPartyEnabled) 렌더한다. */
@@ -786,7 +794,7 @@ ${ON_ACCENT_JS}  function theme() {
       tpCb.checked = form.thirdPartyDefaultChecked === true;
       tpCb.setAttribute("data-mw-key", "__thirdParty");
       tpLab.appendChild(tpCb);
-      tpLab.appendChild(consentSpan(form.thirdPartyText || "[선택] 개인정보 제3자 제공에 동의합니다", form.thirdPartyBody || "", tpCb));
+      tpLab.appendChild(consentSpan(form.thirdPartyText || copy.thirdParty, form.thirdPartyBody || "", tpCb));
       formEl.appendChild(tpLab);
     }
 
@@ -800,7 +808,7 @@ ${ON_ACCENT_JS}  function theme() {
     hp.style.cssText = "position:absolute;left:-9999px;top:-9999px;height:1px;width:1px;opacity:0;";
     formEl.appendChild(hp);
 
-    submitBtn = el("button", "mw-btn mw-btn-primary mw-submit", form.submitLabel || "사전 등록하기");
+    submitBtn = el("button", "mw-btn mw-btn-primary mw-submit", form.submitLabel || copy.submit);
     submitBtn.type = "submit";
     formEl.appendChild(submitBtn);
     updateSubmitState(); /* 프리필 등으로 이미 dupFlags 가 채워져 있었을 수 있으니 생성 직후 한 번 반영 */
@@ -817,9 +825,9 @@ ${ON_ACCENT_JS}  function theme() {
       ev.preventDefault();
       if (submitBtn.disabled) return;
 
-      if (!privacyCb.checked) { showMsg("error", "개인정보 수집 및 이용에 동의해주세요."); return; }
+      if (!privacyCb.checked) { showMsg("error", copy.privacyError); return; }
       if (dupFlags.phone || dupFlags.email) {
-        showMsg("error", "이미 사전등록된 " + (dupFlags.phone ? "연락처" : "이메일") + "예요. 웨비나 당일 이 정보로 바로 입장할 수 있어요.");
+        showMsg("error", (dupFlags.phone ? copy.duplicatePhone : copy.duplicateEmail));
         return;
       }
 
@@ -833,7 +841,7 @@ ${ON_ACCENT_JS}  function theme() {
           ? entry.el.__mwRead()
           : entry.field.type === "checkbox" ? (entry.el.checked ? "동의" : "") : String(entry.el.value || "").trim();
         if (entry.field.required && !value) {
-          showMsg("error", entry.field.label + " 항목을 입력해주세요.");
+          showMsg("error", (entry.field.type === "checkbox" ? copy.fieldAgree : copy.fieldRequired).replace("{field}", function() { return entry.field.label; }));
           return;
         }
         if (entry.field.system) systemBody[key] = value;
@@ -841,7 +849,7 @@ ${ON_ACCENT_JS}  function theme() {
       }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "등록 중...";
+      submitBtn.textContent = copy.loading;
       msg.className = "mw-msg";
 
       var payload = systemBody;
@@ -856,7 +864,7 @@ ${ON_ACCENT_JS}  function theme() {
          한 열에 다른 값으로 쌓이면 한 명단에 모은 의미가 없다. */
       payload.locale = form.locale || "";
 
-      fetch(BASE + "/api/webinar/" + CFG.slug + "/register", {
+      fetch(BASE + "/api/webinar/" + CFG.slug + "/register" + (payload.locale === "en" ? "?lang=en" : ""), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -864,10 +872,10 @@ ${ON_ACCENT_JS}  function theme() {
         return res.json().then(function(data) { return { ok: res.ok, data: data }; });
       }).then(function(result) {
         if (!result.ok) {
-          showMsg("error", (result.data && result.data.error) || "등록에 실패했어요. 잠시 후 다시 시도해주세요.");
+          showMsg("error", (result.data && result.data.error) || copy.failed);
           /* 서버가 뒤늦게 중복을 판정한 경우(디바운스 레이스) — dupFlags 에도 반영해 계속 막는다 */
           if (result.data && result.data.duplicateField) dupFlags[result.data.duplicateField] = true;
-          submitBtn.textContent = form.submitLabel || "사전 등록하기";
+          submitBtn.textContent = form.submitLabel || copy.submit;
           updateSubmitState();
           return;
         }
@@ -875,16 +883,16 @@ ${ON_ACCENT_JS}  function theme() {
         var fw = c.formWidget || {};
         /* 팝업으로 알린다(openDonePopup 주석 참고). 인라인 문구도 남긴다 — 팝업을 닫은 뒤
            폼 자리에 아무 흔적이 없으면 "등록됐나?" 를 다시 묻게 된다. */
-        var doneText = fw.successMessage || "웨비나 당일 등록하신 연락처·이메일로 바로 입장할 수 있어요.";
+        var doneText = (form.locale !== "en" && fw.successMessage) || copy.doneMessage;
         showMsg("success", doneText);
         formEl.querySelectorAll("input, select, button").forEach(function(node) { node.disabled = true; });
-        submitBtn.textContent = "등록 완료";
+        submitBtn.textContent = copy.done;
         openDonePopup(doneText, card);
         if (opts && opts.onSuccess) opts.onSuccess();
       }).catch(function() {
-        showMsg("error", "네트워크 오류가 발생했어요. 잠시 후 다시 시도해주세요.");
+        showMsg("error", copy.network);
         submitBtn.disabled = false;
-        submitBtn.textContent = form.submitLabel || "사전 등록하기";
+        submitBtn.textContent = form.submitLabel || copy.submit;
       });
     });
 
@@ -1008,6 +1016,7 @@ ${ON_ACCENT_JS}  function theme() {
   }
 
   function openFormModal() {
+    var copy = registrationCopy();
     /* config 전이면 열지 않는다 — buildFormInto 가 CFG 를 읽어 throw 하고, 빈 오버레이만 남는다.
        (배너·히어로 버튼은 config 후에만 생기지만 openRegister 는 외부에서 언제든 불릴 수 있다) */
     if (!CFG) return;
@@ -1016,15 +1025,16 @@ ${ON_ACCENT_JS}  function theme() {
     if (existing) { existing.style.display = "flex"; activateFormModal(existing); return; }
     var overlay = el("div", "mw-modal-overlay mw-reset");
     overlay.id = "mw-form-modal";
+    if (CFG.registrationForm && CFG.registrationForm.locale) overlay.lang = CFG.registrationForm.locale;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", (CFG && CFG.name ? CFG.name + " " : "") + "사전등록");
+    overlay.setAttribute("aria-label", copy.title.replace("{name}", function() { return CFG.name || copy.webinar; }));
     var cardWrap = el("div", "mw-modal-card");
     var modalHead = el("div", "mw-modal-head");
     var titleTarget = el("div", "");
     var closeBtn = el("button", "mw-modal-close", "\\u00d7");
     closeBtn.type = "button";
-    closeBtn.setAttribute("aria-label", "닫기");
+    closeBtn.setAttribute("aria-label", copy.close);
     closeBtn.addEventListener("click", closeFormModal);
     overlay.addEventListener("click", function(ev) { if (ev.target === overlay) closeFormModal(); });
     modalHead.appendChild(titleTarget);
@@ -1049,6 +1059,7 @@ ${ON_ACCENT_JS}  function theme() {
    * 자동으로 닫지 않는다 — 시간으로 닫으면 봤는지를 보장할 수 없다.
    */
   function openDonePopup(message, inlineRestoreTarget) {
+    var copy = registrationCopy();
     var accent = theme().accent;
     var form = CFG.registrationForm || {};
     var successCta = form.successCta || {};
@@ -1073,10 +1084,11 @@ ${ON_ACCENT_JS}  function theme() {
     overlay.style.zIndex = "999955";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", "사전등록 완료");
+    overlay.setAttribute("aria-label", copy.doneDialog);
+    if (form.locale) overlay.lang = form.locale;
     var card = el("div", "mw-done-card");
     card.appendChild(el("div", "mw-done-mark", "\u2713"));
-    card.appendChild(el("p", "mw-done-title", "사전등록이 완료됐어요"));
+    card.appendChild(el("p", "mw-done-title", copy.doneTitle));
     card.appendChild(el("p", "mw-done-desc", message));
     function close() {
       modalOpener = null;
@@ -1108,13 +1120,13 @@ ${ON_ACCENT_JS}  function theme() {
       cta.style.color = theme().onAccent;
       card.appendChild(cta);
 
-      var closeBtn = el("button", "mw-done-close", "닫기");
+      var closeBtn = el("button", "mw-done-close", copy.close);
       closeBtn.type = "button";
       closeBtn.addEventListener("click", confirmDone);
       card.appendChild(closeBtn);
       focusTarget = cta;
     } else {
-      var ok = el("button", "mw-done-btn", "확인");
+      var ok = el("button", "mw-done-btn", copy.confirm);
       ok.type = "button";
       ok.style.background = accent;
       ok.style.color = theme().onAccent;
@@ -1351,7 +1363,7 @@ ${ON_ACCENT_JS}  function theme() {
       // 등록 중: 사전등록만 강조(입장 버튼은 오픈 전이므로 노출하지 않음). 앰버 펄스 배지로 "접수 중" 표시.
       var regBadge = el("span", "mw-reg-badge");
       regBadge.appendChild(el("span", "mw-reg-dot"));
-      regBadge.appendChild(document.createTextNode("사전등록"));
+      regBadge.appendChild(document.createTextNode(registrationCopy().badge));
       title.appendChild(regBadge);
       title.appendChild(document.createTextNode(
         texts.registration || ((CFG.name || "웨비나") + " 사전등록이 진행 중입니다.")

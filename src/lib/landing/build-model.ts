@@ -72,9 +72,9 @@ function currentUtmQuery(): string {
 }
 
 /** 라이브 페이지 링크 — origin 이 있으면 절대 URL(임베드용). 유입 UTM 을 함께 넘긴다. */
-function buildLiveUrl(slug: string, origin: string | undefined, view: "signup" | null): string {
+function buildLiveUrl(slug: string, origin: string | undefined, view: "signup" | null, locale?: string): string {
   const utm = currentUtmQuery();
-  const query = [view ? `view=${view}` : "", utm].filter(Boolean).join("&");
+  const query = [view ? `view=${view}` : "", locale === "en" ? "lang=en" : "", utm].filter(Boolean).join("&");
   const path = `/webinar/${encodeURIComponent(slug)}/live${query ? `?${query}` : ""}`;
   const base = (origin ?? "").trim();
   if (!base) return path;
@@ -122,6 +122,7 @@ export function buildLandingModel(webinar: LandingWebinar, opts: BuildLandingMod
     // 실제로 등록할 수 있을 때만 ?view=signup 을 붙인다(이 쿼리는 대기 화면을 고정한다).
     // 입장·종료·마감 상태에서는 라이브 페이지가 알아서 맞는 화면을 고른다.
     statusInfo.canRegister && !canEnter && statusInfo.status !== "ended" ? "signup" : null,
+    normalizeLocaleTag(locale ?? lp.defaultLocale) ?? undefined,
   );
   const ctaLabel =
     statusInfo.status === "ended"
