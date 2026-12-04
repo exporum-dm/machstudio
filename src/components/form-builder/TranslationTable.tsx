@@ -70,7 +70,7 @@ export function TranslationTable<TConfig>({
    */
   const runDraft = async () => {
     if (!draft) return;
-    const blanks = entries.filter((e) => !e.value.trim());
+    const blanks = entries.filter((e) => e.base.trim() && !e.value.trim());
     if (blanks.length === 0) {
       toast.info("빈 칸이 없어요 — 채울 곳이 없습니다");
       return;
@@ -140,7 +140,7 @@ export function TranslationTable<TConfig>({
     return [...map.entries()];
   }, [entries]);
 
-  if (total === 0) {
+  if (entries.length === 0) {
     return (
       <p className="rounded-xl bg-secondary/40 p-6 text-center text-xs leading-relaxed text-muted-foreground">
         번역할 문구가 아직 없어요.
@@ -169,13 +169,13 @@ export function TranslationTable<TConfig>({
               {drafting ? "번역 중…" : "빈 칸 초안 채우기"}
             </button>
           )}
-          <span
+          {total > 0 && <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
               done === total ? "bg-emerald-500/12 text-emerald-600" : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
             }`}
           >
             {done} / {total}
-          </span>
+          </span>}
         </div>
       </div>
 
@@ -233,7 +233,7 @@ function TranslationRow<TConfig>({
         </p>
         {/* 원문은 **읽는 값**이다 — 입력칸처럼 보이면 여기서 고치려 들고, 그러면 기본 언어가 바뀐다. */}
         <p className="whitespace-pre-wrap break-words rounded-lg bg-secondary/40 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
-          {entry.base}
+          {entry.base.trim() ? entry.base : "원문 없음"}
         </p>
       </div>
 
@@ -249,13 +249,13 @@ function TranslationRow<TConfig>({
             )}
           </span>
           {/* 원문 그대로 쓰는 칸(고유명사·"Email")이 실제로 흔하다 — 타이핑을 시키지 않는다. */}
-          <button
+          {entry.base.trim() && <button
             type="button"
             onClick={() => set(entry.base)}
             className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <Copy className="h-3 w-3" />원문 그대로
-          </button>
+          </button>}
         </div>
         {entry.multiline ? (
           <textarea

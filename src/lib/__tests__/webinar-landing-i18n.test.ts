@@ -112,7 +112,7 @@ describe("언어 목록 — 두 가지 질문", () => {
 
 describe("번역 칸 뽑기", () => {
   it("원문이 있는 칸만, 섹션 순서대로 나온다", () => {
-    const groups = [...new Set(landingTranslationEntries(landing(FULL), "ja").map((e) => e.group))];
+    const groups = [...new Set(landingTranslationEntries(landing(FULL), "ja").filter((e) => e.base.trim()).map((e) => e.group))];
     // "참여 방법" 은 운영자가 비워 둬도 기본 3단계가 방문자에게 나간다
     // (DEFAULT_LANDING_JOIN_STEPS) — 보이는 글이므로 번역 대상이다.
     expect(groups).toEqual(["히어로", "소개", "추천 대상", "참여 방법", "자주 묻는 질문", "주최 · 후원"]);
@@ -134,7 +134,19 @@ describe("번역 칸 뽑기", () => {
       // 기본 단계가 들어오는 섹션은 끄고 본다 — 여기서 보려는 건 "빈 칸은 안 나온다" 하나다.
       join: { enabled: false },
     });
-    expect(landingTranslationEntries(bare, "ja").map((e) => e.context)).toEqual(["브랜드 라벨"]);
+    expect(landingTranslationEntries(bare, "ja").filter((e) => !e.id.startsWith("sectionDescriptions:")).map((e) => e.context)).toEqual(["브랜드 라벨"]);
+  });
+
+  it("원문을 비운 타임테이블 설명은 영어로만 추가할 수 있다", () => {
+    const base = landing({ timetable: { enabled: true } });
+    const entries = landingTranslationEntries(base, "en");
+    const description = entries.find((entry) => entry.id === "sectionDescriptions:timetable")!;
+    expect(description.base).toBe("");
+    const next = description.write(base, "Explore the session schedule.");
+    expect(applyLandingLocale(next, "en").sectionDescriptions.timetable).toBe("Explore the session schedule.");
+    expect(next.sectionDescriptions.timetable).toBeUndefined();
+    expect(translationProgress(entries).total).toBe(entries.filter((entry) => entry.base.trim()).length);
+    expect(landingTranslatedLocales(next)).toContain("en");
   });
 
   it("쓰면 덮개에만 들어가고 원문은 그대로", () => {

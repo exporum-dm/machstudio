@@ -234,8 +234,14 @@ export function landingTranslationEntries(lp: LandingPageConfig, locale: string)
   };
   for (const section of LANDING_DESCRIPTION_SECTIONS) {
     if (!lp[section].enabled) continue;
-    push("sectionDescriptions:" + section, descriptionGroups[section], "제목 아래 한 문장", lp.sectionDescriptions[section] ?? "",
-      tr.sectionDescriptions?.[section], false, (c, value) =>
+    out.push({
+      id: "sectionDescriptions:" + section,
+      group: descriptionGroups[section],
+      context: "제목 아래 한 문장 (선택)",
+      base: lp.sectionDescriptions[section] ?? "",
+      value: tr.sectionDescriptions?.[section] ?? "",
+      multiline: false,
+      write: (c, value) =>
         writeTr(c, locale, (t) => {
           const sectionDescriptions = { ...t.sectionDescriptions };
           const translation = opt(value);
@@ -243,7 +249,7 @@ export function landingTranslationEntries(lp: LandingPageConfig, locale: string)
           else delete sectionDescriptions[section];
           return { ...t, sectionDescriptions };
         }),
-    );
+    });
   }
 
   return out;
