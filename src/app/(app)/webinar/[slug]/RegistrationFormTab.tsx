@@ -288,14 +288,14 @@ export function RegistrationFormPreview({
   thirdPartyDefaultChecked: boolean;
   submitLabel: string;
   successCta: WebinarLinkCtaConfig;
-  theme: { accent: string; text: string; surface: string; radius?: string };
+  theme: { accent: string; text: string; surface: string; radius?: string; accentTextColor?: string };
   slug?: string;
 }) {
   // 공개 폼과 같은 기준 — 빈 선택지 행(편집 중)은 없는 것으로 취급
   const visibleFields = fields.filter(
     (field) => field.enabled && !(CHOICE_TYPES.includes(field.type) && (field.options ?? []).filter((o) => o.trim()).length === 0),
   );
-  const css = useMemo(() => buildStkCss(theme.accent, theme.text, theme.surface, theme.radius) + REG_PREVIEW_CSS, [theme.accent, theme.text, theme.surface, theme.radius]);
+  const css = useMemo(() => buildStkCss(theme.accent, theme.text, theme.surface, theme.radius, theme.accentTextColor ?? "") + REG_PREVIEW_CSS, [theme.accent, theme.text, theme.surface, theme.radius, theme.accentTextColor]);
   const [previewMode, setPreviewMode] = useState<"form" | "done">("form");
   const previewCtaUrl = safeHttpUrl(successCta.url);
   const showPreviewCta =
@@ -571,6 +571,7 @@ export default function RegistrationFormTab({ webinar, onSilentUpdate, confirmLi
 
   const previewTheme = useMemo(() => ({
     accent: webinar.theme?.accentColor || "#6D28D9",
+    accentTextColor: webinar.theme?.accentTextColor,
     text: webinar.theme?.textColor || "#141320",
     surface: webinar.theme?.surfaceColor || "#FFFFFF",
     radius: webinar.theme?.borderRadius,

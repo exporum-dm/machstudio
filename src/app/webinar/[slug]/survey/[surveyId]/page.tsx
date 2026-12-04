@@ -55,7 +55,7 @@ export default function SurveyPage({ params }: { params: Promise<{ slug: string;
 function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string }) {
   const [survey, setSurvey] = useState<PublicSurvey | null>(null);
   const [webinarName, setWebinarName] = useState("");
-  const [theme, setTheme] = useState<{ accent: string; text: string; surface: string; radius?: string }>({ accent: "#6D28D9", text: "#141320", surface: "#FFFFFF" });
+  const [theme, setTheme] = useState<{ accent: string; text: string; surface: string; radius?: string; accentTextColor?: string }>({ accent: "#6D28D9", text: "#141320", surface: "#FFFFFF" });
   const [state, setState] = useState<PageState>("loading");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -102,6 +102,7 @@ function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string 
           setWebinarName(String(info?.webinar?.name ?? ""));
           setTheme({
             accent: t.accentColor || "#6D28D9",
+            accentTextColor: t.accentTextColor,
             text: t.textColor || "#141320",
             surface: t.surfaceColor || "#FFFFFF",
             radius: t.borderRadius,
@@ -116,7 +117,7 @@ function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string 
     return () => { cancelled = true; };
   }, [slug, surveyPath, reloadKey]);
 
-  const css = useMemo(() => buildStkCss(theme.accent, theme.text, theme.surface, theme.radius) + SURVEY_FORM_CSS + PAGE_CSS, [theme]);
+  const css = useMemo(() => buildStkCss(theme.accent, theme.text, theme.surface, theme.radius, theme.accentTextColor ?? "") + SURVEY_FORM_CSS + PAGE_CSS, [theme]);
 
   const identify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

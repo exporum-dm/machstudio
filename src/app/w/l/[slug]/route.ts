@@ -14,6 +14,7 @@
 
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { normalizeWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { prisma } from "@/lib/prisma";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
 import { LANDING_RUNTIME_JS } from "@/generated/landing-runtime";
@@ -111,7 +112,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       // project 는 위 삭제유예 판정에만 쓰는 내부 필드다 — 공개 스크립트 페이로드에서 뺀다.
       const { project: _project, ...publicRow } = row;
       webinar = landingEnabled
-        ? { ...publicRow, ...stateFields, config: { landingPage: landingRaw } }
+        ? { ...publicRow, ...stateFields, config: {
+            landingPage: landingRaw,
+            sourceEnglish: normalizeWebinarSourceEnglish(rawConfig.sourceEnglish, row.sessions.map((session) => session.id)),
+          } }
         : {
             // 렌더러가 "아직 공개되지 않은 페이지예요." 를 그릴 최소 정보만 남긴다.
             id: row.id,

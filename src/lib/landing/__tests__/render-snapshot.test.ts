@@ -129,6 +129,23 @@ describe("웨비나 랜딩 렌더 — 리팩터 기준선", () => {
     expect(LANDING_CSS).toMatchSnapshot();
   });
 
+  it("영문 연사 정보는 세션 ID에 연결되고 랜딩에서만 영어로 치환된다", () => {
+    const base = fixture();
+    const webinar = fixture({
+      sessions: [...base.sessions].reverse(),
+      config: { ...base.config, sourceEnglish: { sessions: {
+        s2: { title: "Doing Business in Los Angeles", speaker: "Gidong Kim", speakerBio: "Founder and CEO" },
+      } } },
+    });
+    const english = render(webinar, { locale: "en" });
+    expect(english).toContain("Doing Business in Los Angeles");
+    expect(english).toContain("Gidong Kim");
+    expect(english).toContain("View speaker details");
+    expect(english).toContain("Bitree");
+    expect(english).not.toContain("김기동");
+    expect(render(webinar)).toContain("김기동");
+  });
+
   it("타임테이블 설명은 제목 바로 아래에 표시하고 번역과 공개 설정을 따른다", () => {
     const landingPage = {
       enabled: true,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contrastRatio, isHexColor, normalizeHexColor, onAccentColor, paperFor,
-  readableTextOn, relativeLuminance, withAlpha,
+  readableTextOn, relativeLuminance, webinarAccentText, withAlpha,
 } from "@/lib/color";
 
 /**
@@ -236,4 +236,10 @@ describe("withAlpha", () => {
     expect(withAlpha("rebeccapurple", 0.5)).toBe("rebeccapurple");
     expect(withAlpha("var(--x)", 0.5)).toBe("var(--x)");
   });
+});
+
+it("웨비나 키컬러는 읽을 수 있는 선택색을 쓰고 낮은 대비는 보정한다", () => {
+  expect(webinarAccentText("#e7ff9a", "#123456")).toBe("#123456");
+  expect(contrastRatio(webinarAccentText("#e7ff9a", "#ffffff"), "#e7ff9a")).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(webinarAccentText("#ff8500"), "#ff8500")).toBeGreaterThanOrEqual(4.5);
 });

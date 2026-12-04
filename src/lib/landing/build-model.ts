@@ -7,6 +7,8 @@
  * React / Next 를 import 하지 않는다 — 호스트 DOM 번들에 그대로 들어간다.
  */
 
+import { webinarAccentText } from "@/lib/color";
+import { localizeWebinarSource } from "@/lib/webinar-source-i18n";
 import { webinarRadiusScale } from "@/lib/webinar-radius";
 import { normalizeLocaleTag } from "@/lib/form-locale";
 import { formatKst } from "@/lib/datetime";
@@ -19,7 +21,7 @@ import { readShareCode, SHARE_QUERY_KEY } from "@/lib/webinar-share";
 
 /** CTA 링크에 이어 붙일 파라미터 — 수집이 읽는 6종과 같아야 한다(정본: attribution-normalize). */
 const UTM_FORWARD_KEYS = UTM_QUERY_KEYS;
-import { SAFE_HEX, TOC_DEF, onPrimaryFor } from "./model";
+import { SAFE_HEX, TOC_DEF } from "./model";
 import type {
   LandingModel, LandingSession, LandingSponsorGroup, LandingStatusInfo, LandingTocItem, LandingWebinar,
 } from "./types";
@@ -86,9 +88,11 @@ function buildLiveUrl(slug: string, origin: string | undefined, view: "signup" |
   }
 }
 
-export function buildLandingModel(webinar: LandingWebinar, opts: BuildLandingModelOptions): LandingModel {
+export function buildLandingModel(source: LandingWebinar, opts: BuildLandingModelOptions): LandingModel {
   const { uid, embedded, isPreview, origin, locale } = opts;
-  const lp = normalizeLandingPageConfig(webinar.config, locale ? { locale } : undefined);
+  const lp = normalizeLandingPageConfig(source.config, locale ? { locale } : undefined);
+  const resolvedLocale = normalizeLocaleTag(locale ?? lp.defaultLocale) ?? "ko";
+  const webinar = localizeWebinarSource(source, resolvedLocale);
   const sectionId = (base: string) => `${uid}-${base}`;
 
   const accentRaw = String(webinar.theme?.accentColor ?? "");
@@ -97,7 +101,7 @@ export function buildLandingModel(webinar: LandingWebinar, opts: BuildLandingMod
   // 한 번도 저장하지 않은 웨비나는 편집기에서 보이는 색과 실제 랜딩 색이 서로 달랐다.
   // (이건 앱 크롬이 아니라 **시청자에게 보이는 고객 테마** 도메인이라 보라를 유지한다.)
   const accent = SAFE_HEX.test(accentRaw) ? accentRaw : "#6d28d9";
-  const onPrimary = onPrimaryFor(accent);
+  const onPrimary = webinarAccentText(accent, webinar.theme?.accentTextColor);
 
   const brand = lp.brand.trim() || webinar.name;
   // 일시 옆 라벨 — 폴백은 여기 한 번(정규화는 원문을 통과시킨다). webinar-config 주석 참고.
@@ -204,6 +208,7 @@ export function buildLandingModel(webinar: LandingWebinar, opts: BuildLandingMod
 
   return {
     webinar,
+    locale: resolvedLocale,
     lp,
     uid,
     accent,

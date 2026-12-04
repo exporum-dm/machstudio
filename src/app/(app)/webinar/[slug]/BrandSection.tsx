@@ -16,7 +16,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { onAccentColor } from "@/app/webinar/[slug]/LiveContentStk";
+import { normalizeHexColor, webinarAccentText, WEBINAR_ACCENT_MIN_CONTRAST } from "@/lib/color";
 import { contrastRatio, readableTextOn, READABLE_MIN_CONTRAST } from "@/lib/color";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 export interface Theme {
   accentColor: string;
+  accentTextColor: string | null;
   bgColor: string;
   surfaceColor: string;
   textColor: string;
@@ -36,6 +37,7 @@ export interface Theme {
 
 export const THEME_DEFAULTS: Theme = {
   accentColor: "#6d28d9",
+  accentTextColor: null,
   bgColor: "#0f0f0f",
   surfaceColor: "#1a1a1a",
   textColor: "#ffffff",
@@ -122,6 +124,10 @@ export default function BrandSection({
     return notes;
   }, [theme.surfaceColor, theme.bgColor, theme.textColor]);
 
+  const accentText = webinarAccentText(theme.accentColor, theme.accentTextColor);
+  const chosenAccentText = normalizeHexColor(theme.accentTextColor ?? "");
+  const accentTextAdjusted = chosenAccentText && contrastRatio(chosenAccentText, theme.accentColor) < WEBINAR_ACCENT_MIN_CONTRAST;
+
   return (
     <section className="space-y-4">
       {/* 제목·설명은 부모(SourceInfoTab 의 AreaDivider)가 그린다 — 예전엔 여기서도
@@ -152,6 +158,20 @@ export default function BrandSection({
             </div>
           </div>
         ))}
+        <div className="rounded-xl bg-card p-3 shadow-card">
+          <div className="flex items-center gap-3">
+            <input type="color" aria-label="키 컬러 위 글자색" value={chosenAccentText ?? accentText}
+              onChange={(event) => { const color = event.target.value; setTheme((prev) => ({ ...prev, accentTextColor: color })); }}
+              className="h-9 w-9 cursor-pointer rounded-lg" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium">키 컬러 위 글자색</p>
+              <p className="font-mono text-xs text-muted-foreground">{chosenAccentText ?? ("자동 · " + accentText)}</p>
+            </div>
+            {chosenAccentText && <button type="button" onClick={() => setTheme((prev) => ({ ...prev, accentTextColor: null }))}
+              className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-secondary">자동으로</button>}
+          </div>
+          {accentTextAdjusted && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">선택한 색은 대비가 낮아 공개 화면에 {accentText}을 적용해요.</p>}
+        </div>
       </div>
 
       {/* 읽힘 경고 — 색을 고르는 자리 **바로 아래**에 인라인으로. 저장을 막지는 않는다:
@@ -247,7 +267,7 @@ export default function BrandSection({
           <div
             className="flex h-10 w-10 items-center justify-center text-xs font-bold"
             style={{
-              color: onAccentColor(theme.accentColor),
+              color: accentText,
               backgroundColor: theme.accentColor,
               borderRadius: theme.borderRadius ? `calc(${theme.borderRadius} * 0.6)` : undefined,
             }}
@@ -262,7 +282,7 @@ export default function BrandSection({
             type="button"
             className="px-4 py-2 text-sm font-medium"
             style={{
-              color: onAccentColor(theme.accentColor),
+              color: accentText,
               backgroundColor: theme.accentColor,
               borderRadius: theme.borderRadius ? `calc(${theme.borderRadius} * 0.7)` : "8px",
             }}

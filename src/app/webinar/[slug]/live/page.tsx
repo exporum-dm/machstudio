@@ -7,7 +7,8 @@ import { use } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import LivePushLayer, { type LivePopup, type LiveTallyPush, type LivePoll, type LiveSurveyPush } from "../LivePushLayer";
-import LiveContentStk, { onAccentColor } from "../LiveContentStk";
+import { webinarAccentText } from "@/lib/color";
+import LiveContentStk from "../LiveContentStk";
 import PreLiveWaiting from "../PreLiveWaiting";
 import EntryVerify from "../EntryVerify";
 import EndedScreen from "../EndedScreen";
@@ -28,6 +29,7 @@ import {
   type WebinarRegistrationField,
   type LiveSessionDisplay,
 } from "@/lib/webinar-config";
+import { localizeWebinarSource } from "@/lib/webinar-source-i18n";
 import { webinarRegistrationCopy } from "@/lib/webinar-registration-copy";
 import { resolveLocaleFromRawSignals } from "@/lib/form-locale";
 import type { OwnWebinarQuestion } from "@/lib/webinar-qa-history";
@@ -1071,10 +1073,12 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
     );
   }
 
+  const publicSource = localizeWebinarSource(webinar, resolveLocaleFromRawSignals([langParam], ["en"], "ko"));
   const theme = webinar.theme;
   const bg = theme.bgColor ?? "#0f0f0f";
   const surface = theme.surfaceColor ?? "#1a1a1a";
   const accent = theme.accentColor ?? "#6d28d9";
+  const accentText = webinarAccentText(accent, theme.accentTextColor);
   const text = theme.textColor ?? "#ffffff";
   /** 텍스트 색에서 파생한 반투명 색 — 모달 껍데기가 테마를 따라가게(LivePushLayer 와 같은 식). */
   const soft = (pct: number) => `color-mix(in srgb, ${text} ${pct}%, transparent)`;
@@ -1292,7 +1296,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       data-viewer-focus-root
       tabIndex={-1}
       className="min-h-screen"
-      style={{ backgroundColor: bg, color: text, fontFamily: `${font}, sans-serif` }}
+      style={{ backgroundColor: bg, color: text, fontFamily: `${font}, sans-serif`, "--webinar-on-accent": accentText } as React.CSSProperties}
     >
       <style dangerouslySetInnerHTML={{ __html: PUBLIC_REGISTRATION_FORM_CSS }} />
       {/* 소유자 미리보기 — 상태 전환 바(대기·입장확인·라이브·종료). 실제 부작용은 모두 정지. */}
@@ -1320,6 +1324,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
 
       {/* 활성 인터랙션(팝업·투표·설문·공지 등) — 닫은 항목은 우하단 알림함에서 다시 연다. */}
       <LivePushLayer
+        accentText={accentText}
         slug={slug}
         registrationId={registrationId}
         accentColor={accent}
@@ -1337,7 +1342,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           게이팅이 없으면 사전등록하러 나간 대기 화면이나 종료 화면에 이전 라이브 공지가 잔류한다. */}
       {view === "live" && announcements.length > 0 && (
         <div
-          style={{ backgroundColor: accent, color: onAccentColor(accent) }}
+          style={{ backgroundColor: accent, color: accentText }}
           className="px-4 py-2.5 text-center text-sm font-medium"
         >
           {announcements[0].message}
@@ -1389,7 +1394,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
 
       {view === "live" && registrationId ? (
         <LiveContentStk
-          webinar={webinar}
+          webinar={publicSource}
           accent={accent}
           text={text}
           surface={surface}
@@ -1405,7 +1410,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           slug={slug}
           registrationId={registrationId}
           qa={{
-            sessions: webinar.sessions,
+            sessions: publicSource.sessions,
             question,
             setQuestion,
             selectedSession,
@@ -1449,7 +1454,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
         {view === "signup" && (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }} className="space-y-5">
             <PreLiveWaiting
-              webinar={{ name: webinar.name, description: webinar.description ?? null, liveStartAt: webinar.liveStartAt, sessions: webinar.sessions }}
+              webinar={{ name: publicSource.name, description: publicSource.description, liveStartAt: webinar.liveStartAt, sessions: publicSource.sessions }}
               accent={accent}
               text={text}
               surface={surface}
@@ -1481,7 +1486,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                       type="button"
                       onClick={() => { setViewParam(null); void fetchStatus(); }}
                       className="mt-4 flex w-full items-center justify-center font-bold transition-opacity hover:opacity-90"
-                      style={{ backgroundColor: accent, color: onAccentColor(accent), borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
+                      style={{ backgroundColor: accent, color: accentText, borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
                     >
                       웨비나 입장하기 →
                     </button>
@@ -1503,7 +1508,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                           setRegModalOpen(true);
                         }}
                         className="mt-4 flex w-full items-center justify-center font-bold transition-opacity hover:opacity-90"
-                        style={{ backgroundColor: accent, color: onAccentColor(accent), borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
+                        style={{ backgroundColor: accent, color: accentText, borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
                       >
                         {viewerLocale === "en" ? registrationForm.submitLabel : "사전등록하기"} →
                       </button>
@@ -1541,7 +1546,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             className="mw-modal-overlay mw-reset"
             style={{
               "--mw-accent": accent,
-              "--mw-on-accent": onAccentColor(accent),
+              "--mw-on-accent": accentText,
               "--mw-radius": radius,
               "--mw-r-scale": webinarRadiusScale(radius),
               "--mw-text": text,
@@ -1551,7 +1556,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             onClick={(e) => { if (e.target === e.currentTarget) setRegModalOpen(false); }}
             role="dialog"
             aria-modal="true"
-            aria-label={viewerLocale === "en" ? registrationCopy.title.replace("{name}", () => webinar.name) : "사전 등록"} lang={viewerLocale}
+            aria-label={viewerLocale === "en" ? registrationCopy.title.replace("{name}", () => publicSource.name) : "사전 등록"} lang={viewerLocale}
             tabIndex={-1}
           >
             <motion.div
@@ -1562,7 +1567,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             >
               <div className="mw-modal-head">
                 <h2 className="mw-form-title">
-                  {canRegister ? registrationCopy.title.replace("{name}", () => webinar.name) : registrationCopy.closed}
+                  {canRegister ? registrationCopy.title.replace("{name}", () => publicSource.name) : registrationCopy.closed}
                 </h2>
                 <button
                   type="button"
@@ -1656,7 +1661,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
         {/* 뷰: 라이브 */}
         {view === "live" && !registrationId && (
           <EntryVerify
-            webinar={{ name: webinar.name, description: webinar.description ?? null, liveStartAt: webinar.liveStartAt, sessions: webinar.sessions }}
+            webinar={{ name: publicSource.name, description: publicSource.description, liveStartAt: webinar.liveStartAt, sessions: publicSource.sessions }}
             accent={accent}
             text={text}
             surface={surface}
@@ -1695,7 +1700,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
         {/* 뷰: 종료 */}
         {view === "ended" && (
           <EndedScreen
-            webinar={{ name: webinar.name, description: webinar.description ?? null }}
+            webinar={{ name: publicSource.name, description: publicSource.description }}
             accent={accent}
             text={text}
             surface={surface}
@@ -1772,7 +1777,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl px-6 text-sm font-bold"
-                style={{ background: accent, color: onAccentColor(accent) }}
+                style={{ background: accent, color: accentText }}
               >
                 {registrationForm.successCta.label}
               </a>
@@ -1783,7 +1788,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               className={`${showCompletionCta ? "mt-2 bg-transparent" : "mt-6"} inline-flex h-11 w-full items-center justify-center rounded-xl px-6 text-sm font-bold`}
               style={showCompletionCta
                 ? { color: soft(70) }
-                : { background: accent, color: onAccentColor(accent) }}
+                : { background: accent, color: accentText }}
             >
               {showCompletionCta ? registrationCopy.close : registrationCopy.confirm}
             </button>
@@ -1797,6 +1802,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           slug={slug}
           surveyId={openedSurvey.surveyId}
           fallbackTitle={openedSurvey.title?.trim() || "설문"}
+          accentText={accentText}
           registrationId={registrationId}
           accent={accent}
           surface={surface}
@@ -1848,7 +1854,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               className="flex-1 py-2.5 text-sm font-semibold"
               style={{
                 backgroundColor: accent,
-                color: onAccentColor(accent),
+                color: accentText,
                 borderRadius: `calc(${radius} * 0.6)`,
               }}
             >

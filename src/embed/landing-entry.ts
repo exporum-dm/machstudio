@@ -12,6 +12,7 @@
  */
 
 import { mountLanding, type LandingHandle } from "@/lib/landing/mount";
+import { hasWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { landingTranslatedLocales, normalizeLandingPageConfig } from "@/lib/webinar-config";
 import { detectFormLocale } from "@/lib/form-locale";
 import type { LandingWebinar } from "@/lib/landing/types";
@@ -199,7 +200,7 @@ function render(inst: Instance): void {
    * 자동 판정이 틀리면 마운트 자리에 data-mach-lang="ja" 를 달아 덮어쓴다.
    */
   const landingBase = normalizeLandingPageConfig(webinar.config);
-  const locale = detectFormLocale(mount, landingTranslatedLocales(landingBase), landingBase.defaultLocale);
+  const locale = detectFormLocale(mount, [...landingTranslatedLocales(landingBase), ...(hasWebinarSourceEnglish(webinar) ? ["en"] : [])], landingBase.defaultLocale);
   const handle = mountLanding({
     mount,
     webinar,

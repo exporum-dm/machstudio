@@ -114,7 +114,7 @@ function sessionCardInner(m: LandingModel, session: LandingSession): (Node | fal
           Boolean(sp.company) && h("span", { class: "speaker-co" }, sp.company),
         ),
         m.detailPopup &&
-          h("span", { class: "session-more", "aria-hidden": "true" }, "자세히 보기", arrowIcon()),
+          h("span", { class: "session-more", "aria-hidden": "true" }, m.locale === "en" ? "View details" : "자세히 보기", arrowIcon()),
       ),
     ),
   ];
@@ -146,7 +146,7 @@ export function renderSessions(
                 type: "button",
                 class: "session-card is-clickable",
                 "aria-haspopup": "dialog",
-                "aria-label": `${session.title} — 연사 상세 보기`,
+                "aria-label": `${session.title} — ${m.locale === "en" ? "View speaker details" : "연사 상세 보기"}`,
                 onclick: (e: Event) => onOpen(session, e.currentTarget as HTMLElement),
               },
               sessionCardInner(m, session),
@@ -274,7 +274,7 @@ export function createSessionDialog(
     {
       type: "button",
       class: "lnd-modal-close",
-      "aria-label": "닫기",
+      "aria-label": m.locale === "en" ? "Close" : "닫기",
       "data-ms-modal-close": "",
       onclick: () => opts.onClose(),
     },
@@ -352,7 +352,7 @@ export function createSessionDialog(
             h(
               "div",
               { class: "lnd-modal-bio" },
-              h("h4", null, "약력"),
+              h("h4", null, m.locale === "en" ? "Biography" : "약력"),
               h("p", null, session.speakerBio),
             ),
           /* 홈페이지는 약력 **아래**, SNS 는 모달 맨 밑(아래 별도 블록). 둘을 나눈 이유:
@@ -362,7 +362,7 @@ export function createSessionDialog(
             h(
               "a",
               { class: "lnd-modal-home", href: homepage, ...linkAttrs },
-              "홈페이지 바로가기",
+              m.locale === "en" ? "Visit website" : "홈페이지 바로가기",
               arrowIcon(),
             ),
         ),

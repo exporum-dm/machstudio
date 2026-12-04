@@ -67,6 +67,7 @@ export interface LandingSponsorGroup {
  * (뷰에 조건 분기가 흩어지지 않게 — 단독/미리보기/임베드가 같은 결론을 보게 하려는 목적).
  */
 export interface LandingModel {
+  locale: string;
   webinar: LandingWebinar;
   lp: import("@/lib/webinar-config").LandingPageConfig;
   /** 인스턴스 고유 접두 — 한 페이지에 랜딩이 둘 이상 붙어도 id 가 안 부딪히게. */

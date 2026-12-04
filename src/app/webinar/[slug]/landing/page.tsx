@@ -12,6 +12,7 @@
 import { use, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { mountLanding } from "@/lib/landing/mount";
+import { hasWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { landingTranslatedLocales, normalizeLandingPageConfig } from "@/lib/webinar-config";
 import { resolveLocaleFromRawSignals } from "@/lib/form-locale";
 import type { LandingWebinar } from "@/lib/landing/types";
@@ -146,7 +147,7 @@ export default function WebinarLandingPage({ params }: { params: Promise<{ slug:
     const landingBase = normalizeLandingPageConfig(webinar.config);
     const locale = resolveLocaleFromRawSignals(
       [new URLSearchParams(window.location.search).get("lang")],
-      landingTranslatedLocales(landingBase),
+      [...landingTranslatedLocales(landingBase), ...(hasWebinarSourceEnglish(webinar) ? ["en"] : [])],
       landingBase.defaultLocale,
     );
     const handle = mountLanding({
