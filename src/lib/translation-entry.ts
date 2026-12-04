@@ -16,7 +16,7 @@ export interface TranslationEntry<TConfig> {
   group: string;
   /** 이 칸이 무엇인지 — "이름 · 라벨", "안내 1 · 본문". */
   context: string;
-  /** 기본 언어 원문. 비어 있으면 번역할 것도 없다(목록에서 제외된다). */
+  /** 기본 언어 원문. 선택 입력이면 원문 없이 다른 언어에만 쓸 수 있다. */
   base: string;
   /** 지금 언어의 번역(폴백 없음 — 비면 빈 문자열). */
   value: string;
@@ -30,5 +30,6 @@ export interface TranslationEntry<TConfig> {
 export function translationProgress<TConfig>(
   entries: readonly TranslationEntry<TConfig>[],
 ): { done: number; total: number } {
-  return { done: entries.filter((e) => e.value.trim()).length, total: entries.length };
+  const withSource = entries.filter((e) => e.base.trim());
+  return { done: withSource.filter((e) => e.value.trim()).length, total: withSource.length };
 }
