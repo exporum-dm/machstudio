@@ -196,6 +196,12 @@ export const COLLECT_FORM_CSS = `
 .msf-state{text-align:center;background:var(--msf-soft);border-radius:var(--msf-radius);padding:28px 20px}
 .msf-state-title{font-size:16px;font-weight:700}
 .msf-state-body{font-size:13px;color:var(--msf-muted);margin-top:6px}
+/* 폼 제목 — 유일한 h2 라 호스트 테마와 정면으로 부딪힌다.
+   아임웹 테마의 .page-content h2 (0,1,1) 가 한 클래스짜리 규칙(0,1,0)을
+   이겨 제목이 두 줄로 터져 나왔다(2026-12-04 educationkorea.kr). 그래서 두 클래스(0,2,0)에
+   !important 로 못 박는다 — 머리말의 "폼이 폼으로 보이는 데 필요한 최소한" 에 해당한다.
+   640px 본문에서 "2027 대한민국 교육박람회 일반 사전등록"(약 19em)이 한 줄에 들어가는 상한이 24px. */
+.msf .msf-event-title{font-size:clamp(18px,3.6vw,24px) !important;font-weight:700 !important;line-height:1.3 !important;margin:0 !important;text-wrap:balance}
 
 .msf-done{
   display:flex !important;flex-direction:column !important;align-items:center !important;

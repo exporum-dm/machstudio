@@ -12,7 +12,7 @@ import { h, clearNode } from "@/lib/dom/h";
 import { ensureFormStyles } from "./css";
 import { onAccentColor } from "@/lib/competition-render";
 import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
-import type { CollectFormConfig } from "@/lib/collect-form-config";
+import { localize, type CollectFormConfig } from "@/lib/collect-form-config";
 import { visitorBadgeCssVars, visitorBadgePalette } from "@/lib/collect-badge";
 import { downloadTicketImage } from "./ticket-image";
 import { lookupCopy } from "./copy";
@@ -230,7 +230,7 @@ export function mountCollectLookup(opts: MountLookupOptions): LookupHandle {
           type: "button",
           class: "msf-save",
           onclick: () => { void downloadTicketImage({
-            eventName: config.legal.eventName,
+            eventName: localize(config.legal.eventName, opts.locale || config.defaultLocale),
             registrationNo: view.registrationNo,
             qrUrl: `${opts.origin}/api/collect/qr/${encodeURIComponent(view.registrationNo)}`,
             name: view.name,

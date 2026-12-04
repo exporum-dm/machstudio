@@ -24,7 +24,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimitAsync } from "@/lib/ratelimit";
 import { isValidRegistrationNo, isDomesticRegistrationNo } from "@/lib/collect-registration-no";
-import { normalizeCollectForm } from "@/lib/collect-form-config";
+import { localize, normalizeCollectForm } from "@/lib/collect-form-config";
 import { buildTicketView } from "@/lib/collect-lookup";
 import { visitorBadgePalette } from "@/lib/collect-badge";
 import { TicketDownloadButton } from "./TicketDownloadButton";
@@ -242,7 +242,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             QR만 저장하지 않고 행사명·배지·이름·연락처·등록번호를 한 장으로 만든다.
           */}
           <TicketDownloadButton korean={korean} ticket={{
-            eventName: config.legal.eventName || record.source.name,
+            eventName: localize(config.legal.eventName, config.defaultLocale) || record.source.name,
             registrationNo: view.registrationNo,
             qrUrl: `/api/collect/qr/${encodeURIComponent(view.registrationNo)}`,
             name: view.name,

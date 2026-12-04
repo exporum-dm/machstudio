@@ -29,7 +29,7 @@ export default async function ReferralBoardPage({ params }: { params: Promise<{ 
   const { ranked, referredTotal } = await loadReferralRanking(source);
   const locale = source.config.defaultLocale;
   const T = referralBoardCopy(locale);
-  const eventName = source.config.legal.eventName || source.name;
+  const eventName = localize(source.config.legal.eventName, locale) || source.name;
   const note = localize(source.config.referral.rewardNote, locale) || rewardRuleLabel(source.config.referral);
   const accent = source.config.theme.accentColor || "#4f46e5";
   const rows = ranked.slice(0, SHOWN);
