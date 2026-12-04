@@ -91,7 +91,8 @@ function buildLiveUrl(slug: string, origin: string | undefined, view: "signup" |
 export function buildLandingModel(source: LandingWebinar, opts: BuildLandingModelOptions): LandingModel {
   const { uid, embedded, isPreview, origin, locale } = opts;
   const lp = normalizeLandingPageConfig(source.config, locale ? { locale } : undefined);
-  const webinar = localizeWebinarSource(source, normalizeLocaleTag(locale ?? lp.defaultLocale) ?? undefined);
+  const resolvedLocale = normalizeLocaleTag(locale ?? lp.defaultLocale) ?? "ko";
+  const webinar = localizeWebinarSource(source, resolvedLocale);
   const sectionId = (base: string) => `${uid}-${base}`;
 
   const accentRaw = String(webinar.theme?.accentColor ?? "");
@@ -207,6 +208,7 @@ export function buildLandingModel(source: LandingWebinar, opts: BuildLandingMode
 
   return {
     webinar,
+    locale: resolvedLocale,
     lp,
     uid,
     accent,

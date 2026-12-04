@@ -140,6 +140,7 @@ describe("웨비나 랜딩 렌더 — 리팩터 기준선", () => {
     const english = render(webinar, { locale: "en" });
     expect(english).toContain("Doing Business in Los Angeles");
     expect(english).toContain("Gidong Kim");
+    expect(english).toContain("View speaker details");
     expect(english).toContain("Bitree");
     expect(english).not.toContain("김기동");
     expect(render(webinar)).toContain("김기동");
