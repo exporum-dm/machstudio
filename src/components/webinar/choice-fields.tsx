@@ -10,9 +10,10 @@
  * 저장 값 규약 — 이 두 컴포넌트가 밖으로 내보내는 것은 문자열 하나뿐이다:
  *   select   : 고른 선택지, 또는 기타로 쓴 문장
  *   multiple : 고른 항목들을 ", " 로 합친 문자열(joinMultiValue)
- * 어느 경우에도 '기타' 같은 마커는 값에 넣지 않는다 — 이유는 아래 OTHER_LABEL 주석 참고.
+ * 어느 경우에도 '기타' 같은 마커는 값에 넣지 않는다
  */
 
+import { webinarRegistrationCopy } from "@/lib/webinar-registration-copy";
 import { useState } from "react";
 import { joinMultiValue, maxSelectFor, splitMultiValue } from "@/lib/webinar-config";
 
@@ -24,7 +25,6 @@ import { joinMultiValue, maxSelectFor, splitMultiValue } from "@/lib/webinar-con
  * 등록자 목록·CSV 에 아무 정보 없는 행이 생긴다. 그래서 "기타를 골랐는가" 는
  * 컴포넌트의 로컬 상태로만 들고, 밖으로는 실제 답만 내보낸다.
  */
-const OTHER_LABEL = "기타(직접입력)";
 
 /** 저장된 값이 어드민 선택지에 없으면 기타로 쓴 답이다 — 새로고침 후 상태 복원의 근거. */
 function looksLikeOther(options: readonly string[], value: string): boolean {
@@ -33,14 +33,16 @@ function looksLikeOther(options: readonly string[], value: string): boolean {
 
 /** 드롭다운 + 기타 직접입력. */
 export function SingleChoiceField({
-  field, value, onChange, inputStyle, publicForm = false,
+  field, value, onChange, inputStyle, publicForm = false, locale,
 }: {
   field: { key: string; label: string; options?: string[]; allowOther?: boolean };
   value: string;
   onChange: (next: string) => void;
   inputStyle: React.CSSProperties;
   publicForm?: boolean;
+  locale?: string;
 }) {
+  const copy = webinarRegistrationCopy(locale);
   const options = field.options ?? [];
   // 기타를 고른 직후에는 값이 아직 비어 있어 "미선택" 과 구분되지 않는다 → 로컬 플래그가 필요하다.
   const [otherOn, setOtherOn] = useState(() => looksLikeOther(options, value));
@@ -49,26 +51,26 @@ export function SingleChoiceField({
   return (
     <>
       <select
-        value={showOther ? OTHER_LABEL : value}
+        value={showOther ? copy.other : value}
         onChange={(e) => {
-          if (e.target.value === OTHER_LABEL) { setOtherOn(true); onChange(""); return; }
+          if (e.target.value === copy.other) { setOtherOn(true); onChange(""); return; }
           setOtherOn(false);
           onChange(e.target.value);
         }}
         className={publicForm ? "mw-select" : "w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"}
         style={publicForm ? undefined : inputStyle}
       >
-        <option value="">선택해주세요</option>
+        <option value="">{copy.pick}</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
-        {field.allowOther && <option value={OTHER_LABEL}>{OTHER_LABEL}</option>}
+        {field.allowOther && <option value={copy.other}>{copy.other}</option>}
       </select>
       {showOther && (
         <input
           type="text"
-          aria-label={`${field.label} 직접 입력`}
+          aria-label={copy.otherField.replace("{field}", () => field.label)}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="직접 입력해주세요"
+          placeholder={copy.otherPlaceholder}
           className={publicForm ? "mw-input" : "mt-1.5 w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"}
           style={publicForm ? undefined : inputStyle}
         />
@@ -85,7 +87,7 @@ export function SingleChoiceField({
  * 이유를 옆 문구가 말해 주지 않으면 고장으로 읽힌다.
  */
 export function MultiChoiceField({
-  field, value, onChange, accent, inputStyle, publicForm = false,
+  field, value, onChange, accent, inputStyle, publicForm = false, locale,
 }: {
   field: { key: string; label: string; options?: string[]; allowOther?: boolean; maxSelect?: number; type: string };
   value: string;
@@ -93,7 +95,9 @@ export function MultiChoiceField({
   accent: string;
   inputStyle: React.CSSProperties;
   publicForm?: boolean;
+  locale?: string;
 }) {
+  const copy = webinarRegistrationCopy(locale);
   const options = field.options ?? [];
   const max = maxSelectFor({ type: "multiple", maxSelect: field.maxSelect, options });
   const picked = splitMultiValue(value);
@@ -158,14 +162,14 @@ export function MultiChoiceField({
             className={publicForm ? undefined : "m-0 mt-px size-[18px] shrink-0"}
             style={publicForm ? undefined : { accentColor: accent }}
           />
-          <span>{OTHER_LABEL}</span>
+          <span>{copy.other}</span>
         </label>
       )}
 
       {showOther && (
         <input
           type="text"
-          aria-label={`${field.label} 직접 입력`}
+          aria-label={copy.otherField.replace("{field}", () => field.label)}
           value={otherAnswer}
           onChange={(e) => {
             const kept = picked.filter((p) => options.includes(p));
@@ -173,7 +177,7 @@ export function MultiChoiceField({
             const next = e.target.value;
             setPicked(next.trim() ? [...kept, next] : kept);
           }}
-          placeholder="직접 입력해주세요"
+          placeholder={copy.otherPlaceholder}
           className={publicForm ? "mw-input" : "w-full px-3 py-2.5 text-sm bg-transparent focus:outline-none"}
           style={publicForm ? undefined : inputStyle}
         />
@@ -181,7 +185,7 @@ export function MultiChoiceField({
 
       {max !== null && (
         <p className={publicForm ? "mw-hint" : "text-[11px] opacity-50"}>
-          최대 {max}개까지 선택할 수 있어요{atMax ? " — 다른 항목을 고르려면 먼저 하나를 해제해주세요" : ""}
+          {copy.max.replace("{max}", String(max))}{atMax ? copy.unlockOption : ""}
         </p>
       )}
     </div>

@@ -28,6 +28,7 @@ import {
   type WebinarRegistrationField,
   type LiveSessionDisplay,
 } from "@/lib/webinar-config";
+import { webinarRegistrationCopy } from "@/lib/webinar-registration-copy";
 import { resolveLocaleFromRawSignals } from "@/lib/form-locale";
 import type { OwnWebinarQuestion } from "@/lib/webinar-qa-history";
 import { MultiChoiceField, SingleChoiceField } from "@/components/webinar/choice-fields";
@@ -855,7 +856,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
     if (isPreviewUrl()) return;
     setFormError("");
     if (!form.agreePrivacy) {
-      setFormError(registrationForm.privacyText || "개인정보 수집 및 이용 동의가 필요합니다.");
+      setFormError(registrationCopy.privacyError);
       return;
     }
     for (const field of registrationForm.fields) {
@@ -865,14 +866,14 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
         : customFields[field.key];
       const isEmpty = field.type === "checkbox" ? !value : !String(value ?? "").trim();
       if (isEmpty) {
-        setFormError(`${field.label} 항목을 입력해주세요.`);
+        setFormError((field.type === "checkbox" ? registrationCopy.fieldAgree : registrationCopy.fieldRequired).replace("{field}", () => field.label));
         return;
       }
     }
 
     setIsRegistering(true);
     try {
-      const res = await fetch(`/api/webinar/${slug}/register`, {
+      const res = await fetch(`/api/webinar/${slug}/register${viewerLocale === "en" ? "?lang=en" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // _ref: 추천 링크(`?ref=`)로 들어왔으면 그 코드를 함께 보내 추천인에 연결한다
@@ -881,7 +882,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       });
       const data = await res.json();
       if (!res.ok) {
-        setFormError(data.error ?? "등록에 실패했어요. 다시 시도해주세요.");
+        setFormError(data.error ?? registrationCopy.failed);
         // 서버가 중복을 판정한 경우(디바운스 경합·check 레이트리밋 등) — 인라인 필드 경고에도 반영
         if (data.duplicateField === "phone" || data.duplicateField === "email") {
           setDupCheck((d) => ({ ...d, [data.duplicateField as "phone" | "email"]: true }));
@@ -901,7 +902,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       // 라이브 중이면 바로 이동 — 클라이언트 시계 대신 서버 상태(status/serverNow)로 판정
       void fetchWebinar();
     } catch {
-      setFormError("등록 중 오류가 났어요. 연결 상태를 확인하고 다시 시도해주세요.");
+      setFormError(registrationCopy.network);
     } finally {
       setIsRegistering(false);
     }
@@ -1080,6 +1081,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
   const font = theme.font ?? "Pretendard";
   const radius = theme.borderRadius ?? "16px";
   const registrationForm = normalizeRegistrationForm(webinar.config ?? {}, { locale: viewerLocale });
+  const registrationCopy = webinarRegistrationCopy(viewerLocale);
   const visibleFields = registrationForm.fields;
   const completionCtaUrl = safeHttpUrl(registrationForm.successCta.url);
   const showCompletionCta =
@@ -1241,6 +1243,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             accent={accent}
             inputStyle={inputStyle}
             publicForm
+            locale={viewerLocale}
           />
         ) : field.type === "select" ? (
           <SingleChoiceField
@@ -1249,6 +1252,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             onChange={setValue}
             inputStyle={inputStyle}
             publicForm
+            locale={viewerLocale}
           />
         ) : (
           <>
@@ -1262,7 +1266,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             />
             {field.system && ((field.key === "phone" && dupCheck.phone) || (field.key === "email" && dupCheck.email)) && (
               <p className="text-[11px] mt-1.5" style={{ color: "#f59e0b" }}>
-                이미 사전등록된 {field.key === "phone" ? "연락처" : "이메일"}예요 — 웨비나 당일 이 정보로 바로 입장할 수 있어요.
+                {field.key === "phone" ? registrationCopy.duplicatePhone : registrationCopy.duplicateEmail}
                 {entryOpenNow && !previewMode && (
                   <button
                     type="button"
@@ -1271,7 +1275,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                     className="ml-1.5 underline underline-offset-2 font-medium"
                     style={{ color: accent }}
                   >
-                    지금 입장하기
+                    {registrationCopy.join}
                   </button>
                 )}
               </p>
@@ -1501,7 +1505,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                         className="mt-4 flex w-full items-center justify-center font-bold transition-opacity hover:opacity-90"
                         style={{ backgroundColor: accent, color: onAccentColor(accent), borderRadius: `calc(${radius} * 0.6)`, minHeight: 48 }}
                       >
-                        사전등록하기 →
+                        {viewerLocale === "en" ? registrationForm.submitLabel : "사전등록하기"} →
                       </button>
                     </>
                   ) : (
@@ -1547,7 +1551,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             onClick={(e) => { if (e.target === e.currentTarget) setRegModalOpen(false); }}
             role="dialog"
             aria-modal="true"
-            aria-label="사전 등록"
+            aria-label={viewerLocale === "en" ? registrationCopy.title.replace("{name}", () => webinar.name) : "사전 등록"} lang={viewerLocale}
             tabIndex={-1}
           >
             <motion.div
@@ -1558,12 +1562,12 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             >
               <div className="mw-modal-head">
                 <h2 className="mw-form-title">
-                  {canRegister ? `${webinar.name} 사전등록` : "등록이 마감되었어요"}
+                  {canRegister ? registrationCopy.title.replace("{name}", () => webinar.name) : registrationCopy.closed}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setRegModalOpen(false)}
-                  aria-label="닫기"
+                  aria-label={registrationCopy.close}
                   className="mw-modal-close"
                 >
                   ×
@@ -1573,12 +1577,12 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                 <div className="mw-form-card">
                   {!canRegister ? (
                     <div className="py-8 text-center">
-                      <p className="text-sm opacity-60">작성 중에 등록 기간이 종료됐어요.<br />시작 시각에 맞춰 다시 방문해 주세요.</p>
+                      <p className="text-sm opacity-60">{registrationCopy.closedDetail}</p>
                     </div>
                   ) : (
                   <>
                     <p className="mw-hint mb-5">
-                      등록 마감 {formatKst(webinar.signupDeadline, { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {registrationCopy.deadline.replace("{date}", formatKst(webinar.signupDeadline, { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }, viewerLocale === "en" ? "en" : undefined))}
                     </p>
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 gap-3">
@@ -1638,7 +1642,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                         whileTap={{ scale: 0.96 }}
                         transition={spring}
                       >
-                        {isRegistering ? "등록 중..." : registrationForm.submitLabel}
+                        {isRegistering ? registrationCopy.loading : registrationForm.submitLabel}
                       </motion.button>
                     </div>
                   </>
@@ -1733,7 +1737,9 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           surface={surface}
           text={text}
           soft={soft}
-          label="사전등록 완료"
+          label={registrationCopy.doneDialog}
+          closeLabel={registrationCopy.close}
+          locale={viewerLocale}
           onClose={() => setRegisterDone(false)}
           restoreFocusTo={
             hasRegistration
@@ -1756,9 +1762,9 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             >
               ✓
             </div>
-            <p className="text-lg font-bold">사전등록이 완료됐어요</p>
+            <p className="text-lg font-bold">{registrationCopy.doneTitle}</p>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: soft(65) }}>
-              웨비나 당일 등록하신 연락처·이메일로 바로 입장할 수 있어요.
+              {registrationCopy.doneMessage}
             </p>
             {showCompletionCta && (
               <a
@@ -1779,7 +1785,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                 ? { color: soft(70) }
                 : { background: accent, color: onAccentColor(accent) }}
             >
-              {showCompletionCta ? "닫기" : "확인"}
+              {showCompletionCta ? registrationCopy.close : registrationCopy.confirm}
             </button>
           </div>
         </ViewerModal>
@@ -1808,6 +1814,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           text={text}
           soft={soft}
           label={termsModal.title}
+          closeLabel={registrationCopy.close}
+          locale={viewerLocale}
           onClose={() => setTermsModal(null)}
           restoreFocusTo={termsModal.opener}
           zIndex={90}
@@ -1823,7 +1831,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               className="flex-1 py-2.5 text-sm font-medium opacity-70 hover:opacity-100 transition-opacity"
               style={{ borderRadius: `calc(${radius} * 0.6)`, boxShadow: "inset 0 0 0 1px rgba(128,128,128,0.35)" }}
             >
-              닫기
+              {registrationCopy.close}
             </button>
             <button
               type="button"
@@ -1844,7 +1852,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                 borderRadius: `calc(${radius} * 0.6)`,
               }}
             >
-              동의합니다
+              {registrationCopy.agree}
             </button>
           </div>
         </ViewerModal>

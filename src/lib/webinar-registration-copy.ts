@@ -1,0 +1,55 @@
+import { normalizeLocaleTag } from "./form-locale";
+
+export const WEBINAR_REGISTRATION_COPY = {
+  webinar: ["웨비나","Webinar"],
+  title: ["{name} 사전등록","Register for {name}"],
+  closed: ["사전등록이 마감되었습니다","Registration has closed"],
+  ended: ["{name}가 종료되었습니다","{name} has ended"],
+  survey: ["만족도 조사 참여하기","Take the survey"],
+  join: ["웨비나 입장하기","Join the webinar"],
+  required: [" (필수)"," (required)"],
+  other: ["기타(직접입력)","Other (please specify)"],
+  otherPlaceholder: ["직접 입력해주세요","Please specify"],
+  otherField: ["{field} 직접 입력","Specify another option for {field}"],
+  pick: ["선택해주세요","Select an option"],
+  max: ["최대 {max}개까지 선택할 수 있어요","Selection limit: {max}"],
+  fieldMax: ["{field} 항목은 최대 {max}개까지 선택할 수 있어요","Select up to {max} options for {field}"],
+  close: ["닫기","Close"],
+  agree: ["동의합니다","I agree"],
+  confirm: ["확인","OK"],
+  privacy: ["[필수] 개인정보 수집 및 이용에 동의합니다","[Required] I agree to the collection and use of my personal information."],
+  marketing: ["[선택] 마케팅 정보 수신에 동의합니다","[Optional] I agree to receive marketing communications."],
+  thirdParty: ["[선택] 개인정보 제3자 제공에 동의합니다","[Optional] I agree to the sharing of my personal information with third parties."],
+  submit: ["사전 등록하기","Register"],
+  privacyError: ["개인정보 수집 및 이용에 동의해주세요","Please agree to the collection and use of your personal information."],
+  duplicatePhone: ["이미 사전등록된 연락처예요. 웨비나 당일 이 연락처로 바로 입장할 수 있어요.","This phone number is already registered. Use it to join the webinar on the day of the event."],
+  duplicateEmail: ["이미 사전등록된 이메일예요. 웨비나 당일 이 이메일로 바로 입장할 수 있어요.","This email address is already registered. Use it to join the webinar on the day of the event."],
+  fieldRequired: ["{field} 항목을 입력해주세요","Please complete the {field} field."],
+  fieldAgree: ["{field} 항목에 동의해주세요","Please agree to {field}."],
+  loading: ["등록 중...","Registering…"],
+  failed: ["등록에 실패했어요. 잠시 후 다시 시도해주세요.","Registration failed. Please try again in a moment."],
+  doneMessage: ["웨비나 당일 등록하신 연락처·이메일로 바로 입장할 수 있어요.","On the day of the webinar, you can join using your registered phone number or email address."],
+  done: ["등록 완료","Registered"],
+  doneDialog: ["사전등록 완료", "Registration complete"],
+  doneTitle: ["사전등록이 완료됐어요","Registration complete"],
+  network: ["네트워크 오류가 발생했어요. 잠시 후 다시 시도해주세요.","Network error. Please try again in a moment."],
+  limited: ["요청이 너무 잦아요. 잠시 후 다시 시도해주세요.","Too many requests. Please try again in a moment."],
+  missing: ["없는 웨비나예요","Webinar not found."],
+  invalidRequest: ["요청 형식이 올바르지 않아요","Invalid registration request."],
+  tooLong: ["입력이 너무 길어요","One or more entries are too long."],
+  nameRequired: ["이름을 입력해주세요","Please enter your name."],
+  contactRequired: ["입장 확인을 위해 연락처 또는 이메일 중 하나를 입력해주세요","Enter a phone number or email address to verify your registration when you join."],
+  invalidPhone: ["올바른 연락처를 입력해주세요","Please enter a valid phone number."],
+  invalidEmail: ["올바른 이메일을 입력해주세요","Please enter a valid email address."],
+  deadline: ["등록 마감 {date}", "Registration closes {date} KST"],
+  closedDetail: ["작성 중에 등록 기간이 종료됐어요. 시작 시각에 맞춰 다시 방문해 주세요.", "Registration closed while you were filling out the form. Please return at the start time."],
+  unlockOption: [" — 다른 항목을 고르려면 먼저 하나를 해제해주세요", " — Deselect an option to choose another."],
+  badge: ["사전등록","Registration"],
+} as const;
+
+export function webinarRegistrationCopy(locale: unknown) {
+  const index = normalizeLocaleTag(locale) === "en" ? 1 : 0;
+  return Object.fromEntries(
+    Object.entries(WEBINAR_REGISTRATION_COPY).map(([key, variants]) => [key, variants[index]]),
+  ) as Record<keyof typeof WEBINAR_REGISTRATION_COPY, string>;
+}
