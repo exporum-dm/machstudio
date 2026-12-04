@@ -313,6 +313,19 @@ exports[`웨비나 랜딩 렌더 — 리팩터 기준선 > CSS 가 그대로다 
   font-size: clamp(15px, 1.8vw, 22px); font-weight: 900; letter-spacing: -.03em;
   color: var(--primary-bright);
 }
+/* 사진 위 eyebrow 는 **판을 깔고** 키컬러를 바탕으로 쓴다 — 글자색만으로는 보장이 안 된다.
+   위 hero-has-media 블록이 --primary-bright 를 "키컬러 76% + 흰색 24%" 로 되돌리는데,
+   그 공식은 어두운 키컬러(주황·네이비)를 밝혀 주는 대신 **이미 밝은 키컬러를 더 밝힌다**.
+   형광 라임(#d4f85a)은 거의 흰색이 되어, 밝은 사진 위에서 글자가 사라졌다
+   (2026-12 THE MINT 히어로). 사진의 밝기는 이미지마다 다르니 대비를 미리 잴 수도 없다.
+   판을 깔면 글자 뒤 면이 키컬러로 고정되고, 글자는 --on-primary 가 대비를 보장한다. */
+.lnd .hero.hero-has-media .eyebrow {
+  display: inline-block;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
 /* 임베드에선 호스트에 h1 이 이미 있어 히어로 제목만 h2 로 낮춘다 — 시각은 동일하게 */
 .lnd .hero h1,
 .lnd .hero h2 {
