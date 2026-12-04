@@ -94,6 +94,6 @@ export function trapFocus(container: HTMLElement, returnTo: HTMLElement | null):
   document.addEventListener("keydown", onKeyDown, true);
   return () => {
     document.removeEventListener("keydown", onKeyDown, true);
-    if (returnTo && document.contains(returnTo)) returnTo.focus();
+    if (returnTo && document.contains(returnTo)) returnTo.focus({ preventScroll: true });
   };
 }

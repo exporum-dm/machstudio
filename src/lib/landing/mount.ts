@@ -166,8 +166,8 @@ export function mountLanding(opts: MountLandingOptions): LandingHandle {
     const close = () => {
       closeActive = null;
       document.removeEventListener("keydown", onKey, true);
-      releaseTrap();
       unlockScroll();
+      releaseTrap();
       dialog.remove();
       releaseLayer(uid);
     };
@@ -183,7 +183,7 @@ export function mountLanding(opts: MountLandingOptions): LandingHandle {
     lockScroll();
     document.addEventListener("keydown", onKey, true);
     const releaseTrap = trapFocus(dialog, opener);
-    dialog.querySelector<HTMLElement>("[data-ms-modal-close]")?.focus();
+    dialog.querySelector<HTMLElement>("[data-ms-modal-close]")?.focus({ preventScroll: true });
     closeActive = close;
   };
   cleanups.push(() => closeActive?.());

@@ -11,7 +11,7 @@
  *   · 의도한 디자인 변경이다 → 무엇이 바뀌었는지 확인하고 스냅샷을 갱신한다.
  * 확인 없이 `-u` 로 갱신하면 이 파일은 존재 이유를 잃는다.
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { mountLanding } from "@/lib/landing/mount";
 import { LANDING_CSS } from "@/lib/landing/css";
 import type { LandingWebinar } from "@/lib/landing/types";
@@ -144,6 +144,35 @@ describe("웨비나 랜딩 렌더 — 리팩터 기준선", () => {
     expect(english).toContain("Bitree");
     expect(english).not.toContain("김기동");
     expect(render(webinar)).toContain("김기동");
+  });
+
+  it("연사 상세를 닫으면 부드러운 스크롤 설정에서도 위치를 이동 없이 복원한다", () => {
+    const mount = document.createElement("div");
+    document.body.appendChild(mount);
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const root = document.documentElement;
+    const previousBehavior = root.style.scrollBehavior;
+    const previousTop = root.scrollTop;
+    root.style.scrollBehavior = "smooth";
+    root.scrollTop = 900;
+    const handle = mountLanding({ mount, webinar: fixture(), embedded: true, isPreview: false });
+    try {
+      const card = mount.querySelector<HTMLButtonElement>(".session-card")!;
+      const focus = vi.spyOn(card, "focus");
+      card.click();
+      document.querySelector<HTMLButtonElement>("[data-ms-modal-close]")!.click();
+      expect(scroll).toHaveBeenCalledOnce();
+      expect(scroll).toHaveBeenCalledWith({ left: 0, top: 900, behavior: "instant" });
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(focus.mock.invocationCallOrder[0]).toBeGreaterThan(scroll.mock.invocationCallOrder[0]);
+      expect(document.activeElement).toBe(card);
+    } finally {
+      handle.destroy();
+      mount.remove();
+      root.style.scrollBehavior = previousBehavior;
+      root.scrollTop = previousTop;
+      scroll.mockRestore();
+    }
   });
 
   it("타임테이블 설명은 제목 바로 아래에 표시하고 번역과 공개 설정을 따른다", () => {
