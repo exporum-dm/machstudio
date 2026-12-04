@@ -2,7 +2,7 @@
  * 등록자 DB 열 필터의 **모양과 검증** — 화면(필터 팝오버)과 서버(SQL)가 같이 쓴다.
  * DB 를 모르는 파일이다 — 화면 번들에 Prisma 가 딸려 들어가지 않게 SQL 은 collect-record-filters.ts 에 둔다.
  */
-export type ColumnFilterKey = `field:${string}` | "utmSource" | "utmMedium" | "registrationNo" | "checkin";
+export type ColumnFilterKey = `field:${string}` | "utmSource" | "utmMedium" | "registrationNo" | "checkin" | "locale";
 
 export interface ColumnFilter {
   c: ColumnFilterKey;
@@ -14,7 +14,8 @@ export interface ColumnFilter {
   empty?: "empty" | "notEmpty";
 }
 
-const FIXED = new Set(["utmSource", "utmMedium", "registrationNo", "checkin"]);
+/** locale = 작성 언어(국문 폼에서 왔는지 영문 폼에서 왔는지). data 가 아니라 레코드 컬럼이다. */
+const FIXED = new Set(["utmSource", "utmMedium", "registrationNo", "checkin", "locale"]);
 const MAX_FILTERS = 30;
 const MAX_VALUES = 200;
 const MAX_TEXT = 200;

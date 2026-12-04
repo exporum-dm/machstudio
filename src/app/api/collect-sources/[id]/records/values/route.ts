@@ -1,6 +1,6 @@
 /**
  * 등록자 DB 열 필터의 "값 고르기" 목록 — 그 열에 실제 들어 있는 값과 건수(많은 순 200개).
- * `?c=field:<항목 키>` | `utmSource` | `utmMedium` | `registrationNo`
+ * `?c=field:<항목 키>` | `utmSource` | `utmMedium` | `registrationNo` | `locale`
  */
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";

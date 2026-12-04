@@ -17,6 +17,7 @@ import {
   type ColumnFilter,
   type ColumnFilterKey,
 } from "@/lib/collect-record-filter-model";
+import { formLocaleLabel } from "@/lib/form-locale";
 
 type Kind = "values" | "checkin";
 
@@ -29,9 +30,15 @@ interface Props {
   kind?: Kind;
 }
 
-/** 저장된 값 → 화면에 보이는 글자. 참/거짓은 표와 같게 TRUE/FALSE. */
-export function filterValueLabel(value: string): string {
+/**
+ * 저장된 값 → 화면에 보이는 글자. 참/거짓은 표와 같게 TRUE/FALSE.
+ *
+ * 작성 언어는 저장값이 `ko`·`en` 이라 그대로 두면 고르는 쪽에서 무슨 뜻인지 알 수 없다 —
+ * 표에 찍히는 라벨과 같은 글자로 바꾼다.
+ */
+export function filterValueLabel(value: string, column?: ColumnFilterKey): string {
   if (value === "" || value === EMPTY_VALUE) return "(비어 있음)";
+  if (column === "locale") return formLocaleLabel(value);
   if (value === "true") return "TRUE";
   if (value === "false") return "FALSE";
   return value;
@@ -41,7 +48,7 @@ export function filterValueLabel(value: string): string {
 export function summarizeFilter(filter: ColumnFilter): string {
   const parts: string[] = [];
   if (filter.values?.length) {
-    const shown = filter.values.slice(0, 3).map(filterValueLabel).join(", ");
+    const shown = filter.values.slice(0, 3).map((v) => filterValueLabel(v, filter.c)).join(", ");
     parts.push(filter.values.length > 3 ? `${shown} 외 ${filter.values.length - 3}개` : shown);
   }
   if (filter.contains) parts.push(`‘${filter.contains}’ 포함`);
@@ -171,8 +178,8 @@ function FilterPopover({
 
   const visibleOptions = useMemo(() => {
     const q = listQuery.trim().toLowerCase();
-    return (options ?? []).filter((o) => !q || filterValueLabel(o.value).toLowerCase().includes(q));
-  }, [options, listQuery]);
+    return (options ?? []).filter((o) => !q || filterValueLabel(o.value, column).toLowerCase().includes(q));
+  }, [options, listQuery, column]);
 
   const toggle = (v: string) =>
     setPicked((prev) => {
@@ -248,7 +255,7 @@ function FilterPopover({
             visibleOptions.map((o) => (
               <label key={o.value} className="flex cursor-pointer items-center gap-2 px-2 py-1.5 hover:bg-secondary/60">
                 <input type="checkbox" checked={picked.has(o.value)} onChange={() => toggle(o.value)} className="accent-violet-500" />
-                <span className="min-w-0 flex-1 truncate" title={filterValueLabel(o.value)}>{filterValueLabel(o.value)}</span>
+                <span className="min-w-0 flex-1 truncate" title={filterValueLabel(o.value, column)}>{filterValueLabel(o.value, column)}</span>
                 {o.count >= 0 && <span className="shrink-0 tabular-nums text-muted-foreground">{o.count.toLocaleString()}</span>}
               </label>
             ))
