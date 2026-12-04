@@ -74,7 +74,8 @@ export function unlockScroll(): void {
   else body.setAttribute("style", state.savedStyle);
   if (!state.hadModalOpen) body.classList.remove("modal-open");
   document.documentElement.removeAttribute("data-ms-landing-modal");
-  window.scrollTo(0, state.savedY);
+  // Host scroll-behavior: smooth would animate from the top after removing position: fixed.
+  window.scrollTo({ left: 0, top: state.savedY, behavior: "instant" });
 }
 
 /** 지금 잠겨 있는가 — 진단·테스트용. */
