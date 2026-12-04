@@ -337,7 +337,6 @@ export const LANDING_CSS = `
 .lnd .hero.hero-has-media .eyebrow {
   display: inline-block;
   padding: 5px 13px;
-  border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
 }

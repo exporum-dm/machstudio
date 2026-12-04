@@ -322,7 +322,6 @@ exports[`웨비나 랜딩 렌더 — 리팩터 기준선 > CSS 가 그대로다 
 .lnd .hero.hero-has-media .eyebrow {
   display: inline-block;
   padding: 5px 13px;
-  border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
 }

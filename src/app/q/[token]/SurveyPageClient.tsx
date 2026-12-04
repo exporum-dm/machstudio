@@ -13,6 +13,7 @@
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import SurveyIdentifyForm from "@/components/survey/SurveyIdentifyForm";
+import { onAccentColor } from "@/lib/color";
 import { localize } from "@/lib/collect-form-config";
 import { validateSurveyAnswers, visibleSections, type SurveyAnswerMap, type SurveyConfig, type SurveyQuestion } from "@/lib/survey-config";
 
@@ -97,6 +98,8 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
   const t = UI[locale];
   const L = (v: Record<string, string> | undefined) => (config ? localize(v ?? {}, config.defaultLocale) : "");
   const accent = config?.accentColor ?? "#7C3AED";
+  // 키컬러 위 글자색 — 형광 키컬러에서는 흰 글자가 사라져 onAccentColor 가 진한 글자로 내린다.
+  const onAcc = onAccentColor(accent);
 
   // "기타" 를 고른 문항은 직접 입력한 글이 답이 된다.
   const merged = useMemo(() => {
@@ -181,7 +184,7 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
   };
 
   return (
-    <Shell style={{ ["--acc" as string]: accent }}>
+    <Shell style={{ ["--acc" as string]: accent, ["--on-acc" as string]: onAcc }}>
       <Header title={L(config.title)} accent={accent} />
       {isPreview && <p className="bg-amber-100 px-5 py-2 text-center text-xs font-medium text-amber-800">{t.preview}</p>}
 
@@ -227,7 +230,7 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
           <div className="flex gap-2 pb-8">
             <button type="button" onClick={() => setStep("identify")} className="h-12 rounded-xl border border-neutral-300 px-5 text-sm text-neutral-600">{t.back}</button>
             <button type="button" onClick={() => void submit()} disabled={busy}
-              className="flex h-12 flex-1 items-center justify-center rounded-xl bg-[var(--acc)] text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50">
+              className="flex h-12 flex-1 items-center justify-center rounded-xl bg-[var(--acc)] text-base font-semibold text-[var(--on-acc)] transition active:scale-[0.99] disabled:opacity-50">
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : t.submit}
             </button>
           </div>
@@ -255,7 +258,7 @@ function Shell({ children, style }: { children: React.ReactNode; style?: React.C
 
 function Header({ title, accent }: { title: string; accent: string }) {
   return (
-    <header className="px-5 pb-5 pt-8 text-white" style={{ background: accent }}>
+    <header className="px-5 pb-5 pt-8" style={{ background: accent, color: onAccentColor(accent) }}>
       <h1 className="text-xl font-bold leading-snug">{title}</h1>
     </header>
   );
@@ -286,7 +289,7 @@ function Question({ q, L, t, value, other, invalid, onChange, onOther }: {
   const scaleBtn = (n: number | "na", active: boolean, onClick: () => void, label?: string) => (
     <button key={String(n)} type="button" onClick={onClick}
       className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg border text-sm font-semibold transition active:scale-95 ${
-        active ? "border-[var(--acc)] bg-[var(--acc)] text-white" : "border-neutral-200 bg-white text-neutral-700"
+        active ? "border-[var(--acc)] bg-[var(--acc)] text-[var(--on-acc)]" : "border-neutral-200 bg-white text-neutral-700"
       }`}>
       {label ?? n}
     </button>
