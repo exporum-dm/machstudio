@@ -304,12 +304,14 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [selectingAll, setSelectingAll] = useState(false); // 전체 결과 선택 진행 중
   const [showImport, setShowImport] = useState(false);
   const [showCleanup, setShowCleanup] = useState(false);
   const [showNormalize, setShowNormalize] = useState(false);
   const [showDeleteSelectedModal, setShowDeleteSelectedModal] = useState(false);
+  const [showApproveSelectedModal, setShowApproveSelectedModal] = useState(false);
   const [showRegenerateKeyModal, setShowRegenerateKeyModal] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -526,6 +528,48 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
       toast.error("전체 선택에 실패했어요");
     } finally {
       setSelectingAll(false);
+    }
+  };
+
+  /**
+   * 선택한 승인 대기 건을 **한 번에 승인**한다 — 바이어처럼 유형별 승인을 쓰는 폼에서
+   * 필터로 추려 놓고 한 번에 처리하는 게 원래 하던 일이다.
+   *
+   * 밖으로 나가는 대량 발송이라 **건수를 보여 주고 확인을 받는다**(AGENTS.md: 위험한
+   * 저빈도 액션은 확인 단계 뒤에). 서버가 승인 대기가 아닌 건은 조용히 건너뛰므로,
+   * 필터 묶음에 이미 승인된 건이 섞여 있어도 운영자가 골라낼 필요가 없다.
+   */
+  const handleApproveSelected = async () => {
+    if (selectedIds.size === 0) return;
+    const ids = Array.from(selectedIds);
+    setIsApproving(true);
+    try {
+      // 서버 상한(MAX_BATCH)에 맞춰 나눠 보낸다 — 한 요청이 함수 시간 상한에 걸리지 않게.
+      const chunkSize = 200;
+      let approved = 0, mailed = 0, skipped = 0;
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const res = await fetch(`/api/collect-sources/${id}/records/approve`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: ids.slice(i, i + chunkSize) }),
+        });
+        const data = await res.json();
+        if (!res.ok) { toast.error(data.error ?? "승인하지 못했어요."); return; }
+        approved += data.approved ?? 0; mailed += data.mailed ?? 0; skipped += data.skipped ?? 0;
+      }
+      if (approved === 0) toast.info("승인할 대기 건이 없었어요.");
+      else if (mailed === approved) toast.success(`${approved.toLocaleString()}건 승인하고 확정 메일을 보냈어요.`);
+      // 승인과 발송은 다른 일이다 — 메일이 덜 나갔으면 그 숫자를 그대로 보여 준다.
+      else toast.warning(`${approved.toLocaleString()}건 승인했어요. 확정 메일은 ${mailed.toLocaleString()}건 나갔어요 — 나머지는 목록의 메일 실패 표시를 확인해 주세요.`);
+      if (skipped > 0) toast.info(`${skipped.toLocaleString()}건은 이미 처리됐거나 이메일이 없어 건너뛰었어요.`);
+      setShowApproveSelectedModal(false);
+      setSelectAllMatching(false);
+      setSelectedIds(new Set());
+      await fetchRecords();
+    } catch {
+      toast.error("연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setIsApproving(false);
     }
   };
 
@@ -1336,6 +1380,17 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                   {selectedIds.size > 0 && <span className="ml-2 text-violet-500">· {selectedIds.size.toLocaleString()}건 선택</span>}
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap">
+                  {selectedIds.size > 0 && source.mode === "builder" && (
+                    <button
+                      onClick={() => setShowApproveSelectedModal(true)}
+                      disabled={isApproving || isDeleting}
+                      className="flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/5 px-3 py-1.5 text-xs font-medium text-violet-600 transition-colors hover:bg-violet-500/10 disabled:opacity-40 dark:text-violet-400"
+                      title="선택한 건 중 승인 대기 상태인 것만 승인하고 확정 메일을 보냅니다"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {isApproving ? "승인 중…" : "선택 승인"}
+                    </button>
+                  )}
                   {selectedIds.size > 0 && (
                     <button
                       onClick={() => setShowDeleteSelectedModal(true)}
@@ -2723,6 +2778,42 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
 
       {/* 선택 삭제 확인 모달 */}
       <AnimatePresence>
+        {showApproveSelectedModal && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/40 z-40"
+              onClick={() => setShowApproveSelectedModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+              className="fixed left-1/2 top-1/2 z-50 w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-background p-6 shadow-xl"
+            >
+              <h3 className="mb-2 text-base font-semibold">선택 승인</h3>
+              <p className="mb-5 text-sm text-muted-foreground">
+                선택한 <span className="font-medium text-foreground">{selectedIds.size.toLocaleString()}건</span> 중
+                {" "}<b className="font-medium text-foreground">승인 대기</b>인 것만 등록번호를 발급하고 확정 메일을 보내요.
+                {" "}보낸 메일은 되돌릴 수 없어요.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleApproveSelected}
+                  disabled={isApproving}
+                  className="flex-1 rounded-xl bg-violet-600 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-700 disabled:opacity-40"
+                >
+                  {isApproving ? "승인 중…" : "승인하고 메일 보내기"}
+                </button>
+                <button
+                  onClick={() => setShowApproveSelectedModal(false)}
+                  disabled={isApproving}
+                  className="flex-1 rounded-xl border border-border py-2 text-sm transition-colors hover:bg-secondary disabled:opacity-40"
+                >
+                  취소
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
         {showDeleteSelectedModal && (
           <>
             <motion.div
