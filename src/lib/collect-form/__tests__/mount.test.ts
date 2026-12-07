@@ -5,6 +5,8 @@ import { normalizeCollectForm } from "@/lib/collect-form-config";
 import { isValidRegistrationNo } from "@/lib/collect-registration-no";
 import { KOREA_RESIDENCE, RESIDENCE_REGIONS, englishResidenceArea } from "@/lib/collect-residence";
 import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
+import { readFileSync } from "node:fs";
+import { formCopy, lookupCopy } from "../copy";
 
 /**
  * 등록 폼 런타임 — **임베드·미리보기·빌더 옆칸이 전부 이 함수를 탄다.**
@@ -263,7 +265,8 @@ describe("행사 개요 표", () => {
     expect(text()).toContain("Magic Box, LA");
     expect(text()).toContain("Opening Hours");
     expect(text()).toContain("10:00 ~ 17:00");
-    expect(text()).toContain("Last Entrance 16:30");
+    // 확인 메일과 **같은 표기**로 맞췄다(2026-12-07) — 한 행사에서 두 가지로 보이지 않게.
+    expect(text()).toContain("Last entrance 16:30");
     expect(text()).toContain("Organizer");
     expect(text()).toContain("Exporum Inc.");
   });
@@ -1035,5 +1038,85 @@ describe("거주지 기본 국가", () => {
     // 유형 탭을 눌러 필드를 통째로 다시 그린다.
     host.querySelectorAll<HTMLButtonElement>(".msf-type-tab")[1].click();
     expect(country().value).toBe("일본 +81");
+  });
+});
+
+/**
+ * **사전을 안 거친 사람 말이 남아 있지 않다.**
+ *
+ * 2026-12-07 국/영문 × 일반/바이어 QA 에서 세 자리가 걸렸다 — 개요 표의 "(Last Entrance)",
+ * 전화 국가 목록의 영문 국가명, 그리고 저장되는 입장권 이미지의 꼬리말. 셋 다 사전에
+ * 이웃한 문구는 번역돼 있는데 **그 한 줄만** 영어로 박혀 있었다. 조용히 다시 생기는
+ * 종류라 여기서 막는다.
+ */
+describe("사전 밖 영어", () => {
+  const dicts = ["ko", "en", "fr", "ja"] as const;
+
+  it("마지막 입장 꼬리말이 네 언어에 다 있다", () => {
+    for (const lang of dicts) expect(formCopy(lang).lastEntrance).toContain("{time}");
+    expect(formCopy("ko").lastEntrance).toBe("(마지막 입장 {time})");
+    expect(formCopy("en").lastEntrance).toBe("(Last entrance {time})");
+  });
+
+  it("입장권 이미지 꼬리말·저장 실패 알림이 네 언어에 다 있다", () => {
+    for (const lang of dicts) {
+      expect(formCopy(lang).ticketFooter).toBeTruthy();
+      expect(formCopy(lang).saveFailed).toBeTruthy();
+      expect(lookupCopy(lang).ticketFooter).toBeTruthy();
+    }
+    expect(formCopy("ko").ticketFooter).toBe("현장에서 보여 주세요");
+  });
+
+  /** 런타임 소스에 영어 문장이 통째로 박혀 있으면 그게 곧 사전을 비껴간 자리다. */
+  it("런타임 소스에 사람 말 영어가 박혀 있지 않다", () => {
+    const files = [
+      "src/lib/collect-form/mount.ts",
+      "src/lib/collect-form/lookup-mount.ts",
+    ];
+    const banned = [
+      "Last Entrance",
+      "We couldn't save the ticket image",
+      "Show this at the venue",
+    ];
+    for (const file of files) {
+      const src = readFileSync(file, "utf8");
+      for (const phrase of banned) {
+        expect(src.includes(phrase), `${file} 에 "${phrase}" 가 남아 있다`).toBe(false);
+      }
+    }
+  });
+});
+
+/**
+ * 전화 국가 목록은 생성 표에 **영문 이름만** 있다. 화면에는 보는 언어로 나와야 한다 —
+ * 국문 폼에서 바로 아래 거주지 칸은 "가나 +233" 인데 전화 칸만 "Ghana" 였다.
+ */
+describe("전화 국가 목록 언어", () => {
+  const phoneForm = (defaultLocale: string) => normalizeCollectForm({
+    defaultLocale,
+    fields: [{ key: "phone", type: "tel", label: { ko: "휴대전화", en: "Mobile phone" }, required: true, enabled: true }],
+    consent: { privacy: { enabled: false } },
+  });
+  const names = () => [...host.querySelectorAll<HTMLSelectElement>("select.msf-tel-cc")[0].options].map((o) => o.text);
+
+  it("국문 폼에서는 한국어 국가명이 나온다", () => {
+    mount({ config: phoneForm("ko"), preview: false, forceStatus: "open" });
+    const list = names();
+    expect(list.some((n) => n.includes("대한민국"))).toBe(true);
+    expect(list.some((n) => n.includes("South Korea"))).toBe(false);
+  });
+
+  it("영문 폼에서는 영어 국가명이 그대로다", () => {
+    mount({ config: phoneForm("en"), preview: false, forceStatus: "open" });
+    const list = names();
+    expect(list.some((n) => n.includes("South Korea"))).toBe(true);
+    expect(list.some((n) => n.includes("대한민국"))).toBe(false);
+  });
+
+  it("목록이 그 언어 기준으로 정렬된다 — 찾을 수 있어야 고를 수 있다", () => {
+    mount({ config: phoneForm("ko"), preview: false, forceStatus: "open" });
+    const list = names().map((n) => n.replace(/^\S+\s\+\d+\s/, ""));
+    const sorted = [...list].sort((a, b) => a.localeCompare(b, "ko"));
+    expect(list).toEqual(sorted);
   });
 });

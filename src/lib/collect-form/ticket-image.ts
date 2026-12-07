@@ -12,6 +12,14 @@ export interface TicketImageInput {
   accentColor?: string;
   /** 운영자가 항목별로 showOnTicket 을 켠 값(예: 동반 인원 수) — 값이 있는 것만 넘어온다. */
   extras?: Array<{ label: string; value: string }>;
+  /**
+   * 그림 안에 그려지는 문구 — **등록자의 언어**로 온다. 안 주면 영어(옛 호출부 호환).
+   *
+   * 캔버스에 직접 그리는 글자라 화면 CSS 도 번역 표도 닿지 않는다. 그래서 사전에서
+   * 빼먹기 쉬운 자리고, 실제로 국문 등록자도 "Show this at the venue" 가 찍힌 입장권을
+   * 받고 있었다(2026-12-07 QA).
+   */
+  copy?: { footer?: string };
 }
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
@@ -89,6 +97,8 @@ export async function downloadTicketImage(input: TicketImageInput): Promise<void
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas is not available");
 
+  // 행사명·이름이 비는 건 폼 설정이 덜 된 경우뿐이라 영어 자리표시로 둔다 — 사전에
+  // 올리면 번역 네 벌이 늘고, 정작 방문자는 볼 일이 없다.
   const eventName = input.eventName.trim() || "Event Registration";
   const accent = /^#[0-9a-f]{6}$/i.test(input.accentColor || "") ? input.accentColor! : "#F28C18";
   const badge = input.visitorType
@@ -119,8 +129,9 @@ export async function downloadTicketImage(input: TicketImageInput): Promise<void
   ctx.fillText(badgeText, 540, 275);
 
   ctx.fillStyle = "#171717";
-  fitText(ctx, input.name || "Registered guest", 820, 42, 28, 800);
-  ctx.fillText(input.name || "Registered guest", 540, 353);
+  const guestName = input.name || "Registered guest";
+  fitText(ctx, guestName, 820, 42, 28, 800);
+  ctx.fillText(guestName, 540, 353);
 
   /**
    * QR 은 **흰 칸 가운데**에 놓는다. 칸 600 − QR 480 = 사방 60px 로, 이미지 안의 4모듈
@@ -152,7 +163,7 @@ export async function downloadTicketImage(input: TicketImageInput): Promise<void
   ctx.fillText(input.registrationNo.split("").join(" "), 540, regNoY);
   ctx.fillStyle = "#777777";
   ctx.font = "500 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
-  ctx.fillText("Show this at the venue", 540, footerY);
+  ctx.fillText(input.copy?.footer || "Show this at the venue", 540, footerY);
 
   const blob = await canvasBlob(canvas);
   const objectUrl = URL.createObjectURL(blob);
