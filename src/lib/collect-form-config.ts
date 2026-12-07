@@ -337,6 +337,22 @@ export interface CollectCompletion {
   showQr: boolean;
 }
 
+/**
+ * 거절 안내 — 승인 대기 건을 되돌려보낼 때.
+ *
+ * 바이어로 신청했지만 자격이 안 맞는 사람을 **일반으로 다시 받기** 위한 길이다. 그래서
+ * 핵심은 "거절했다" 가 아니라 **다시 등록할 주소**다. 주소가 언어별로 다르므로 로케일 맵이다
+ * (국문 www…/pre-registration, 영문 en…/pre-registration).
+ *
+ * 거절 사유는 여기 두지 않는다 — 건마다 다르고, 운영자가 거절하는 그 자리에서 쓴다.
+ */
+export interface CollectRejection {
+  /** 다시 등록할 주소. 비면 메일에 버튼이 안 나가고 사유만 간다. */
+  registerUrl: Localized;
+  /** 버튼 문구. 비우면 사전 기본값. */
+  buttonLabel: Localized;
+}
+
 export const COLLECT_EMAIL_TIMINGS = ["disabled", "immediate", "approval"] as const;
 export type CollectEmailTiming = (typeof COLLECT_EMAIL_TIMINGS)[number];
 export type CollectEmailTypeTiming = { value: string; timing: CollectEmailTiming };
@@ -434,6 +450,8 @@ export interface CollectFormConfig {
   consent: { privacy: CollectConsentItem; marketing: CollectConsentItem; thirdParty: CollectConsentItem };
   completion: CollectCompletion;
   confirmationEmail: CollectConfirmationEmail;
+  /** 승인 대기 건을 **거절**할 때 쓰는 설정. 승인을 안 쓰는 폼에서는 의미가 없다. */
+  rejection: CollectRejection;
   lookup: CollectLookup;
   legal: CollectEventLegal;
   theme: CollectTheme;
@@ -507,6 +525,7 @@ export const EMPTY_FORM_CONFIG: CollectFormConfig = {
   /* 등록 확인은 **꺼진 채로 시작한다.** 켜면 이메일 하나만 아는 사람에게 남의 QR 티켓을
      보여 주는 화면이라, 운영자가 의식적으로 켜야 한다. 이 파일의 다른 토글도 전부 닫힘이 기본이다
      (eventInfo.enabled, consent.marketing.enabled, branch.enabled). or/showQr 은 켠 뒤의 기본값. */
+  rejection: { registerUrl: {}, buttonLabel: {} },
   lookup: { enabled: false, fields: ["email", "phone"], logic: "or", showQr: true },
   legal: { country: "us", eventName: {}, onSitePhotography: false, thirdParties: [], dataRetentionNote: "", effectiveDate: "", adultsOnly: false },
   theme: { accentColor: "", textColor: "", surfaceColor: "" },
@@ -516,6 +535,16 @@ export const EMPTY_FORM_CONFIG: CollectFormConfig = {
   statusOverride: null,
   referral: EMPTY_REFERRAL,
 };
+
+/** 로케일 맵의 값마다 http(s) 검사를 건다 — 한 언어에 엉뚱한 값이 들어와도 그 언어만 빈다. */
+function localizedUrl(value: unknown, locale: string): Localized {
+  const out: Localized = {};
+  for (const [key, text] of Object.entries(toLocalized(value, locale))) {
+    const url = safeHttpUrl(text);
+    if (url) out[key] = url;
+  }
+  return out;
+}
 
 // ── 정규화 ────────────────────────────────────────────────────────────
 function obj(value: unknown): Record<string, unknown> {
@@ -834,6 +863,10 @@ export function normalizeCollectForm(raw: unknown): CollectFormConfig {
       instagramUrl: safeHttpUrl(confirmationEmailRaw.instagramUrl),
       tiktokUrl: safeHttpUrl(confirmationEmailRaw.tiktokUrl),
     },
+    rejection: {
+      registerUrl: localizedUrl(obj(c.rejection).registerUrl, locale),
+      buttonLabel: toLocalized(obj(c.rejection).buttonLabel, locale),
+    },
     lookup: {
       enabled: lookupRaw.enabled === true,
       // 조회 항목이 하나도 없으면 열 수 없는 화면이 된다 — 기본으로 되돌린다.
@@ -1109,6 +1142,8 @@ export function branchValueLabel(config: CollectFormConfig, stored: string, loca
 }
 
 export const COLLECT_AWAITING_APPROVAL = "awaiting_approval";
+/** 운영자가 되돌려보낸 건 — 기록은 남고 이메일만 풀려 재등록이 열린다. */
+export const COLLECT_REJECTED = "rejected";
 
 function collectEmailOptionValue(config: CollectFormConfig, option: Localized) {
   return canonicalBranchValue(config, localize(option, DEFAULT_LOCALE));

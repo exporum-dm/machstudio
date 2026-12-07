@@ -1773,7 +1773,9 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                           <td className={`px-4 py-3 text-xs text-muted-foreground whitespace-nowrap sticky left-10 z-[1] shadow-[1px_0_0_0_hsl(var(--border))] ${selectedIds.has(record.id) ? "bg-violet-500/5" : "bg-background group-hover:bg-secondary/30"}`}>{timeStr(record.createdAt)}</td>
                           {source.mode === "builder" && (
                             <td className="px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                              {record.emailStatus === "awaiting_approval" ? <span className="text-amber-700 dark:text-amber-400">승인 대기</span> : record.registrationNo ?? "-"}
+                              {record.emailStatus === "awaiting_approval" ? <span className="text-amber-700 dark:text-amber-400">승인 대기</span>
+                                : record.emailStatus === "rejected" ? <span className="text-muted-foreground">거절됨</span>
+                                : record.registrationNo ?? "-"}
                               {/*
                                 확정 메일 실패는 지금까지 레코드를 하나씩 열어야만 보였다 — 2026-12-04
                                 교육박람회 첫 등록이 Resend 403(발신 도메인 미승인)으로 조용히 실패했고,

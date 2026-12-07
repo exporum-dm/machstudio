@@ -318,6 +318,37 @@ export function collectTranslationEntries(config: CollectFormConfig, locale: str
     });
   }
 
+  /**
+   * 거절 안내의 **다시 등록할 주소** — 언어마다 다른 페이지다(국문 www…, 영문 en…).
+   * 승인을 쓰는 폼에서만 의미가 있으니 그때만 표에 올린다.
+   */
+  if (config.confirmationEmail.approval !== "off") {
+    const urlText = localize(config.rejection.registerUrl, base);
+    if (urlText) {
+      out.push({
+        id: "rejection:registerUrl",
+        group: "거절 안내",
+        context: "다시 등록할 주소",
+        base: urlText,
+        value: exactLocalized(config.rejection.registerUrl, locale),
+        multiline: false,
+        write: (c, next) => ({ ...c, rejection: { ...c.rejection, registerUrl: putLocalized(c.rejection.registerUrl, locale, next) } }),
+      });
+    }
+    const labelText = localize(config.rejection.buttonLabel, base);
+    if (labelText) {
+      out.push({
+        id: "rejection:buttonLabel",
+        group: "거절 안내",
+        context: "버튼 문구",
+        base: labelText,
+        value: exactLocalized(config.rejection.buttonLabel, locale),
+        multiline: false,
+        write: (c, next) => ({ ...c, rejection: { ...c.rejection, buttonLabel: putLocalized(c.rejection.buttonLabel, locale, next) } }),
+      });
+    }
+  }
+
   if (config.confirmationEmail.enabled) {
     /**
      * 확인 메일도 번역한다. 다만 `collectFormLocales`(= 방문자 화면의 언어 전환 근거)에는

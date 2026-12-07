@@ -10,7 +10,8 @@ import { normalizeEmail, primaryFieldKey } from "@/lib/collect-submit";
 import { toE164 } from "@/lib/collect-phone";
 import { generateRegistrationNo } from "@/lib/collect-registration-no";
 import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
-import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
+import { deliverCollectConfirmation, deliverCollectRejection } from "@/lib/collect-send-confirmation";
+import { COLLECT_REJECTED } from "@/lib/collect-form-config";
 
 async function authorize(id: string, requireAdmin = false): Promise<{ error: NextResponse } | { source: CollectSource; userId: string }> {
   const supabase = await createClient();
@@ -78,8 +79,52 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const record = await prisma.collectRecord.findFirst({ where: { id: recordId, sourceId: id } });
   if (!record) return NextResponse.json({ error: "승인할 등록을 찾을 수 없어요." }, { status: 404 });
 
-  const action = (await request.json().catch(() => null))?.action;
+  const body = await request.json().catch(() => null);
+  const action = body?.action;
   const retry = action === "retryConfirmation";
+
+  /**
+   * ── 거절 ────────────────────────────────────────────────────────────
+   * 바이어로 신청했지만 자격이 안 맞는 사람을 **일반으로 다시 받기** 위한 길이다.
+   * 그래서 기록을 지우지 않는다 — 누가 왜 거절됐는지가 남아야 같은 사람이 또 올라왔을 때
+   * 다시 판단할 수 있다(정말 지우려면 기존 삭제 기능이 따로 있다).
+   *
+   * 대신 `emailNormalized` 를 비운다. 중복 차단은 (sourceId, emailNormalized) **부분**
+   * 유니크 인덱스(WHERE emailNormalized IS NOT NULL)가 하므로, 이 값을 비우면 같은
+   * 이메일로 다시 등록할 수 있다 — 거절해 놓고 재등록을 막으면 안내문이 거짓말이 된다.
+   * 원래 주소는 data 에 그대로 남아 있어 명단에서는 계속 보인다.
+   */
+  if (action === "reject") {
+    const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 2000) : "";
+    if (!reason) return NextResponse.json({ error: "거절 사유를 적어 주세요. 신청자에게 그대로 전달돼요." }, { status: 400 });
+    if (record.emailStatus !== COLLECT_AWAITING_APPROVAL || record.registrationNo) {
+      return NextResponse.json({ error: "이미 처리됐거나 이 상태에서는 거절할 수 없어요." }, { status: 409 });
+    }
+    const email = record.emailNormalized;
+    const config = normalizeCollectForm(auth.source.formConfig);
+    const data = { ...((record.data ?? {}) as Record<string, unknown>), __rejection: { reason, at: new Date().toISOString() } };
+    const moved = await prisma.collectRecord.updateMany({
+      where: { id: recordId, sourceId: id, emailStatus: COLLECT_AWAITING_APPROVAL, registrationNo: null },
+      data: { emailStatus: COLLECT_REJECTED, emailNormalized: null, emailError: null, data },
+    });
+    if (!moved.count) return NextResponse.json({ error: "다른 운영자가 먼저 처리했어요. 새로고침해 주세요." }, { status: 409 });
+
+    // 메일은 상태를 넘긴 **뒤에** 보낸다. 먼저 보내고 상태 변경이 실패하면 "거절 메일은
+    // 갔는데 화면에는 승인 대기" 가 되고, 그 상태가 제일 설명하기 어렵다.
+    let mail: { sent: boolean; error?: string } = { sent: false, error: "신청자 이메일이 없어요." };
+    if (email) {
+      mail = await deliverCollectRejection({
+        email, workspaceId: auth.source.workspaceId, config, sourceName: auth.source.name,
+        locale: record.locale ?? config.defaultLocale, reason, recordId,
+      }).catch((error) => ({ sent: false, error: error instanceof Error ? error.message : "보내지 못했어요." }));
+    }
+    await logActivity({
+      workspaceId: auth.source.workspaceId, sourceId: id, userId: auth.userId,
+      action: "record.rejected", meta: { recordId, mailSent: mail.sent },
+    });
+    return NextResponse.json({ emailStatus: COLLECT_REJECTED, mailSent: mail.sent, mailError: mail.error });
+  }
+
   if (action !== "approve" && !retry) return NextResponse.json({ error: "요청을 확인해 주세요." }, { status: 400 });
   const expected = retry ? ["failed", "skipped"] : [COLLECT_AWAITING_APPROVAL];
   if (!record.emailStatus || !expected.includes(record.emailStatus) || Boolean(record.registrationNo) !== retry) {
