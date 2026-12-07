@@ -53,7 +53,15 @@ export const COLLECT_FORM_CSS = `
    :where() 안의 선택자는 특이도에 0을 기여하므로 아래 컴포넌트 규칙이 정상적으로 이긴다. */
 .msf :where(p,div,label,span,h2,h3,ul,li){margin:0;padding:0;font-weight:inherit;font-size:inherit;list-style:none}
 
-.msf-stack{display:flex;flex-direction:column;gap:14px;line-height:1.5 !important}
+/*
+ * 항목 사이 간격 — **질문 한 덩어리**가 눈에 잡히게 하는 유일한 수단이다.
+ *
+ * 예전 값(항목 사이 14px / 라벨~칸 6px)은 비율이 2.3:1 이라, 20문항짜리 폼에서는
+ * 라벨과 칸이 번갈아 늘어선 한 덩어리로 읽혔다 — "어디가 질문이고 어디가 쓰는 칸인지
+ * 구분이 안 간다"(2026-12-07). 바깥을 벌리고 안을 좁혀 3.7:1 로 만든다. 근접성이
+ * 선·배경보다 먼저 할 일이다 — 긴 폼에 칸마다 테두리를 치면 그게 더 시끄럽다.
+ */
+.msf-stack{display:flex !important;flex-direction:column !important;gap:22px !important;line-height:1.5 !important}
 
 /* ── 행사 개요 ─────────────────────────────── */
 /* 라벨(기간·장소·운영시간) + 값 두 칸짜리 표 — 아임웹에 따로 만들던 개요 표를 이 안에서
@@ -68,9 +76,11 @@ export const COLLECT_FORM_CSS = `
 @media (max-width:400px){.msf-info-row{grid-template-columns:1fr}}
 
 /* ── 항목 ──────────────────────────────────── */
-.msf-field{display:flex;flex-direction:column;gap:6px}
-.msf-label{font-size:13px;font-weight:600;display:block !important;color:var(--msf-fg) !important;line-height:1.5 !important;text-transform:none !important}
-.msf-req{color:var(--msf-warn);margin-left:2px}
+.msf-field{display:flex !important;flex-direction:column !important;gap:6px !important}
+/* 라벨은 본문(15px)보다 작지만 **더 굵게** — 크기로 겨루면 칸 안의 글자와 싸우고,
+   굵기로 가르면 훑을 때 질문만 먼저 읽힌다. */
+.msf-label{font-size:14px !important;font-weight:700 !important;display:block !important;color:var(--msf-fg) !important;line-height:1.45 !important;text-transform:none !important;letter-spacing:normal !important}
+.msf-req{color:var(--msf-warn) !important;margin-left:3px;font-weight:700}
 .msf-input,.msf-select{
   width:100%;font:inherit;font-size:15px;color:var(--msf-fg);
   background:var(--msf-bg);
@@ -105,9 +115,16 @@ export const COLLECT_FORM_CSS = `
 .msf-tel .msf-input{flex:1 1 auto;min-width:0}
 
 /* 선택지 — 칩 */
-.msf-chips{display:flex;flex-wrap:wrap;gap:8px}
-.msf-chip{
-  display:inline-flex;align-items:center;font-size:14px;cursor:pointer;
+/*
+ * 복수 선택 칩 — 호스트가 label 에 display:block·width:100% 를 걸면 칩이 입력칸과
+ * 똑같은 전폭 상자로 깔린다. 실측(아임웹 educationkorea.kr): "참관 목적" 7개가
+ * 전폭으로 쌓여, 고르는 칸인지 쓰는 칸인지 구분이 안 됐다.
+ * 한 클래스(0,1,0)로는 호스트의 태그+클래스(0,1,1)를 못 이겨 두 클래스로 올린다.
+ */
+.msf .msf-chips{display:flex !important;flex-wrap:wrap !important;gap:8px !important;width:100%}
+.msf .msf-chip{
+  display:inline-flex !important;width:auto !important;max-width:100%;
+  align-items:center;font-size:14px;cursor:pointer;
   background:var(--msf-bg);
   transition:background .15s ease,border-color .15s ease,color .15s ease;
   /* 44px 터치 타깃 — 현장에서 휴대폰으로 채우는 폼이다 */
@@ -118,17 +135,17 @@ export const COLLECT_FORM_CSS = `
   text-transform:none !important;
   letter-spacing:normal !important;
 }
-.msf-chip:hover{border-color:var(--msf-accent)}
-.msf-chip[data-on="1"]{background:var(--msf-accent);border-color:var(--msf-accent);color:var(--msf-accent-fg)}
-.msf-chip[data-disabled="1"]{opacity:.45;cursor:not-allowed}
+.msf .msf-chip:hover{border-color:var(--msf-accent) !important}
+.msf .msf-chip[data-on="1"]{background:var(--msf-accent) !important;border-color:var(--msf-accent) !important;color:var(--msf-accent-fg) !important}
+.msf .msf-chip[data-disabled="1"]{opacity:.45;cursor:not-allowed}
 /* 체크박스를 화면에서만 숨긴다 — display:none 이면 **탭 순서에서도 빠져** 키보드로 못 고른다.
    칩 자체에 포커스 표시를 옮겨 준다(:has 미지원 브라우저를 위해 .is-focus 도 함께 건다). */
-.msf-chip input{position:absolute;width:1px;height:1px;opacity:0;margin:0}
-.msf-chip:has(input:focus-visible),.msf-chip.is-focus{outline:2px solid var(--msf-accent);outline-offset:2px}
+.msf .msf-chip input{position:absolute !important;width:1px !important;height:1px !important;opacity:0 !important;margin:0 !important}
+.msf .msf-chip:has(input:focus-visible),.msf .msf-chip.is-focus{outline:2px solid var(--msf-accent);outline-offset:2px}
 
 /* 한 번에 펼쳐 보고 고르는 단일 선택. 손가락 터치를 위해 모든 항목을 44px 이상으로 두고,
    선택 상태는 색과 안쪽 점을 같이 써서 색상만으로 구분하지 않는다. */
-.msf-radio-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.msf .msf-radio-group{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px !important}
 .msf-radio-option{
   display:flex !important;align-items:center;gap:10px;min-width:0;min-height:48px;
   padding:10px 12px !important;border:1px solid var(--msf-line) !important;border-radius:var(--msf-radius) !important;
@@ -141,7 +158,7 @@ export const COLLECT_FORM_CSS = `
 .msf-radio-mark{display:grid !important;place-items:center;flex:0 0 18px;width:18px;height:18px;border:2px solid var(--msf-line);border-radius:999px;background:var(--msf-bg)}
 .msf-radio-option[data-on="1"] .msf-radio-mark{border:5px solid var(--msf-accent)}
 .msf-radio-option:has(input:focus-visible),.msf-radio-option.is-focus{outline:2px solid var(--msf-accent);outline-offset:2px}
-@media (max-width:440px){.msf-radio-group{grid-template-columns:1fr}}
+@media (max-width:440px){.msf .msf-radio-group{grid-template-columns:1fr}}
 
 /* 체크박스 한 줄 */
 .msf-check{
