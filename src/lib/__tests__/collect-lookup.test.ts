@@ -304,3 +304,49 @@ describe("티켓 화면", () => {
     expect(buildLookupView(noName, record)?.name).toBe("");
   });
 });
+
+/**
+ * 배지 — **보는 사람의 언어**로 찍힌다.
+ *
+ * 레코드에는 기본 언어 라벨("일반 사전등록")이 저장된다. 완료 화면·입장권·확인 메일이
+ * 그 값을 그대로 찍어서, 영문으로 등록한 사람이 영어 화면 한가운데 한국어 배지를 받았다
+ * (2026-12-07). 나머지가 전부 영어라 배지만 한글이면 제일 먼저 눈에 띈다.
+ */
+describe("배지 언어", () => {
+  const config = normalizeCollectForm({
+    defaultLocale: "ko",
+    fields: [
+      { key: "name", type: "text", label: { ko: "이름", en: "Name" }, enabled: true },
+      {
+        key: "guestType", type: "select", label: { ko: "등록 유형", en: "Registration type" }, enabled: true,
+        options: [{ ko: "일반 사전등록", en: "General visitor" }, { ko: "바이어", en: "Buyer" }],
+      },
+    ],
+    branch: { enabled: true, fieldKey: "guestType", groups: [{ value: "바이어", fields: [] }] },
+  });
+  const view = (locale?: string) =>
+    buildTicketView(config, { registrationNo: "90000001", data: { name: "홍길동", guestType: "일반 사전등록" } }, locale);
+
+  it("영문으로 보면 General visitor", () => {
+    expect(view("en")?.visitorType).toBe("General visitor");
+  });
+
+  it("국문으로 보면 저장된 그대로", () => {
+    expect(view("ko")?.visitorType).toBe("일반 사전등록");
+  });
+
+  it("언어를 안 주면 폼 기본 언어 — 옛 호출부가 그대로 돈다", () => {
+    expect(view()?.visitorType).toBe("일반 사전등록");
+  });
+
+  it("바이어도 같이 간다", () => {
+    const buyer = buildTicketView(config, { registrationNo: "90000002", data: { guestType: "바이어" } }, "en");
+    expect(buyer?.visitorType).toBe("Buyer");
+  });
+
+  /** 운영자가 선택지를 고친 뒤에도 옛 레코드의 배지가 빈칸이 되면 안 된다. */
+  it("선택지에 없는 옛 값은 저장된 그대로 남는다", () => {
+    const old = buildTicketView(config, { registrationNo: "90000003", data: { guestType: "VIP 초청" } }, "en");
+    expect(old?.visitorType).toBe("VIP 초청");
+  });
+});

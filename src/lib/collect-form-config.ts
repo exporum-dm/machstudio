@@ -1089,6 +1089,25 @@ export function canonicalBranchValue(config: CollectFormConfig, chosen: string):
   return resolveBranchGroup(config, chosen)?.value ?? chosen;
 }
 
+/**
+ * 저장된 분기 값 → **보는 사람 언어의 라벨**.
+ *
+ * 레코드에는 기본 언어 라벨("일반 사전등록")이 저장된다. 완료 화면·입장권·확인 메일의
+ * 배지가 그 값을 그대로 찍어, 영문으로 등록한 사람도 한국어 배지를 받았다(2026-12-07).
+ * 화면의 나머지가 전부 영어인데 배지만 한글이면 그게 제일 먼저 눈에 띈다.
+ *
+ * 선택지에서 못 찾으면 **저장값을 그대로** 돌려준다 — 운영자가 선택지를 고친 뒤에도
+ * 옛 레코드의 배지가 빈칸이 되면 안 된다.
+ */
+export function branchValueLabel(config: CollectFormConfig, stored: string, locale: string): string {
+  if (!config.branch.enabled || !stored) return stored;
+  const field = config.fields.find((f) => f.key === config.branch.fieldKey);
+  const match = field?.options.find((option) =>
+    Object.values(option).some((text) => text.trim() === stored.trim()),
+  );
+  return match ? localize(match, locale) || stored : stored;
+}
+
 export const COLLECT_AWAITING_APPROVAL = "awaiting_approval";
 
 function collectEmailOptionValue(config: CollectFormConfig, option: Localized) {
