@@ -27,7 +27,7 @@ import {
   type NoticePlacement,
 } from "@/lib/collect-form-config";
 import { CollectLegalGenerator } from "@/components/form-builder/CollectLegalGenerator";
-import { putLocalized } from "@/lib/collect-form-i18n";
+import { exactLocalized, putLocalized } from "@/lib/collect-form-i18n";
 import { emailCopy } from "@/lib/collect-email-copy";
 import { ConsentBodyField, useWorkspaceLegalProfile } from "@/components/legal/legal-generator-shared";
 import { resolveOrgProfile } from "@/lib/legal-templates";
@@ -709,6 +709,23 @@ export function CollectFormSections({
                 </Row>
               </>
             )}
+            {/*
+              거절 안내 — 승인을 쓰는 폼에서만 의미가 있다. 바이어로 신청했지만 자격이 안 맞는
+              사람을 **일반으로 다시 받기** 위한 길이라, 핵심은 "거절했다" 가 아니라 다시 등록할
+              주소다. 주소는 언어별로 다르므로 번역 탭에서 언어마다 채운다.
+            */}
+            <Row
+              label="거절 안내 — 다시 등록할 주소"
+              hint="승인 대기 건을 거절할 때 메일에 넣을 버튼 주소예요. 비우면 사유만 가고 버튼은 안 나가요. 영문 주소는 번역 탭에서 채워 주세요."
+            >
+              <input
+                type="url"
+                value={exactLocalized(config.rejection.registerUrl, base)}
+                onChange={(e) => patch({ rejection: { ...config.rejection, registerUrl: writeBase(config.rejection.registerUrl, e.target.value.trim()) } })}
+                placeholder="https://www.educationkorea.kr/pre-registration"
+                className={FIELD_CLS}
+              />
+            </Row>
             <Row label="답장 받을 이메일" hint="선택 사항이에요. 비우면 Reply-To를 따로 지정하지 않아요.">
               <input
                 type="email"

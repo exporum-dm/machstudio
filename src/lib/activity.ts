@@ -10,6 +10,8 @@ export type ActivityAction =
   | "record.created"
   | "record.updated"
   | "record.approved"
+  /** 승인 대기 건을 되돌려보냄 — 기록은 남고 이메일만 풀린다(재등록 가능). */
+  | "record.rejected"
   | "record.confirmation_retry"
   | "record.deleted"
   | "records.bulk_deleted"

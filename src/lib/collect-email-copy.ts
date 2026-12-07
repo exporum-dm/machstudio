@@ -38,6 +38,12 @@ const EN = {
   /** 등록번호 아래 한 줄. */
   showAtVenue: "Show this at the venue",
   followUs: "Follow us for event updates",
+  /** 거절 안내 — {event} 자리에 행사명. */
+  rejectSubject: "About your registration for {event}",
+  rejectHeading: "We couldn't approve this registration",
+  /** 사유 아래 붙는 다음 걸음 안내. */
+  rejectNext: "You're still welcome to join as a general visitor. Please register again using the button below.",
+  rejectButton: "Register again",
 };
 
 export type EmailCopy = typeof EN;
@@ -57,6 +63,10 @@ const KO: EmailCopy = {
   qrAlt: "등록 QR 코드",
   showAtVenue: "현장에서 보여 주세요",
   followUs: "행사 소식을 받아보세요",
+  rejectSubject: "{event} 등록 안내",
+  rejectHeading: "이번 등록은 승인되지 않았어요",
+  rejectNext: "일반 참관으로는 참여하실 수 있어요. 아래 버튼으로 다시 등록해 주세요.",
+  rejectButton: "다시 등록하기",
 };
 
 const FR: EmailCopy = {
@@ -74,6 +84,10 @@ const FR: EmailCopy = {
   qrAlt: "QR code d'inscription",
   showAtVenue: "À présenter sur place",
   followUs: "Suivez-nous pour les actualités de l'événement",
+  rejectSubject: "À propos de votre inscription à {event}",
+  rejectHeading: "Nous n'avons pas pu approuver cette inscription",
+  rejectNext: "Vous pouvez toujours participer en tant que visiteur. Veuillez vous réinscrire via le bouton ci-dessous.",
+  rejectButton: "S'inscrire à nouveau",
 };
 
 const JA: EmailCopy = {
@@ -91,6 +105,10 @@ const JA: EmailCopy = {
   qrAlt: "登録 QR コード",
   showAtVenue: "会場でご提示ください",
   followUs: "イベントの最新情報をフォロー",
+  rejectSubject: "{event} のご登録について",
+  rejectHeading: "今回のご登録は承認されませんでした",
+  rejectNext: "一般来場者としてはご参加いただけます。下のボタンから再度ご登録ください。",
+  rejectButton: "もう一度登録する",
 };
 
 // Record 로 둔다 — 언어를 늘렸는데 표 한 줄이 비면 컴파일이 깨진다(폼 문구와 같은 규칙).
