@@ -964,7 +964,20 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           // `querySelector("select")` 가 전부 이 국가 칸을 먼저 잡는다.
           class: "msf-tel-cc", "data-msf-cc": f.key, "aria-label": `${labelText} — country`,
         }) as HTMLSelectElement;
-        for (const c of COUNTRY_DIALS) {
+        /*
+         * 국가명은 **보는 언어**로. 생성 표(collect-country)에는 영문 이름만 있는데,
+         * 국문 폼에서 바로 아래 거주지 칸은 "가나 +233" 인데 전화 칸만 "Ghana" 라
+         * 한 화면에 두 언어가 섞였다(2026-12-07 QA). Intl.DisplayNames 는 거주지
+         * 영문 목록이 이미 쓰고 있어 번들이 커지지 않는다. 모르는 코드는 영문 그대로.
+         */
+        const regionNames = (() => {
+          try { return new Intl.DisplayNames([lang], { type: "region", fallback: "none" }); }
+          catch { return null; }
+        })();
+        const dialList = COUNTRY_DIALS
+          .map((c) => ({ ...c, name: regionNames?.of(c.code) || c.name }))
+          .sort((a, b) => a.name.localeCompare(b.name, lang));
+        for (const c of dialList) {
           /**
            * 국가번호를 **이름 앞에** 둔다. select 는 닫혀 있을 때 선택된 항목의 글자를
            * 그대로 보여 주는데, 245개국 이름 중 긴 것에 폭을 맞추면 번호 입력칸이 사라져
@@ -1512,7 +1525,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         ...identity,
         badgeBackgroundColor: visitorBadgePalette(identity.visitorType, config.badgeRules).background,
         accentColor: config.theme.accentColor,
-      }).catch(() => window.alert("We couldn't save the ticket image. Please take a screenshot instead.")); },
+        copy: { footer: COPY.ticketFooter },
+      }).catch(() => window.alert(COPY.saveFailed)); },
     }, COPY.saveImage);
   }
 
@@ -1739,7 +1753,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         if (hours.length > 0) {
           const lines = hours.map((row) => {
             const range = [row.open, row.close].filter(Boolean).join(" ~ ");
-            const entrance = row.lastEntrance ? ` (Last Entrance ${row.lastEntrance})` : "";
+            const entrance = row.lastEntrance ? " " + fill(COPY.lastEntrance, { time: row.lastEntrance }) : "";
             return h("div", null, [row.date, range].filter(Boolean).join(" : ") + entrance);
           });
           info.appendChild(infoRow(COPY.openingHours, ...lines));

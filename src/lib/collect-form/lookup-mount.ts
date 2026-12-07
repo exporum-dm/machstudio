@@ -240,7 +240,8 @@ export function mountCollectLookup(opts: MountLookupOptions): LookupHandle {
             maskedPhone: view.maskedPhone,
             extras: view.extras,
             accentColor: config.theme.accentColor,
-          }).catch(() => window.alert("We couldn't save the ticket image. Please take a screenshot instead.")); },
+            copy: { footer: COPY.ticketFooter },
+          }).catch(() => window.alert(COPY.saveFailed)); },
         }, COPY.saveImage);
         card.appendChild(save);
         card.appendChild(h("div", { class: "msf-save-hint" }, COPY.saveHint));
