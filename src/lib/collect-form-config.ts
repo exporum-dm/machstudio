@@ -1033,7 +1033,7 @@ function isOnFormPlacement(placement: NoticePlacement): boolean {
 export interface SubmissionIssue {
   /** 어느 항목의 문제인가. 폼이 이 key 아래에 인라인으로 붙인다(AGENTS.md). */
   key: string;
-  code: "required" | "invalid_email" | "invalid_phone" | "invalid_number" | "unknown_key" | "too_many" | "not_an_option" | "consent_required";
+  code: "required" | "invalid_email" | "invalid_phone" | "invalid_number" | "unknown_key" | "too_many" | "not_an_option" | "duplicate_choice" | "consent_required";
 }
 
 /**
@@ -1270,11 +1270,16 @@ export function validateSubmission(
       if (!other) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "required" });
       else if (other.length > 50) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "too_many" });
     }
+    /*
+     * 관심품목 1·2·3순위에 같은 품목을 두 번 고를 수 없다. 전에는 `not_an_option` 을 써서
+     * "선택지에 없는 값이에요" 가 떴는데, 고른 값은 **선택지에 있는 값**이라 틀린 말이었다
+     * (2026-12-07). 왜 막혔는지 모르면 같은 값을 다시 고르게 된다 — 전용 코드로 가른다.
+     */
     const seen = new Set<unknown>();
     for (const key of EDUCATION_INTEREST_KEYS) {
       const value = values[key];
       if (!value || !allowed.has(key)) continue;
-      if (seen.has(value)) issues.push({ key, code: "not_an_option" });
+      if (seen.has(value)) issues.push({ key, code: "duplicate_choice" });
       seen.add(value);
     }
   }

@@ -971,3 +971,69 @@ describe("폼 제목", () => {
     expect(heading?.classList.contains("msf-state-title")).toBe(false);
   });
 });
+
+/**
+ * 거주지 국가 기본값 — 국문 폼은 **대한민국이 미리 골라져** 있다(2026-12-07 요청).
+ * 등록자의 절대다수가 국내 거주자인데 245개 목록에서 매번 같은 값을 찾게 하는 건
+ * 모두에게 일을 시키는 것이고, 해외 거주자만 바꾸면 된다.
+ */
+describe("거주지 기본 국가", () => {
+  const residenceForm = (defaultLocale: string) => normalizeCollectForm({
+    defaultLocale,
+    fields: [{ key: "residence", type: "residence", label: { ko: "국가·거주지", en: "Country and residence" }, required: true }],
+    consent: { privacy: { enabled: false } },
+  });
+  const selects = () => host.querySelectorAll<HTMLSelectElement>("select.msf-select");
+
+  it("국문 폼은 대한민국이 골라진 채로 열리고 시·도 칸도 같이 보인다", () => {
+    mount({ config: residenceForm("ko"), preview: false, forceStatus: "open" });
+    const [country, region] = selects();
+    expect(country.value).toBe(KOREA_RESIDENCE);
+    expect(region.hidden).toBe(false);
+  });
+
+  it("미리 고른 값은 아무것도 안 만지고 제출해도 함께 나간다", () => {
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+    mount({ config: residenceForm("ko"), preview: false, forceStatus: "open", origin: "https://mach.example" });
+    const [, region, district] = selects();
+    const change = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    change(region, "서울특별시");
+    change(district, "강남구");
+    submitBtn().click();
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).values.residence)
+      .toBe("대한민국 +82 / 서울특별시 / 강남구");
+  });
+
+  it("영문 폼은 비워 둔다 — 거기선 국가가 실제로 갈린다", () => {
+    mount({ config: residenceForm("en"), preview: false, forceStatus: "open" });
+    const [country, region] = selects();
+    expect(country.value).toBe("");
+    expect(region.hidden).toBe(true);
+  });
+
+  /** 다시 그려도 기본값이 **사람이 고른 값을 덮지 않는다** — 유형 탭을 누를 때마다 필드가 다시 그려진다. */
+  it("해외로 바꾼 뒤 다시 그려도 대한민국으로 되돌아가지 않는다", () => {
+    const config = normalizeCollectForm({
+      defaultLocale: "ko",
+      builderVariant: "domestic",
+      fields: [
+        { key: "guestType", type: "select", label: { ko: "등록 유형" }, enabled: true, options: [{ ko: "일반" }, { ko: "바이어" }] },
+        { key: "residence", type: "residence", label: { ko: "국가·거주지" }, required: true, enabled: true },
+      ],
+      branch: { enabled: true, fieldKey: "guestType", groups: [{ value: "바이어", fields: [] }] },
+      consent: { privacy: { enabled: false } },
+    });
+    mount({ config, preview: false, forceStatus: "open" });
+    const country = () => host.querySelector<HTMLSelectElement>("select.msf-select")!;
+    expect(country().value).toBe(KOREA_RESIDENCE);
+
+    country().value = "일본 +81";
+    country().dispatchEvent(new Event("change", { bubbles: true }));
+    // 유형 탭을 눌러 필드를 통째로 다시 그린다.
+    host.querySelectorAll<HTMLButtonElement>(".msf-type-tab")[1].click();
+    expect(country().value).toBe("일본 +81");
+  });
+});
