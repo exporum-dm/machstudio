@@ -94,6 +94,7 @@ function issueCopy(COPY: FormCopy): Record<SubmissionIssue["code"], string> {
     unknown_key: COPY.unknownKey,
     too_many: COPY.tooMany,
     not_an_option: COPY.notAnOption,
+    duplicate_choice: COPY.duplicateChoice,
     consent_required: COPY.consentRequired,
   };
 }
@@ -531,7 +532,18 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     const options = f.options.map((o) => t(o)).filter(Boolean);
 
     if (f.type === "residence") {
-      const [savedCountry = "", savedRegion = "", savedDistrict = ""] = str(values[f.key]).split(RESIDENCE_SEPARATOR);
+      const savedResidence = str(values[f.key]);
+      const [pickedCountry = "", savedRegion = "", savedDistrict = ""] = savedResidence.split(RESIDENCE_SEPARATOR);
+      /*
+       * 국문 폼은 **대한민국을 미리 골라 둔다**(2026-12-07 요청). 등록자의 절대다수가 국내
+       * 거주자인데 245개 목록에서 매번 같은 값을 찾게 하는 건 모두에게 일을 시키는 것이고,
+       * 해외 거주자만 바꾸면 된다. 영문 폼은 비워 둔다 — 거기선 국가가 실제로 갈린다.
+       *
+       * 고른 값을 `values` 에도 바로 넣는다. select 만 바꿔 두면 아무것도 안 만지고 제출한
+       * 사람의 거주지가 **빈 값으로** 나간다 — 미리 고른 의미가 없어진다.
+       */
+      const savedCountry = pickedCountry || (lang === "ko" ? KOREA_RESIDENCE : "");
+      if (!savedResidence && savedCountry) values[f.key] = savedCountry;
       const regionLabel = t({ ko: "시·도", en: "Province or city", fr: "Province ou ville", ja: "広域自治体" });
       const districtLabel = t({ ko: "세부지역", en: "District", fr: "District", ja: "市・郡・区" });
       const country = h("select", {

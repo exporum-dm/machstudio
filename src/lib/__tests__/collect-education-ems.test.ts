@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { educationEmsSnapshot, educationEmsValues } from "@/lib/collect-education-ems";
-import { educationFieldVisible } from "@/lib/collect-education-interest";
-import { normalizeCollectForm } from "@/lib/collect-form-config";
+import { EDUCATION_KOREA_2027_SOURCE, educationFieldVisible } from "@/lib/collect-education-interest";
+import { normalizeCollectForm, validateSubmission } from "@/lib/collect-form-config";
 import { RESIDENCE_COUNTRIES, RESIDENCE_REGIONS } from "@/lib/collect-residence";
 
 const config = normalizeCollectForm({
@@ -55,5 +55,36 @@ describe("2027 교육박람회 EMS 키 매핑", () => {
      */
     expect(educationFieldVisible("survey.interestItem3", {})).toBe(true);
     expect(educationFieldVisible("survey.interestItem3", { "survey.interestItem2": "에듀테크" })).toBe(true);
+  });
+});
+
+/**
+ * 관심품목을 같은 값으로 두 번 고르면 막는데, 문구가 "선택지에 없는 값이에요" 였다
+ * (2026-12-07). 고른 값은 **선택지에 있는 값**이라 틀린 말이고, 왜 막혔는지 모르면
+ * 같은 값을 다시 고르게 된다.
+ */
+describe("관심품목 중복", () => {
+  it("'없는 값'이 아니라 중복으로 알려준다", () => {
+    const config = normalizeCollectForm({
+      defaultLocale: "ko",
+      fields: [
+        { key: "survey.interestItem1", type: "education_interest", label: { ko: "관심품목 (1순위)" }, enabled: true, required: true },
+        { key: "survey.interestItem2", type: "education_interest", label: { ko: "관심품목 (2순위)" }, enabled: true },
+        { key: "survey.interestItem3", type: "education_interest", label: { ko: "관심품목 (3순위)" }, enabled: true },
+      ],
+      consent: { privacy: { enabled: false } },
+    });
+    const same = "에듀테크 / 스마트 스쿨";
+    const issues = validateSubmission(config, {
+      "survey.interestItem1": same,
+      "survey.interestItem2": same,
+    }, {
+      isValidEmail: () => true,
+      isValidPhone: () => true,
+      consent: {},
+      sourceId: EDUCATION_KOREA_2027_SOURCE,
+    });
+    expect(issues.find((issue) => issue.key === "survey.interestItem2")?.code).toBe("duplicate_choice");
+    expect(issues.some((issue) => issue.code === "not_an_option")).toBe(false);
   });
 });
