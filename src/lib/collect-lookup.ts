@@ -9,7 +9,7 @@
  */
 import { toE164, isSupportedCountry } from "@/lib/collect-phone";
 import { isValidCollectEmail, normalizeEmail } from "@/lib/collect-submit";
-import { companionTicketExtras, type CollectFormConfig, type Localized } from "@/lib/collect-form-config";
+import { branchValueLabel, companionTicketExtras, type CollectFormConfig, type Localized } from "@/lib/collect-form-config";
 import { resolveVisitorBadgeLabel } from "@/lib/collect-badge";
 
 /** 조회 입력 — 설정에 따라 둘 중 하나만 쓰일 수도 있다. */
@@ -217,6 +217,8 @@ export function buildLookupView(
 export function buildTicketView(
   config: CollectFormConfig,
   record: { registrationNo: string | null; data: unknown },
+  /** 배지를 어느 언어로 찍을지. 안 주면 폼 기본 언어 — 옛 호출부 호환. */
+  locale?: string,
 ): TicketView | null {
   if (!record.registrationNo) return null;
   const data = (record.data && typeof record.data === "object" ? record.data : {}) as Record<string, unknown>;
@@ -229,7 +231,10 @@ export function buildTicketView(
     .filter(Boolean)
     .join(" ");
 
-  const baseVisitorType = config.branch.enabled ? str(data[config.branch.fieldKey]) : "";
+  // 저장값은 기본 언어 라벨이다 — 보는 사람 언어로 옮겨야 영문 입장권에 한글 배지가 안 뜬다.
+  const baseVisitorType = config.branch.enabled
+    ? branchValueLabel(config, str(data[config.branch.fieldKey]), locale || config.defaultLocale)
+    : "";
   const visitorType = resolveVisitorBadgeLabel(config, data, baseVisitorType);
 
   const pick = (type: string) => {

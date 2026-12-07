@@ -18,6 +18,7 @@ import { ensureFormStyles } from "./css";
 import {
   DEFAULT_LOCALE,
   REGISTRATION_STATUSES,
+  branchValueLabel,
   canonicalBranchValue,
   collectEmailTiming,
   collectNeedsApproval,
@@ -1539,7 +1540,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       visitorType: resolveVisitorBadgeLabel(
         config,
         values,
-        config.branch.enabled ? text(values[config.branch.fieldKey]) : "",
+        // 고른 값은 기본 언어 라벨이다 — 지금 그리는 언어로 옮긴다(collect-lookup 과 같은 규칙).
+        config.branch.enabled ? branchValueLabel(config, text(values[config.branch.fieldKey]), lang) : "",
       ),
       maskedEmail: maskedEmail(valueFor("email")),
       maskedPhone: maskedPhone(valueFor("tel")),

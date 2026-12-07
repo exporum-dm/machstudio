@@ -132,7 +132,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
 
   const config = normalizeCollectForm(record.source.formConfig);
   // 조회 화면이 아니라 **번호로 직접 연 티켓**이다 — lookup.showQr 설정과 무관하다.
-  const view = buildTicketView(config, record);
+  const view = buildTicketView(config, record, record.locale || config.defaultLocale);
   if (!view) notFound();
 
   /**

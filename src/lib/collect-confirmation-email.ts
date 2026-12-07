@@ -73,7 +73,7 @@ export function buildCollectConfirmationEmail({
    */
   const copy = emailCopy(locale);
   const eventName = localize(config.legal.eventName, locale) || sourceName;
-  const ticket = buildTicketView(config, { registrationNo, data });
+  const ticket = buildTicketView(config, { registrationNo, data }, locale);
   const subject = localize(email.subject, locale) || fill(copy.subject, { event: eventName });
   const heading = localize(email.heading, locale) || copy.heading;
   const body = localize(email.body, locale) || copy.body;
