@@ -14,6 +14,8 @@ export type ActivityAction =
   | "record.rejected"
   | "record.confirmation_retry"
   | "record.deleted"
+  /** 승인 대기 건을 한 번에 승인 — 확정 메일이 그만큼 나간다. */
+  | "records.bulk_approved"
   | "records.bulk_deleted"
   | "records.imported"
   | "records.cleaned"
