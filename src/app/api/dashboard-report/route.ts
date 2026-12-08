@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
 import type { RealtimeReportData } from "@/app/(app)/dashboard/RealtimeReport";
 import { normalizeUtmKey } from "@/lib/attribution-normalize";
-import { getGa4ActiveUsers, getGa4ActiveUsersByDay } from "@/lib/ga4";
+import { GA4_FORM_VIEW_EVENT, getGa4ActiveUsers, getGa4ActiveUsersByDay, getGa4EventUsers, getGa4EventUsersByDay } from "@/lib/ga4";
 import {
   equivalentPreviousCutoff,
   eventDday,
@@ -1059,7 +1059,40 @@ export async function generateDashboardReport(options: GenerateReportOptions) {
     ? ((rangeCount - previousRangeMatchedCount) / previousRangeMatchedCount) * 100
     : null;
 
-  // GA4 퍼널 — 사전등록 폼 자체엔 방문 추적이 없어서(collect-script.ts는 제출만 잡음), 이미 설치된
+  /**
+ * 등록 페이지 방문자 — **우리 이벤트(ms_form_view)가 기준**이다.
+ *
+ * 전에는 프로젝트에 적어 둔 경로 접두사로만 셌다. 그런데 주소가 바뀌거나(/registration →
+ * /pre-registration), 같은 폼이 여러 페이지에 박히거나, 경로를 안 적으면 그대로 0 또는
+ * 빈 칸이 됐다 — 실제로 Education Korea 가 이 때문에 0 으로 떴다. 폼이 화면에 보이면
+ * 우리가 직접 이벤트를 쏘므로, 주소가 무엇이든 그게 가장 정확한 신호다.
+ *
+ * 경로는 **되돌림용**으로만 남긴다. 작년 속성처럼 우리 폼·GTM 태그가 없어 이벤트가
+ * 아예 안 잡히는 자리에서는 경로가 유일한 단서다.
+ */
+async function registrationVisitors(
+  propertyId: string,
+  from: Date,
+  to: Date,
+  pagePathPrefix: string | null,
+) {
+  const byEvent = await getGa4EventUsers({ propertyId, eventName: GA4_FORM_VIEW_EVENT, from, to });
+  if (byEvent !== null) return byEvent;
+  return pagePathPrefix ? await getGa4ActiveUsers({ propertyId, pagePathPrefix, from, to }) : null;
+}
+
+async function registrationVisitorsByDay(
+  propertyId: string,
+  from: Date,
+  to: Date,
+  pagePathPrefix: string | null,
+) {
+  const byEvent = await getGa4EventUsersByDay({ propertyId, eventName: GA4_FORM_VIEW_EVENT, from, to });
+  if (byEvent !== null) return byEvent;
+  return pagePathPrefix ? await getGa4ActiveUsersByDay({ propertyId, pagePathPrefix, from, to }) : null;
+}
+
+// GA4 퍼널 — 사전등록 폼 자체엔 방문 추적이 없어서(collect-script.ts는 제출만 잡음), 이미 설치된
   // GA4에서 방문자 수를 끌어온다. 속성 미설정이거나 조회 실패면 퍼널 전체를 숨긴다(부분 데이터로 오해 방지).
   const funnel = project.ga4PropertyId
     ? await (async () => {
@@ -1081,15 +1114,15 @@ export async function generateDashboardReport(options: GenerateReportOptions) {
         ] = await Promise.all([
           getGa4ActiveUsers({ propertyId, from, to }),
           getGa4ActiveUsers({ propertyId, from: previousFrom, to: from }),
-          pagePathPrefix ? getGa4ActiveUsers({ propertyId, pagePathPrefix, from, to }) : Promise.resolve(null),
-          pagePathPrefix ? getGa4ActiveUsers({ propertyId, pagePathPrefix, from: previousFrom, to: from }) : Promise.resolve(null),
+          registrationVisitors(propertyId, from, to, pagePathPrefix),
+          registrationVisitors(propertyId, previousFrom, from, pagePathPrefix),
           getGa4ActiveUsersByDay({ propertyId, from, to }),
-          pagePathPrefix ? getGa4ActiveUsersByDay({ propertyId, pagePathPrefix, from, to }) : Promise.resolve(null),
+          registrationVisitorsByDay(propertyId, from, to, pagePathPrefix),
           previousYearPropertyId
             ? getGa4ActiveUsers({ propertyId: previousYearPropertyId, from: previousEventRangeFrom!, to: previousEventRangeTo! })
             : Promise.resolve(null),
-          previousYearPropertyId && pagePathPrefix
-            ? getGa4ActiveUsers({ propertyId: previousYearPropertyId, pagePathPrefix, from: previousEventRangeFrom!, to: previousEventRangeTo! })
+          previousYearPropertyId
+            ? registrationVisitors(previousYearPropertyId, previousEventRangeFrom!, previousEventRangeTo!, pagePathPrefix)
             : Promise.resolve(null),
         ]);
         if (homepageVisitors === null) return null;
@@ -1117,7 +1150,7 @@ export async function generateDashboardReport(options: GenerateReportOptions) {
           registrationPageVisitors,
           registrationPageVisitorsChange,
           registrationPageVisitorsYoyChange,
-          registrationPageVisitorsDaily: pagePathPrefix ? buildGa4DailyTrend(registrationPageVisitorsDailyRows, from, to) : null,
+          registrationPageVisitorsDaily: registrationPageVisitorsDailyRows ? buildGa4DailyTrend(registrationPageVisitorsDailyRows, from, to) : null,
           registrants: rangeCount,
           homepageToPageRate:
             registrationPageVisitors !== null && homepageVisitors > 0
