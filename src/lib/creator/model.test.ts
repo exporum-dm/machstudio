@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorAccessEmail, creatorDriveFile, creatorDriveFolder, baseColumns, buildPublication, CONTACT_LINK_SENT, CONTACT_TALKING, creatorColumns, creatorDestinationUrl, creatorPromotionUrl, defaultUtm, missionSchema, missionSubmissionFields, normalizeCell, removePublishedCreator, reviewState, trackingUrl, validateMissionSubmission, workQueue } from "./model";
+import { assignmentStageKey, assignmentStages, creatorAccessEmail, creatorDriveFile, creatorDriveFolder, baseColumns, buildPublication, CONTACT_LINK_SENT, CONTACT_TALKING, creatorColumns, creatorDestinationUrl, creatorPromotionUrl, defaultUtm, latestSubmission, missionSchema, missionSubmissionFields, normalizeCell, removePublishedCreator, reviewState, trackingUrl, validateMissionSubmission, workQueue } from "./model";
 import { candidateCsv, pasteCandidates } from "./sheet";
 
 describe("creator operations", () => {
@@ -58,6 +58,39 @@ describe("creator operations", () => {
     // 급한 칸이 먼저다. 게시 링크를 기다리더라도 마감이 지났으면 '마감 지남' 으로 보여야 한다.
     expect(workQueue({ stage: "final", status: "todo", history: approved, mission: { dueAt: "2026-12-07T00:00:00Z" } }, now)).toBe("overdue");
     expect(workQueue({ stage: "final", status: "done", history: approved, mission: far }, now)).toBeNull();
+  });
+
+  /**
+   * 미션 현황 표는 **섞인 상태를 한 줄로** 보여준다. 분류가 틀리면 멈춰 있는 사람이
+   * '완료' 칸에 섞여 아무도 챙기지 않는다 — 빈 칸보다 나쁘다.
+   */
+  it("배정의 현황을 흐름 순서대로 한 칸으로 분류한다", () => {
+    const approved = [{ kind: "approved", stage: "draft", at: "2026-12-07T00:00:00Z", feedback: "" }];
+    const submitted = [{ kind: "submission", stage: "draft", at: "2026-12-06T00:00:00Z", platform: "instagram", links: [], files: [], note: "캡션" }];
+    expect(assignmentStageKey({ stage: "draft", status: "todo", history: [] })).toBe("none");
+    expect(assignmentStageKey({ stage: "draft", status: "review", history: submitted })).toBe("draft_review");
+    expect(assignmentStageKey({ stage: "draft", status: "revision", history: submitted })).toBe("draft_revision");
+    expect(assignmentStageKey({ stage: "final", status: "todo", history: approved })).toBe("posting");
+    expect(assignmentStageKey({ stage: "final", status: "review", history: approved })).toBe("final_review");
+    expect(assignmentStageKey({ stage: "final", status: "done", history: approved })).toBe("done");
+    // 초안 검수가 없는 미션은 approved 기록 없이 바로 최종을 받는다 — 게시 링크 대기로 착각하면 안 된다.
+    expect(assignmentStageKey({ stage: "final", status: "todo", history: [] })).toBe("none");
+    // 모든 분류는 화면이 순서대로 늘어놓는 목록 안에 있어야 한다.
+    const keys = assignmentStages.map(({ key }) => key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const state of [{ stage: "draft", status: "todo", history: [] }, { stage: "final", status: "revision", history: approved }]) {
+      expect(keys).toContain(assignmentStageKey(state));
+    }
+  });
+
+  it("최근 제출은 승인·수정 요청 기록 사이에서 찾아낸다", () => {
+    const first = { kind: "submission", stage: "draft", at: "2026-12-04T00:00:00Z", platform: "instagram", links: [], files: [], note: "첫 캡션" };
+    const second = { ...first, at: "2026-12-07T00:00:00Z", note: "수정본" };
+    const history = [first, { kind: "revision", stage: "draft", at: "2026-12-05T00:00:00Z", feedback: "고쳐 주세요" }, second,
+      { kind: "approved", stage: "draft", at: "2026-12-08T00:00:00Z", feedback: "좋아요" }];
+    expect(latestSubmission(history)).toEqual(second);
+    expect(latestSubmission([history[1]])).toBeNull();
+    expect(latestSubmission(null)).toBeNull();
   });
 
   it("uses an allowlist for public profiles and publishes awards separately", () => {

@@ -273,6 +273,42 @@ export function awaitsPostLink(assignment: { stage: string; status: string; hist
     (assignment.history as HistoryEntry[]).some(({ kind, stage }) => kind === "approved" && stage === "draft");
 }
 
+/**
+ * 한 배정이 지금 어느 칸에 서 있는지. 미션 현황 표가 **섞인 상태를 한 줄로** 보여줘야 하는데,
+ * stage(초안·최종) 와 status(todo·review·revision·done) 를 각각 읽게 하면 아무도 못 읽는다.
+ * 순서는 흐름 그대로 — 아직 안 낸 쪽이 앞, 끝난 쪽이 뒤.
+ */
+export const assignmentStages = [
+  { key: "none", label: "미제출" },
+  { key: "pending", label: "제출 대기" },
+  { key: "draft_review", label: "초안 검수 대기" },
+  { key: "draft_revision", label: "초안 수정 요청" },
+  { key: "posting", label: "게시 링크 대기" },
+  { key: "final_review", label: "최종 검수 대기" },
+  { key: "final_revision", label: "최종 수정 요청" },
+  { key: "done", label: "완료" },
+] as const;
+export type AssignmentStage = typeof assignmentStages[number]["key"];
+
+export function assignmentStageKey(assignment: { stage: string; status: string; history?: unknown }): AssignmentStage {
+  if (assignment.status === "done") return "done";
+  const draft = assignment.stage === "draft";
+  if (assignment.status === "review") return draft ? "draft_review" : "final_review";
+  if (assignment.status === "revision") return draft ? "draft_revision" : "final_revision";
+  if (awaitsPostLink(assignment)) return "posting";
+  return Array.isArray(assignment.history) && assignment.history.length ? "pending" : "none";
+}
+
+/** 가장 최근 제출. 승인·수정 요청 기록 사이에 묻혀 있어 뒤에서부터 찾는다. */
+export function latestSubmission(history: unknown) {
+  if (!Array.isArray(history)) return null;
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const entry = (history as HistoryEntry[])[index];
+    if (entry.kind === "submission") return entry;
+  }
+  return null;
+}
+
 export function workQueue(assignment: { stage?: string; status: string; history?: unknown; mission: { dueAt: string | Date | null } }, now: number) {
   if (assignment.status === "review") return "review";
   if (assignment.status === "done") return null;
