@@ -44,6 +44,22 @@ describe("creator operations", () => {
     expect(reviewState({ stage: "final", status: "done" }, false)).toBeNull();
   });
 
+  /**
+   * 초안을 승인하면 stage 가 final, status 가 todo 로 바뀐다. 마감이 멀면 어느 대기열에도
+   * 걸리지 않아 **카드가 화면에서 사라졌고**, 승인 피드백·캡션·Drive 링크를 다시 찾을 길이 없었다.
+   */
+  it("초안을 승인해도 카드가 사라지지 않는다 — 게시 링크 대기 칸으로 간다", () => {
+    const now = Date.parse("2026-12-08T00:00:00Z");
+    const approved = [{ kind: "approved", stage: "draft", at: "2026-12-07T00:00:00Z", feedback: "" }];
+    const far = { dueAt: "2026-12-30T00:00:00Z" };
+    expect(workQueue({ stage: "final", status: "todo", history: approved, mission: far }, now)).toBe("posting");
+    // 아직 초안도 안 낸 사람은 종전대로 조용히 둔다 — 마감이 멀면 할 일이 아니다.
+    expect(workQueue({ stage: "draft", status: "todo", history: [], mission: far }, now)).toBeNull();
+    // 급한 칸이 먼저다. 게시 링크를 기다리더라도 마감이 지났으면 '마감 지남' 으로 보여야 한다.
+    expect(workQueue({ stage: "final", status: "todo", history: approved, mission: { dueAt: "2026-12-07T00:00:00Z" } }, now)).toBe("overdue");
+    expect(workQueue({ stage: "final", status: "done", history: approved, mission: far }, now)).toBeNull();
+  });
+
   it("uses an allowlist for public profiles and publishes awards separately", () => {
     const theme = { title: "앰배서더", background: "#ffffff", accent: "#4338ca" };
     const participants = [

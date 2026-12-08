@@ -12,7 +12,7 @@ import { button, primary, input, Empty, Field, panel, Text, dateTime } from "./u
 
 type Save = (action: CreatorAction) => Promise<boolean>;
 type Copy = (value: string) => void;
-const groups = { soon: "24시간 내 미제출", overdue: "마감 지남", revision: "수정 요청 중", review: "검수 대기" } as const;
+const groups = { soon: "24시간 내 미제출", overdue: "마감 지남", revision: "수정 요청 중", review: "검수 대기", posting: "게시 링크 대기" } as const;
 type Queue = keyof typeof groups;
 type Work = { person: CreatorPerson; assignment: CreatorPerson["assignments"][number]; mission: CreatorMissionView; contact: string };
 function missionDate(value: FormDataEntryValue | null) {
@@ -146,7 +146,7 @@ function QueueItem({ work, group, programId, origin, save, copy }: { work: Work;
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
         <h3 className="break-words font-semibold">{person.name} <span className="font-normal text-muted-foreground">· {mission.title}</span></h3>
-        <p className="mt-1 text-xs text-muted-foreground">{assignment.stage === "draft" ? "초안" : "최종"} · {mission.dueAt ? "마감 " + dateTime(mission.dueAt) + " (KST)" : "마감일 미정"} · 담당 {person.owner || "미지정"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{group === "posting" ? "초안 승인 완료 · 게시 링크 대기" : assignment.stage === "draft" ? "초안" : "최종"} · {mission.dueAt ? "마감 " + dateTime(mission.dueAt) + " (KST)" : "마감일 미정"} · 담당 {person.owner || "미지정"}</p>
       </div>
       <span className="text-xs text-muted-foreground">{last ? "최근 연락 " + dateTime(last.at) + " · " + last.channel : "연락 기록 없음"}</span>
     </div>
@@ -157,16 +157,21 @@ function QueueItem({ work, group, programId, origin, save, copy }: { work: Work;
         <button className={primary} disabled={busy} onClick={() => void submit({ action: "review", id: assignment.id, version: assignment.version, approved: true, feedback })}>{assignment.stage === "draft" ? "초안 승인" : "완료 승인"}</button>
         <button className={button} disabled={busy || !feedback.trim()} onClick={() => void submit({ action: "review", id: assignment.id, version: assignment.version, approved: false, feedback })}>수정 요청</button>
       </div>
-    </> : <div className="flex flex-wrap items-center gap-2">
+    </> : <>
+      {Array.isArray(assignment.history) && assignment.history.length > 0 && <details className="min-w-0">
+        <summary className="cursor-pointer text-sm font-medium">제출·검수 이력 {assignment.history.length}건</summary>
+        <div className="mt-2"><History history={assignment.history} proofBase={"/api/creators/" + programId + "/proof/"} uploads={assignment.uploads} /></div>
+      </details>}
+      <div className="flex flex-wrap items-center gap-2">
       <button className={primary} disabled={!origin} onClick={() => copy(
-        person.name + "님, 안녕하세요! " + mission.title + " 미션의 " + (assignment.stage === "draft" ? "초안" : "최종") +
+        person.name + "님, 안녕하세요! " + mission.title + " 미션의 " + (group === "posting" ? "게시 링크" : (assignment.stage === "draft" ? "초안" : "최종")) +
         (assignment.status === "revision" ? " 수정 후 다시 제출" : " 제출") + "을 부탁드려요." + (mission.dueAt ? " 마감은 " + dateTime(mission.dueAt) + " (KST)입니다." : "") + "\n활동 페이지 " + origin + creatorEntryPath(programId),
       )}>리마인드 복사</button>
       {contactUrl ? <a className={button} href={contactUrl} target="_blank" rel="noopener noreferrer">연락 열기</a> :
         contact && <span className="break-all text-xs text-muted-foreground">{contact}</span>}
       <select aria-label="연락 채널" className={input} value={method} onChange={(event) => setMethod(event.target.value)}>{["DM", "이메일", "전화", "기타"].map((channel) => <option key={channel}>{channel}</option>)}</select>
       <button className={button} disabled={busy} onClick={() => void submit({ action: "contact", id: assignment.id, channel: method })}>연락 완료 기록</button>
-    </div>}
+    </div></>}
     {contacts.length > 1 && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">연락 이력 {contacts.length}건</summary>
       <ul className="mt-2 grid gap-1">{[...contacts].reverse().map(({ at, channel }, index) => <li key={index}>{dateTime(at)} · {channel}</li>)}</ul></details>}
   </article>;
@@ -230,7 +235,7 @@ export function Dashboard({ data, program, programId, origin, save, copy }: {
   return <div className="grid gap-5">
     <section className={panel + " grid gap-4"}>
       <div><h2 className="text-xl font-semibold">지금 처리할 일</h2><p className="mt-1 text-sm text-muted-foreground">새 제출은 대시보드를 열어두면 자동으로 표시돼요.</p></div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="할 일 유형">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="할 일 유형">
         {(Object.entries(groups) as [Queue, string][]).map(([key, label]) => (
           <button key={key} type="button" aria-pressed={group === key} className={"grid gap-1 rounded-xl p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none " +
             (group === key ? "bg-primary text-primary-foreground" : "bg-muted/45")} onClick={() => setGroup(key)}>
