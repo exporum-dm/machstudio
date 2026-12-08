@@ -2662,7 +2662,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                       </span>
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">사전등록 페이지 경로 (선택)</span>
+                      <span className="text-xs font-medium text-muted-foreground">사전등록 페이지 경로 (되돌림용, 선택)</span>
                       <input
                         type="text"
                         value={ga4RegistrationPagePath}
@@ -2671,7 +2671,8 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                         className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm outline-none transition-colors focus:border-violet-400"
                       />
                       <span className="block text-[11px] text-muted-foreground">
-                        비워두면 사전등록 페이지 방문자는 표시하지 않아요.
+                        사전등록 페이지 방문자는 우리가 보내는 ms_form_view 이벤트로 세요 — 주소가 바뀌어도 그대로 집계돼요.
+                        이 경로는 그 이벤트가 GA4에 아예 안 잡히는 속성(예: 작년 속성)에서만 대신 쓰여요.
                       </span>
                     </label>
                     <motion.button

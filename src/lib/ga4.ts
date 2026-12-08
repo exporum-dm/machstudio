@@ -107,6 +107,74 @@ export async function getGa4ActiveUsersByDay(options: {
   }
 }
 
+/** 우리가 보내는 "등록 폼이 보였다" 이벤트 — 등록 페이지 방문을 경로가 아니라 이것으로 센다. */
+export const GA4_FORM_VIEW_EVENT = "ms_form_view";
+
+function eventFilter(eventName: string) {
+  return { filter: { fieldName: "eventName", stringFilter: { matchType: "EXACT" as const, value: eventName } } };
+}
+
+/**
+ * 우리 이벤트를 찍은 **사람 수**. 홈페이지 방문자와 같은 metric(activeUsers)을 쓰므로
+ * 둘 사이 전환율을 그대로 나눠도 말이 된다.
+ *
+ * 행이 아예 없으면 null — 0 과 "아직 안 잡힘"(GTM 태그·스니펫 미설치)은 다른 말이고,
+ * 설치가 안 된 걸 0 으로 그리면 "방문이 없었다" 로 읽힌다. 빈 칸이 틀린 숫자보다 낫다.
+ * 그래서 호출부는 null 을 받으면 경로 기준으로 되돌아갈 수 있다.
+ */
+export async function getGa4EventUsers(options: {
+  propertyId: string;
+  eventName: string;
+  from: Date;
+  to: Date;
+}): Promise<number | null> {
+  const client = getClient();
+  if (!client) return null;
+
+  try {
+    const [response] = await client.runReport({
+      property: `properties/${options.propertyId}`,
+      dateRanges: [{ startDate: toGa4Date(options.from), endDate: toGa4Date(options.to) }],
+      metrics: [{ name: "activeUsers" }],
+      dimensionFilter: eventFilter(options.eventName),
+    });
+    const value = response.rows?.[0]?.metricValues?.[0]?.value;
+    return value === undefined ? null : Number(value) || 0;
+  } catch (error) {
+    console.error("[ga4] runReport(이벤트 사용자) 실패", options.propertyId, options.eventName, error);
+    return null;
+  }
+}
+
+/** 위와 같은 수치를 날짜별로. 빈 날짜 채우기는 날짜 범위를 아는 호출부 몫이다. */
+export async function getGa4EventUsersByDay(options: {
+  propertyId: string;
+  eventName: string;
+  from: Date;
+  to: Date;
+}): Promise<Array<{ date: string; count: number }> | null> {
+  const client = getClient();
+  if (!client) return null;
+
+  try {
+    const [response] = await client.runReport({
+      property: `properties/${options.propertyId}`,
+      dateRanges: [{ startDate: toGa4Date(options.from), endDate: toGa4Date(options.to) }],
+      dimensions: [{ name: "date" }],
+      metrics: [{ name: "activeUsers" }],
+      dimensionFilter: eventFilter(options.eventName),
+    });
+    if (!response.rows?.length) return null;
+    return response.rows.map((row) => ({
+      date: row.dimensionValues?.[0]?.value ?? "",
+      count: Number(row.metricValues?.[0]?.value) || 0,
+    }));
+  } catch (error) {
+    console.error("[ga4] runReport(이벤트 사용자, 일별) 실패", options.propertyId, options.eventName, error);
+    return null;
+  }
+}
+
 /**
  * 이벤트 이름별 **세션 수와 발생 건수** — 사전등록 퍼널을 단계별로 보려고 쓴다.
  *
