@@ -1120,6 +1120,72 @@ function LeadQualityBeforeLive({ total, q }: { total: number; q: Scoring["leadQu
   );
 }
 
+
+/**
+ * 집계 기간 — **방문·등록 계열에만** 걸린다.
+ *
+ * Q&A·채팅·투표·설문은 자르지 않는다. 그건 방송 중 한 시점에 몰려 일어나는 일이라 달력
+ * 창으로 자르면 뜻이 없다. 경계를 말없이 두면 같은 화면의 숫자들이 서로 다른 기간을 보게
+ * 되므로 여기서 밝혀 적는다.
+ */
+function AnalyticsPeriod({
+  value, onChange,
+}: {
+  value: { from: string; to: string };
+  onChange: (next: { from: string; to: string }) => void;
+}) {
+  const kstDay = (back: number) => new Date(Date.now() + 9 * 3600_000 - back * 86_400_000).toISOString().slice(0, 10);
+  const quick = [
+    { label: "전체 기간", from: "", to: "" },
+    { label: "최근 7일", from: kstDay(7), to: kstDay(0) },
+    { label: "최근 30일", from: kstDay(30), to: kstDay(0) },
+  ];
+  const active = quick.find((q) => q.from === value.from && q.to === value.to);
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {quick.map((q) => (
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => onChange({ from: q.from, to: q.to })}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              active?.label === q.label
+                ? "border-violet-500/40 bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                : "border-border text-muted-foreground hover:bg-secondary"
+            }`}
+          >
+            {q.label}
+          </button>
+        ))}
+        <input
+          type="date"
+          value={value.from}
+          max={value.to || undefined}
+          onChange={(e) => onChange({ ...value, from: e.target.value })}
+          className="h-7 rounded-lg border border-border bg-background px-2 text-xs"
+          aria-label="집계 시작일"
+        />
+        <span className="text-xs text-muted-foreground">–</span>
+        <input
+          type="date"
+          value={value.to}
+          min={value.from || undefined}
+          onChange={(e) => onChange({ ...value, to: e.target.value })}
+          className="h-7 rounded-lg border border-border bg-background px-2 text-xs"
+          aria-label="집계 종료일"
+        />
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        {value.from || value.to
+          ? <>이 기간의 <b className="font-medium">방문·등록·UTM·추이</b>만 세요.</>
+          : <>전체 기간을 세고 있어요 — 방문은 임베드를 붙인 날부터 쌓여요.</>}
+        {" "}인터랙션(Q&A·채팅·투표)·설문·리드 스코어링은 방송 중에 몰려 일어나서 기간을 걸지 않아요.
+      </p>
+    </div>
+  );
+}
+
 export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
   const colors = useChartColors();
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -1128,6 +1194,13 @@ export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
   const [fullCurve, setFullCurve] = useState<CurveData | null>(null);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [range, setRange] = useState<Range>("all");
+  /**
+   * 집계 기간 — `range`(방송 내 타임라인 구간)와 **다른 것**이다. 이쪽은 달력 기간이다.
+   * 방문은 임베드가 붙은 날부터 계속 쌓여서, 라이브가 내년인 웨비나도 배너만 걸려 있으면
+   * 몇 달치가 한 숫자로 보인다 — "오픈도 안 했는데 유입 83"(2026-12-08 STK).
+   * 비어 있으면 전체 기간이다.
+   */
+  const [period, setPeriod] = useState<{ from: string; to: string }>({ from: "", to: "" });
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [curveLoading, setCurveLoading] = useState(false);
@@ -1138,8 +1211,11 @@ export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
     else setIsLoading(true);
     setLoadError(false);
     try {
+      const query = new URLSearchParams();
+      if (period.from) query.set("from", period.from);
+      if (period.to) query.set("to", period.to);
       const [aRes, actRes] = await Promise.all([
-        fetch(`/api/webinars/${webinarId}/analytics`),
+        fetch(`/api/webinars/${webinarId}/analytics${query.size ? "?" + query : ""}`),
         fetch(`/api/webinars/${webinarId}/activity`),
       ]);
       if (!aRes.ok) throw new Error("analytics load failed");
@@ -1151,7 +1227,7 @@ export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [webinarId]);
+  }, [webinarId, period.from, period.to]);
 
   const fetchCurve = useCallback(async (r: Range) => {
     setCurveLoading(true);
@@ -1271,6 +1347,7 @@ export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
         <div>
           <h2 className="text-sm font-semibold">분석</h2>
           <p className="mt-1 text-sm text-muted-foreground">방송이 만든 참여와 성과를 한눈에 — 유입부터 시청·인터랙션까지.</p>
+          <AnalyticsPeriod value={period} onChange={setPeriod} />
         </div>
         <div className="flex items-center gap-2">
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} transition={spring} onClick={exportCsv}

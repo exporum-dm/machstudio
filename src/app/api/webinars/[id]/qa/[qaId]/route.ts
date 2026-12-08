@@ -36,6 +36,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     });
   }
 
+  /**
+   * 답변 — 질문자에게 **그대로** 간다("내가 남긴 질문" 에 함께 보인다).
+   *
+   * 빈 문자열을 보내면 답을 지운다. 잘못 단 답을 되돌릴 길이 없으면 운영자는 질문 자체를
+   * 지우게 되고, 그러면 질문자의 기록까지 사라진다.
+   *
+   * 답을 달면 상태도 '답변 완료' 로 올린다 — 글로 답해 놓고 목록에서는 '대기' 로 남아 있으면
+   * 다른 운영자가 같은 질문을 또 집는다. 다만 status 를 **같은 요청에서 명시**했으면 그걸 따른다.
+   */
+  if (body.answer !== undefined) {
+    const answer = typeof body.answer === "string" ? body.answer.trim().slice(0, 4000) : "";
+    await prisma.webinarQA.update({
+      where: { id: question.id },
+      data: answer
+        ? { answer, answeredAt: new Date(), ...(body.status === undefined ? { status: "answered", onScreen: false } : {}) }
+        : { answer: null, answeredAt: null },
+    });
+  }
+
   // 화면에 띄우기(송출) — 웨비나당 1개만. 켜는 순간 다른 질문을 전부 끈다(팝업·투표 규칙 계승).
   if (body.onScreen === true) {
     try {

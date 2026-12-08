@@ -709,6 +709,16 @@ export default function LiveContentStk({
                               <li key={item.id} className="text-sm">
                                 {session && <p className="text-xs" style={{ color: "var(--sub)" }}>{session.title}</p>}
                                 <p className="whitespace-pre-wrap break-words">{item.question}</p>
+                                {/*
+                                  주최자 답변 — 질문 바로 아래에, 왼쪽 선으로 묶어 "이 질문에 대한 답" 임을
+                                  모양으로 보여 준다. 답이 없으면 아무것도 그리지 않는다(빈 껍데기 금지).
+                                */}
+                                {item.answer && (
+                                  <div className="mt-1 border-l-2 pl-2" style={{ borderColor: "var(--key)" }}>
+                                    <p className="text-xs font-semibold" style={{ color: "var(--key)" }}>주최자 답변</p>
+                                    <p className="whitespace-pre-wrap break-words text-sm">{item.answer}</p>
+                                  </div>
+                                )}
                               </li>
                             );
                           })}

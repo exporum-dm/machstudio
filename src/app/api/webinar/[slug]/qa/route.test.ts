@@ -63,7 +63,8 @@ describe("webinar question history", () => {
     expect(await response.json()).toEqual({ questions: [receipt] });
     expect(findQuestions).toHaveBeenCalledWith(expect.objectContaining({
       where: { webinarId: "webinar-id", registrationId: "viewer-a" },
-      select: { id: true, question: true, sessionNumber: true, createdAt: true },
+      // 주최자 답변도 본인에게 돌려준다 — 질문만 주면 "보냈다" 까지가 끝이다(2026-12-08).
+      select: { id: true, question: true, sessionNumber: true, createdAt: true, answer: true, answeredAt: true },
     }));
 
     const board = await GET(new Request("https://example.test/qa?registrationId=viewer-b"), context);
