@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { creatorEntryPath } from "@/lib/creator/entry";
-import { creatorUtmDestination, webUrl, platforms, missionSchema, workQueue, type CreatorAction } from "@/lib/creator/model";
+import { assignmentStageKey, assignmentStages, creatorUtmDestination, latestSubmission, webUrl, platforms, missionSchema, workQueue, type AssignmentStage, type CreatorAction } from "@/lib/creator/model";
 import { kstDateString, kstDateTimeLocalInput, kstDateTimeLocalToIso } from "@/lib/datetime";
 import type { CreatorContact, CreatorMissionView, CreatorPerson, CreatorProgramView, CreatorView } from "@/lib/creator/types";
 import { History } from "./CreatorPortal";
@@ -177,6 +177,72 @@ function QueueItem({ work, group, programId, origin, save, copy }: { work: Work;
   </article>;
 }
 
+function stageCounts(items: Work[]) {
+  const counts = new Map<AssignmentStage, number>();
+  items.forEach(({ assignment }) => {
+    const key = assignmentStageKey(assignment);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  });
+  return assignmentStages.flatMap(({ key, label }) => (counts.get(key) ? [{ key, label, count: counts.get(key)! }] : []));
+}
+
+/**
+ * 완료율만 보여 주던 자리. 바 하나로는 "누가 어디서 멈춰 있나" 를 알 수 없어
+ * 결국 사람마다 대기열을 뒤져야 했다. 미션을 고르면 그 미션 전체를 한 표로 본다.
+ */
+function MissionStatus({ missions, work }: { missions: CreatorMissionView[]; work: Work[] }) {
+  const [pick, setPick] = useState("");
+  const mission = missions.find(({ id }) => id === pick);
+  const rows = mission ? work.filter((item) => item.mission.id === mission.id) : [];
+  return <section className={panel + " grid gap-4"}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 className="text-xl font-semibold">미션 현황</h2>
+        {mission && <p className="mt-1 text-sm text-muted-foreground">배정 {rows.length}명 · {mission.dueAt ? "마감 " + dateTime(mission.dueAt) + " (KST)" : "마감일 미정"}</p>}
+      </div>
+      {missions.length > 0 && <select aria-label="미션 선택" className={input} value={pick} onChange={(event) => setPick(event.target.value)}>
+        <option value="">전체 미션</option>
+        {missions.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+      </select>}
+    </div>
+    {!missions.length ? <Empty>미션을 추가하면 진행률이 표시돼요.</Empty> : !mission ? <ul className="grid gap-3">{missions.map((item) => {
+      const assigned = work.filter((row) => row.mission.id === item.id);
+      const done = assigned.filter(({ assignment }) => assignment.status === "done").length;
+      const counts = stageCounts(assigned).filter(({ key }) => key !== "done");
+      return <li key={item.id} className="grid gap-1">
+        <div className="flex flex-wrap justify-between gap-2 text-sm">
+          <button type="button" className="text-left font-medium underline-offset-4 hover:underline" onClick={() => setPick(item.id)}>{item.title}</button>
+          <span className="text-muted-foreground tabular-nums">{done}/{assigned.length} 완료</span>
+        </div>
+        <progress className="h-2 w-full accent-primary" aria-label={item.title + " 완료율"} value={done} max={assigned.length || 1} />
+        {counts.length > 0 && <p className="text-xs text-muted-foreground">{counts.map(({ label, count }) => label + " " + count).join(" · ")}</p>}
+      </li>;
+    })}</ul> : !rows.length ? <Empty>이 미션에 배정된 선발자가 없어요.</Empty> : <>
+      <ul className="flex flex-wrap gap-2" aria-label="단계별 인원">{stageCounts(rows).map(({ key, label, count }) => (
+        <li key={key} className="rounded-full bg-muted/50 px-3 py-1 text-xs font-medium tabular-nums">{label} {count}</li>
+      ))}</ul>
+      <div className="overflow-x-auto"><table className="w-full min-w-120 text-sm">
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">크리에이터</th><th>담당</th><th>현황</th><th>최근 제출</th><th>게시 링크</th></tr></thead>
+        <tbody>{[...rows].sort((a, b) =>
+          assignmentStages.findIndex(({ key }) => key === assignmentStageKey(a.assignment)) - assignmentStages.findIndex(({ key }) => key === assignmentStageKey(b.assignment)) ||
+          a.person.name.localeCompare(b.person.name, "ko"),
+        ).map(({ person, assignment }) => {
+          const stage = assignmentStageKey(assignment);
+          const latest = latestSubmission(assignment.history);
+          return <tr key={assignment.id} className="border-t border-border/50 align-top">
+            <td className="py-2 font-medium">{person.name}</td>
+            <td className="text-muted-foreground">{person.owner || "미지정"}</td>
+            <td className={stage === "done" ? "font-semibold" : stage === "none" ? "text-muted-foreground" : ""}>{assignmentStages.find(({ key }) => key === stage)?.label}</td>
+            <td className="text-muted-foreground">{latest ? dateTime(latest.at) : "—"}</td>
+            <td className="min-w-0">{latest?.links.length ? <div className="grid gap-0.5">{latest.links.map((link) => (
+              <a key={link} href={link} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{link}</a>
+            ))}</div> : latest?.driveUrl ? <a href={latest.driveUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Drive 원본</a> : <span className="text-muted-foreground">—</span>}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+    </>}
+  </section>;
+}
+
 function ConversionMetrics({ program, registrations }: { program: CreatorProgramView; registrations: CreatorView["registrations"] }) {
   const [range, setRange] = useState(14);
   const [now] = useState(() => Date.now());
@@ -199,7 +265,7 @@ function ConversionMetrics({ program, registrations }: { program: CreatorProgram
       <div><h2 className="text-xl font-semibold">방문객 등록 성과</h2>
         {program.registrationSourceId && <p className="mt-1 text-sm text-muted-foreground">등록 {registered.toLocaleString()}건 · {usesDirectLinks ? "기존 링크 클릭" : "링크 클릭"} {links.reduce((sum, link) => sum + link.clicks, 0).toLocaleString()}회</p>}
       </div>
-      {program.registrationSourceId && <select aria-label="일별 등록 기간" className={input} value={range} onChange={(event) => setRange(Number(event.target.value))}><option value={14}>최근 14일</option><option value={30}>최근 30일</option></select>}
+      {program.registrationSourceId && <select aria-label="일별 등록 기간" className={input} value={range} onChange={(event) => setRange(Number(event.target.value))}>{[7, 14, 30, 60].map((days) => <option key={days} value={days}>최근 {days}일</option>)}</select>}
     </div>
     {program.registrationSourceId ? <>
       <ol aria-label="일별 등록 건수" className="flex h-28 items-end gap-1 rounded-xl bg-muted/25 px-3 pb-1 pt-4 sm:gap-2">
@@ -247,17 +313,7 @@ export function Dashboard({ data, program, programId, origin, save, copy }: {
         <QueueItem key={work.assignment.id} work={work} group={group} programId={programId} origin={origin} save={save} copy={copy} />
       ))}
     </section>
-    <section className={panel + " grid gap-4"}>
-      <h2 className="text-xl font-semibold">미션 완료율</h2>
-      {visibleMissions.length ? <ul className="grid gap-3">{visibleMissions.map((mission) => {
-        const assigned = work.filter((item) => item.mission.id === mission.id);
-        const done = assigned.filter(({ assignment }) => assignment.status === "done").length;
-        return <li key={mission.id} className="grid gap-1">
-          <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{mission.title}</span><span className="text-muted-foreground">{done}/{assigned.length} 완료</span></div>
-          <progress className="h-2 w-full accent-primary" aria-label={mission.title + " 완료율"} value={done} max={assigned.length || 1} />
-        </li>;
-      })}</ul> : <Empty>미션을 추가하면 진행률이 표시돼요.</Empty>}
-    </section>
+    <MissionStatus missions={visibleMissions} work={work} />
     <ConversionMetrics program={program} registrations={data.registrations} />
   </div>;
 }
