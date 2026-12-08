@@ -25,6 +25,9 @@ import {
   type TaxonomyParameter,
 } from "@/lib/event-taxonomy";
 import GtmChecklistSection from "./GtmChecklistSection";
+import EventPeriodPicker, { defaultPeriod, type Period } from "./EventPeriodPicker";
+import RegistrationFunnelSection from "./RegistrationFunnelSection";
+import { useEventMetrics } from "./useEventMetrics";
 
 interface EventRow {
   id: string; name: string; category: string; description: string; trigger: string;
@@ -46,6 +49,14 @@ export default function TaxonomyTab({ onOpenUtm }: { onOpenUtm?: () => void }) {
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newEventName, setNewEventName] = useState("");
+  /**
+   * 프로젝트·기간은 퍼널과 체크리스트가 **같이 본다.** 각자 들면 같은 이벤트의 다른 숫자를
+   * 두 군데서 보게 되고, 어느 쪽이 맞는지 아무도 모른다.
+   */
+  const [metricsProjectId, setMetricsProjectId] = useState("");
+  const [period, setPeriod] = useState<Period>(defaultPeriod);
+  const [checklistEvents, setChecklistEvents] = useState<string[]>([]);
+  const metrics = useEventMetrics(metricsProjectId, period, checklistEvents);
 
   const load = useCallback(async () => {
     if (!workspace) return;
@@ -127,7 +138,16 @@ export default function TaxonomyTab({ onOpenUtm }: { onOpenUtm?: () => void }) {
         </p>
       </section>
 
-      {workspace && <GtmChecklistSection workspaceId={workspace.id} projects={projects} />}
+      {workspace && (
+        <GtmChecklistSection
+          workspaceId={workspace.id}
+          projects={projects}
+          projectId={metricsProjectId}
+          onProjectChange={setMetricsProjectId}
+          metrics={metrics}
+          onEventNamesChange={setChecklistEvents}
+        />
+      )}
 
       {/* ── 이벤트 ── */}
       <section className="space-y-3">
@@ -173,6 +193,25 @@ export default function TaxonomyTab({ onOpenUtm }: { onOpenUtm?: () => void }) {
           <h2 className="text-sm font-semibold">machstudio가 자동으로 보내는 이벤트</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">사전등록 폼이 사이트의 dataLayer로 보내요. GTM에서 이 이름으로 트리거를 만들면 돼요(미리보기에서는 보내지 않아요).</p>
         </div>
+
+        {/*
+          사전등록 퍼널 — 같은 이벤트를 **흐름 순서로** 세우고 수치를 붙인다.
+          아래 표는 "무엇이 있나"(사전)이고, 여기는 "어디서 빠지나"(진단)다.
+        */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold">사전등록 퍼널</h3>
+            {metricsProjectId && <EventPeriodPicker value={period} onChange={setPeriod} />}
+          </div>
+          {!metricsProjectId ? (
+            <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-xs text-muted-foreground">
+              위 체크리스트에서 <b>프로젝트를 고르면</b> 그 프로젝트의 퍼널 수치가 여기 나와요.
+            </p>
+          ) : (
+            <RegistrationFunnelSection data={metrics} />
+          )}
+        </div>
+        <h3 className="pt-1 text-xs font-semibold">보내는 이벤트 전체</h3>
         <div className={`overflow-x-auto bg-background ${R.panel} ${FINISH.s1}`}>
           <table className="w-full text-xs">
             <thead className="bg-secondary/40 text-left text-muted-foreground">

@@ -106,3 +106,94 @@ export async function getGa4ActiveUsersByDay(options: {
     return null;
   }
 }
+
+/**
+ * 이벤트 이름별 **세션 수와 발생 건수** — 사전등록 퍼널을 단계별로 보려고 쓴다.
+ *
+ * ── 왜 세션과 건수를 같이 주나 ────────────────────────────────────────
+ * `ms_form_view` 는 **유형 탭(일반·바이어)을 바꿀 때마다 다시 찍힌다.** 건수로 비교하면
+ * 탭을 두 번 누른 사람이 두 명처럼 보여서 첫 단계가 부풀고, 그 뒤 전환율이 전부 낮게
+ * 나온다. 그래서 단계 비교는 **세션**으로 하고, 건수는 "한 사람이 몇 번 했나" 를 볼 때만
+ * 참고로 둔다 — 둘의 차이 자체가 신호다.
+ *
+ * 없는 이벤트는 키가 아예 안 돌아온다. 0 과 "아직 설치 안 됨" 은 다른 말이라 여기서
+ * 0 으로 메우지 않는다 — 그 판단은 호출부가 한다.
+ */
+export async function getGa4EventMetrics(options: {
+  propertyId: string;
+  eventNames: string[];
+  from: Date;
+  to: Date;
+}): Promise<Record<string, { sessions: number; eventCount: number }> | null> {
+  const client = getClient();
+  if (!client || options.eventNames.length === 0) return null;
+
+  try {
+    const [response] = await client.runReport({
+      property: `properties/${options.propertyId}`,
+      dateRanges: [{ startDate: toGa4Date(options.from), endDate: toGa4Date(options.to) }],
+      dimensions: [{ name: "eventName" }],
+      metrics: [{ name: "sessions" }, { name: "eventCount" }],
+      dimensionFilter: {
+        filter: {
+          fieldName: "eventName",
+          inListFilter: { values: options.eventNames.slice(0, 50) },
+        },
+      },
+      limit: 50,
+    });
+    const out: Record<string, { sessions: number; eventCount: number }> = {};
+    for (const row of response.rows ?? []) {
+      const name = row.dimensionValues?.[0]?.value;
+      if (!name) continue;
+      out[name] = {
+        sessions: Number(row.metricValues?.[0]?.value) || 0,
+        eventCount: Number(row.metricValues?.[1]?.value) || 0,
+      };
+    }
+    return out;
+  } catch (error) {
+    console.error("[ga4] runReport(이벤트별) 실패", options.propertyId, error);
+    return null;
+  }
+}
+
+/**
+ * 한 이벤트의 **파라미터 값별 건수** — ms_form_error 의 error_code 처럼 "왜 막혔나" 를
+ * 쪼개 볼 때 쓴다.
+ *
+ * 맞춤 측정기준으로 등록돼 있지 않으면 GA4 가 오류를 준다. 그건 설정 안 한 것이지 고장이
+ * 아니므로 빈 배열로 흡수한다 — 퍼널 전체를 막을 이유가 없다.
+ */
+export async function getGa4EventBreakdown(options: {
+  propertyId: string;
+  eventName: string;
+  parameterName: string;
+  from: Date;
+  to: Date;
+}): Promise<Array<{ value: string; eventCount: number }>> {
+  const client = getClient();
+  if (!client) return [];
+
+  try {
+    const [response] = await client.runReport({
+      property: `properties/${options.propertyId}`,
+      dateRanges: [{ startDate: toGa4Date(options.from), endDate: toGa4Date(options.to) }],
+      dimensions: [{ name: "customEvent:" + options.parameterName }],
+      metrics: [{ name: "eventCount" }],
+      dimensionFilter: {
+        filter: { fieldName: "eventName", stringFilter: { matchType: "EXACT", value: options.eventName } },
+      },
+      orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
+      limit: 10,
+    });
+    return (response.rows ?? [])
+      .map((row) => ({
+        value: row.dimensionValues?.[0]?.value ?? "",
+        eventCount: Number(row.metricValues?.[0]?.value) || 0,
+      }))
+      .filter((r) => r.value && r.value !== "(not set)");
+  } catch {
+    return [];
+  }
+}
