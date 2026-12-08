@@ -266,13 +266,23 @@ export function reviewState(assignment: { stage: string; status: string }, appro
   return assignment.stage === "draft" ? { stage: "final", status: "todo" } : { stage: "final", status: "done" };
 }
 
-export function workQueue(assignment: { status: string; mission: { dueAt: string | Date | null } }, now: number) {
+/** 초안이 승인돼 이제 게시 링크만 남은 상태. */
+export function awaitsPostLink(assignment: { stage: string; status: string; history?: unknown }) {
+  if (assignment.stage !== "final" || assignment.status === "done" || assignment.status === "review") return false;
+  return Array.isArray(assignment.history) &&
+    (assignment.history as HistoryEntry[]).some(({ kind, stage }) => kind === "approved" && stage === "draft");
+}
+
+export function workQueue(assignment: { stage?: string; status: string; history?: unknown; mission: { dueAt: string | Date | null } }, now: number) {
   if (assignment.status === "review") return "review";
   if (assignment.status === "done") return null;
   const remaining = assignment.mission.dueAt === null ? Infinity : new Date(assignment.mission.dueAt).getTime() - now;
   if (remaining < 0) return "overdue";
   if (assignment.status === "revision") return "revision";
-  return remaining <= 86400000 ? "soon" : null;
+  if (remaining <= 86400000) return "soon";
+  // 초안 승인 직후엔 마감이 멀어 어느 대기열에도 걸리지 않아 카드가 화면에서 사라졌다.
+  // 승인 피드백·캡션·Drive 링크를 다시 찾을 길이 없어지므로 제 칸을 준다.
+  return awaitsPostLink({ stage: assignment.stage ?? "", status: assignment.status, history: assignment.history }) ? "posting" : null;
 }
 
 export function isCreatorAwarded(person: { award: string; awardSelected?: boolean | null }) {
