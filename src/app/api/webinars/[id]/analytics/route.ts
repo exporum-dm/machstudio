@@ -41,6 +41,28 @@ function groupKey(source: string | null, medium: string | null) {
   return `${normalizeUtmKey(source)}|${normalizeUtmKey(medium)}`;
 }
 
+/**
+ * 기간 — **유입·등록 계열에만** 건다.
+ *
+ * 방문은 임베드가 붙은 날부터 계속 쌓인다. 라이브가 내년인 웨비나도 배너가 걸려 있으면
+ * 몇 달치가 한 숫자로 보여서 "오픈도 안 했는데 유입 83" 이 된다(2026-12-08 STK). 그래서
+ * 방문·등록·UTM·추이는 기간으로 자를 수 있게 한다.
+ *
+ * 반대로 **Q&A·채팅·투표·설문은 자르지 않는다.** 그건 방송 중 한 시점에 몰려 일어나는
+ * 일이라 임의의 창으로 자르면 뜻이 없다 — 화면이 그 경계를 밝혀 적는다.
+ */
+function parseRange(url: URL): { from: Date | null; to: Date | null } {
+  const raw = (key: string) => url.searchParams.get(key);
+  const from = raw("from") ? new Date(raw("from") + "T00:00:00+09:00") : null;
+  const to = raw("to") ? new Date(raw("to") + "T23:59:59.999+09:00") : null;
+  const ok = (d: Date | null) => (d && !Number.isNaN(d.getTime()) ? d : null);
+  const f = ok(from);
+  const t = ok(to);
+  // 거꾸로 들어오면 둘 다 버린다 — 빈 결과를 돌려주는 것보다 전체를 보여 주는 게 낫다.
+  if (f && t && f > t) return { from: null, to: null };
+  return { from: f, to: t };
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -58,6 +80,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
   if (!membership) return NextResponse.json({ error: "접근 권한 없음" }, { status: 403 });
 
+  const { from, to } = parseRange(new URL(_request.url));
+  /** 방문은 일자 컬럼, 등록은 제출 시각 — 같은 기간을 각자의 열로 읽는다. */
+  const dateRange = from || to ? { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } : undefined;
+  const visitWhere = { webinarId: id, ...(dateRange ? { date: dateRange } : {}) };
+  const regWhere = { webinarId: id, ...(dateRange ? { submittedAt: dateRange } : {}) };
+
   const [
     totalRegistered,
     visitAgg,
@@ -68,31 +96,31 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     campaignEnteredGroup,
     trendRows,
   ] = await Promise.all([
-    prisma.webinarRegistration.count({ where: { webinarId: id } }),
-    prisma.webinarVisitStat.aggregate({ where: { webinarId: id }, _sum: { visits: true } }),
+    prisma.webinarRegistration.count({ where: regWhere }),
+    prisma.webinarVisitStat.aggregate({ where: visitWhere, _sum: { visits: true } }),
     prisma.webinarRegistration.groupBy({
       by: ["utmSource", "utmMedium"],
-      where: { webinarId: id },
+      where: regWhere,
       _count: { _all: true },
     }),
     prisma.webinarRegistration.groupBy({
       by: ["utmSource", "utmMedium"],
-      where: { webinarId: id, enteredAt: { not: null } },
+      where: { ...regWhere, enteredAt: { not: null } },
       _count: { _all: true },
     }),
     prisma.webinarVisitStat.groupBy({
       by: ["utmSource", "utmMedium"],
-      where: { webinarId: id },
+      where: visitWhere,
       _sum: { visits: true },
     }),
     prisma.webinarRegistration.groupBy({
       by: ["utmCampaign"],
-      where: { webinarId: id },
+      where: regWhere,
       _count: { _all: true },
     }),
     prisma.webinarRegistration.groupBy({
       by: ["utmCampaign"],
-      where: { webinarId: id, enteredAt: { not: null } },
+      where: { ...regWhere, enteredAt: { not: null } },
       _count: { _all: true },
     }),
     // 등록 추이 — KST 일자별.
@@ -100,8 +128,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       `SELECT to_char("submittedAt" + interval '9 hours', 'YYYY-MM-DD') AS d, COUNT(*)::int AS c
        FROM "WebinarRegistration"
        WHERE "webinarId" = $1::text
+         AND ($2::timestamptz IS NULL OR "submittedAt" >= $2::timestamptz)
+         AND ($3::timestamptz IS NULL OR "submittedAt" <= $3::timestamptz)
        GROUP BY d ORDER BY d ASC`,
-      id,
+      id, from, to,
     ),
   ]);
 
@@ -525,6 +555,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   };
 
   return NextResponse.json({
+    /**
+     * 지금 세고 있는 기간 — 화면이 그대로 적는다.
+     * 비어 있으면 전체 기간이다. "방문 83" 이 몇 달치인지 숫자만 보고는 알 수 없어서,
+     * 고르지 않았을 때도 경계를 밝혀 줘야 한다(2026-12-08).
+     */
+    range: { from: from?.toISOString() ?? null, to: to?.toISOString() ?? null },
+    /** 기간을 걸어도 자르지 않는 것들 — 방송 중 한 시점에 몰리는 일이라 창으로 자르면 뜻이 없다. */
+    rangeExcludes: ["인터랙션(Q&A·채팅·투표)", "설문", "리드 스코어링"],
     funnel: {
       visits,
       registered: totalRegistered,

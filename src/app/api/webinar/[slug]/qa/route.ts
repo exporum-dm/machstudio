@@ -7,7 +7,12 @@ import { maskName } from "@/lib/mask";
 import { verifyQaHistoryToken } from "@/lib/webinar-qa-history-token";
 
 const historyHeaders = { "Cache-Control": "private, no-store" };
-const receiptFields = { id: true, question: true, sessionNumber: true, createdAt: true } as const;
+/**
+ * 질문자 본인에게 돌려주는 필드.
+ * 답변을 함께 준다 — 질문만 돌려주면 "보냈다" 까지가 끝이라, 라이브에서 말로 답한 질문도
+ * 나중에 다시 열면 질문만 남는다(2026-12-08).
+ */
+const receiptFields = { id: true, question: true, sessionNumber: true, createdAt: true, answer: true, answeredAt: true } as const;
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

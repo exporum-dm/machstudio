@@ -43,6 +43,68 @@ interface QAItem {
   voteCount: number;
   onScreen: boolean;
   createdAt: string;
+  /** 주최자가 글로 단 답변 — 질문자의 "내가 남긴 질문" 에 그대로 보인다. */
+  answer?: string | null;
+  answeredAt?: string | null;
+}
+
+
+/**
+ * 답변 입력 — 질문 바로 아래에서 쓴다(AGENTS §2 고치는 영역).
+ *
+ * 모달을 한 겹 더 띄우지 않는 이유: 적는 글이 그대로 질문자에게 가므로 **질문과 답이
+ * 한 화면에** 있어야 하고, 라이브 중에는 모달을 열고 닫을 틈이 없다.
+ * 이미 답이 있으면 접어 두고 '답변 보기'로 편다 — 목록이 답변 길이만큼 길어지면 대기 중인
+ * 질문을 찾기 어려워진다.
+ */
+function QaAnswerBox({ question, onSave }: { question: QAItem; onSave: (text: string) => void }) {
+  const [open, setOpen] = useState(!question.answer);
+  const [text, setText] = useState(question.answer ?? "");
+  const [saving, setSaving] = useState(false);
+  const dirty = text.trim() !== (question.answer ?? "").trim();
+
+  if (!open) {
+    return (
+      <div className="mt-2 rounded-lg border-l-2 border-violet-500/50 bg-secondary/30 px-2.5 py-1.5">
+        <p className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">답변 — 질문자에게 보여요</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words text-[12px]">{question.answer}</p>
+        <button type="button" onClick={() => setOpen(true)} className="mt-1 text-[11px] text-muted-foreground underline">고치기</button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={2}
+        maxLength={4000}
+        placeholder="답변을 적으면 질문자에게 그대로 보여요"
+        className="w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-[12px] leading-relaxed"
+      />
+      <div className="flex items-center gap-1.5">
+        <motion.button
+          whileTap={{ scale: 0.96 }}
+          transition={spring}
+          disabled={saving || !dirty}
+          onClick={async () => { setSaving(true); try { await onSave(text); if (text.trim()) setOpen(false); } finally { setSaving(false); } }}
+          className="rounded-lg bg-violet-500 px-2.5 py-1 text-[11.5px] font-medium text-white transition hover:brightness-110 disabled:opacity-40"
+        >
+          {saving ? "보내는 중…" : question.answer ? "답변 고치기" : "답변 보내기"}
+        </motion.button>
+        {question.answer && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => { setText(question.answer ?? ""); setOpen(false); }}
+            className="rounded-lg px-2.5 py-1 text-[11.5px] text-muted-foreground transition hover:bg-secondary"
+          >
+            취소
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function QATab({ webinarId, embedded = false, fillHeight = false, tick = 0 }: { webinarId: string; embedded?: boolean; fillHeight?: boolean; tick?: number }) {
@@ -86,6 +148,25 @@ export default function QATab({ webinarId, embedded = false, fillHeight = false,
   useEffect(() => { fetchQA(); }, [fetchQA]);
   // 라이브 주기(tick)마다 조용히 갱신 — 새 질문·상태변경이 목록에 자동 반영(채팅·투표 패널과 대칭). 스피너 없이 in-place.
   useEffect(() => { if (tick > 0 && !mutatingRef.current) void fetchQA(true); }, [tick, fetchQA]);
+
+  /**
+   * 답변 저장 — 적은 글이 **그대로 질문자에게** 간다("내가 남긴 질문" 에 함께 보인다).
+   * 빈 값으로 저장하면 답을 지운다 — 잘못 단 답을 되돌릴 길이 없으면 운영자는 질문 자체를
+   * 지우게 되고, 그러면 질문자의 기록까지 사라진다.
+   */
+  const saveAnswer = async (id: string, answer: string) => {
+    const res = await fetch(`/api/webinars/${webinarId}/qa/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer }),
+    });
+    if (!res.ok) { toast.error("답변을 저장하지 못했어요"); return; }
+    const { question } = await res.json().catch(() => ({ question: null }));
+    setQuestions((prev) => prev.map((q) => (q.id === id
+      ? { ...q, answer: question?.answer ?? (answer.trim() || null), answeredAt: question?.answeredAt ?? null, status: question?.status ?? q.status }
+      : q)));
+    toast.success(answer.trim() ? "답변을 보냈어요 — 질문자에게 보여요" : "답변을 지웠어요");
+  };
 
   const updateStatus = async (id: string, status: QAStatus) => {
     mutatingRef.current = true; reqIdRef.current++;
@@ -275,6 +356,7 @@ export default function QATab({ webinarId, embedded = false, fillHeight = false,
                     </div>
                   )}
                 </div>
+                <QaAnswerBox question={q} onSave={(text) => void saveAnswer(q.id, text)} />
               </div>
             </motion.div>
             );

@@ -1450,6 +1450,10 @@ model WebinarQA {
   phone          String?
   email          String?
   voteCount      Int      @default(0) // 시청자 추천 수 (추천순 정렬용)
+  /// 주최자가 글로 단 답변 — 질문자의 "내가 남긴 질문" 에 같이 보인다(2026-12-08).
+  answer         String?
+  /// 답을 **글로 단** 시각. status='answered' 는 "라이브에서 다뤘다" 는 운영 표시로도 쓰여서 따로 둔다.
+  answeredAt     DateTime?
   onScreen       Boolean  @default(false) // 화면 송출 중(웨비나당 1개 — 부분 유니크 인덱스는 마이그레이션에 존재)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
