@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWorkText, plainWorkText, workLinkHost, workTextLinks } from "@/lib/worklog-links";
+import { applyWorkLink, parseWorkText, plainWorkText, workLinkEditAt, workLinkHost, workTextLinks } from "@/lib/worklog-links";
 
 const linked = (text: string) => parseWorkText(text).filter((s) => s.url);
 
@@ -57,6 +57,64 @@ describe("업무일지 줄 안의 링크", () => {
   it("링크가 없으면 글자 하나로 돌려준다", () => {
     expect(parseWorkText("배너 교체")).toEqual([{ text: "배너 교체" }]);
     expect(parseWorkText("")).toEqual([]);
+  });
+});
+
+/**
+ * 구글 독스처럼 **글자를 골라 Ctrl+K**. 고른 글자가 그대로 설명이 되고 주소만 넣으면 끝난다.
+ * 이게 틀리면 사용자가 `[설명](주소)` 의 괄호를 손으로 맞춰 적어야 한다.
+ */
+describe("고른 글자에 링크 걸기", () => {
+  const link = (text: string, start: number, end: number, url: string) => {
+    const edit = workLinkEditAt(text, start, end);
+    return applyWorkLink(text, edit, url);
+  };
+
+  it("고른 글자가 설명이 된다", () => {
+    const text = "교박 배너 교체 완료";
+    const { text: next, caret } = link(text, 3, 8, "https://a.test/b");
+    expect(next).toBe("교박 [배너 교체](https://a.test/b) 완료");
+    // 커서는 링크 바로 뒤 — 이어서 계속 적을 수 있어야 한다.
+    expect(next.slice(caret)).toBe(" 완료");
+  });
+
+  /** "A B C" 에서 " B " 를 골랐을 때 양쪽 띄어쓰기가 링크 안으로 빨려 들어가면 글이 깨진다. */
+  it("고른 영역의 앞뒤 공백은 링크 밖에 남는다", () => {
+    expect(link("교박 배너 교체", 2, 6, "https://a.test").text).toBe("교박 [배너](https://a.test) 교체");
+  });
+
+  it("아무 것도 안 골랐으면 주소를 그대로 적는다 — 맨 주소도 눌린다", () => {
+    expect(link("메모 ", 4, 4, "https://a.test/x").text).toBe("메모 https://a.test/x");
+  });
+
+  /** 이미 링크인 자리에서 Ctrl+K 를 누르면 괄호를 손으로 고르지 않아도 주소를 고칠 수 있어야 한다. */
+  it("링크 안에 커서를 두고 누르면 그 링크 전체를 집는다", () => {
+    const text = "앞 [배너](https://old.test) 뒤";
+    const edit = workLinkEditAt(text, 6, 6);
+    expect(edit).toMatchObject({ label: "배너", url: "https://old.test" });
+    expect(applyWorkLink(text, edit, "https://new.test").text).toBe("앞 [배너](https://new.test) 뒤");
+  });
+
+  it("주소를 비우면 링크를 뗀다 — 잘못 걸었을 때 되돌릴 길", () => {
+    const text = "앞 [배너](https://old.test) 뒤";
+    expect(link(text, 6, 6, "").text).toBe("앞 배너 뒤");
+  });
+
+  /** 빈 주소로 확인을 눌렀다고 고른 글자가 사라지면 안 된다. */
+  it("고른 것도 주소도 없으면 글을 건드리지 않는다", () => {
+    expect(link("메모", 2, 2, "").text).toBe("메모");
+  });
+
+  it("쓸 수 없는 주소는 링크로 만들지 않고 설명만 남긴다", () => {
+    expect(link("교박 배너", 3, 5, "javascript:alert(1)").text).toBe("교박 배너");
+  });
+
+  it("설명에 대괄호가 섞여 있으면 걷어낸다 — 문법이 깨지면 안 된다", () => {
+    expect(link("[LA] 배너", 0, 7, "https://a.test").text).toBe("[LA 배너](https://a.test)");
+  });
+
+  it("고른 영역이 글 끝을 넘어가도 터지지 않는다", () => {
+    expect(link("메모", 0, 999, "https://a.test").text).toBe("[메모](https://a.test)");
   });
 });
 
