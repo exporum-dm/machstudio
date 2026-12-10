@@ -22,7 +22,7 @@ import {
   WORK_CATEGORIES, kstToday, openStatus, orderCellLines, parsePastedWork, resolveWorkTagInContext, shiftDay, shiftInCell,
   sortOrderNeighbors, splitWorkTag, weekOf,
 } from "@/lib/worklog";
-import { parseWorkText, workTextLinks } from "@/lib/worklog-links";
+import { applyWorkLink, parseWorkText, workLinkEditAt, workTextLinks, type WorkLinkEdit } from "@/lib/worklog-links";
 import type { WorkEntryDto, WorkGroupDto, WorkMemberDto } from "./types";
 
 /**
@@ -43,6 +43,68 @@ function WorkText({ text }: { text: string }) {
       className="text-violet-600 underline decoration-violet-400/50 underline-offset-2 hover:decoration-violet-500 dark:text-violet-400"
     >{segment.text}</a>
   ) : <Fragment key={index}>{segment.text}</Fragment>))}</>;
+}
+
+/**
+ * Ctrl+K 로 뜨는 주소 칸. 구글 독스와 같은 모양으로 — **고른 글자가 그대로 설명이 되고**,
+ * 주소만 넣으면 끝난다.
+ *
+ * window.prompt 을 쓰지 않는 이유: 브라우저 모달이 뜨는 순간 줄의 선택 영역과 포커스가
+ * 날아가고, 되돌릴 자리(링크 떼기)도 둘 수 없다.
+ */
+function LinkPrompt({ edit, onApply, onCancel }: {
+  edit: WorkLinkEdit;
+  onApply: (url: string) => void;
+  onCancel: () => void;
+}) {
+  const [url, setUrl] = useState(edit.url);
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, []);
+
+  return (
+    <div
+      className="mt-1 flex items-center gap-1 rounded-lg bg-background p-1 shadow-md"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <LinkIcon className="ml-1 h-3 w-3 shrink-0 text-muted-foreground" />
+      <span className="max-w-[140px] shrink-0 truncate text-[11px] text-muted-foreground" title={edit.label}>
+        {edit.label || "주소만 넣기"}
+      </span>
+      <input
+        ref={ref}
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Enter") { e.preventDefault(); onApply(url); return; }
+          if (e.key === "Escape") { e.preventDefault(); onCancel(); }
+        }}
+        onBlur={() => onCancel()}
+        placeholder="https://"
+        inputMode="url"
+        aria-label="링크 주소"
+        className="min-w-0 flex-1 bg-transparent px-1 text-[12px] outline-none placeholder:text-muted-foreground/40"
+      />
+      <button
+        type="button"
+        onMouseDown={(e) => { e.preventDefault(); onApply(url); }}
+        className="shrink-0 rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-violet-600"
+      >확인</button>
+      {edit.url && (
+        <button
+          type="button"
+          onMouseDown={(e) => { e.preventDefault(); onApply(""); }}
+          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+        >링크 떼기</button>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -625,7 +687,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
           </div>
         </div>
         <p className="hidden text-[11px] text-muted-foreground sm:block">
-          {savingKeys.size ? <span className="font-medium text-violet-600 dark:text-violet-400">저장 중…</span> : "Enter로 저장 + 다음 줄"} · <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> 또는 ● 완료 · <Kbd>Alt</Kbd>+<Kbd>↑↓</Kbd> 순서 · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> 지운 줄 되돌리기 · <code className="rounded bg-secondary px-1">[LA] 할 일</code> 로 행사 지정(<button onClick={onGoGroups} className="underline">행사 관리</button>) · <code className="rounded bg-secondary px-1">[설명](주소)</code> 로 링크
+          {savingKeys.size ? <span className="font-medium text-violet-600 dark:text-violet-400">저장 중…</span> : "Enter로 저장 + 다음 줄"} · <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> 또는 ● 완료 · <Kbd>Alt</Kbd>+<Kbd>↑↓</Kbd> 순서 · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> 지운 줄 되돌리기 · <code className="rounded bg-secondary px-1">[LA] 할 일</code> 로 행사 지정(<button onClick={onGoGroups} className="underline">행사 관리</button>) · 글자 고르고 <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> 로 링크
         </p>
       </div>
 
@@ -817,6 +879,45 @@ function LineRow({
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? line.content;
   const done = line.status === "done";
+  /** Ctrl+K 로 띄운 주소 칸. base = 띄운 순간의 글 — 포커스가 옮겨가도 그 글 기준으로 넣는다. */
+  const [linkEdit, setLinkEdit] = useState<(WorkLinkEdit & { base: string }) | null>(null);
+  /** 주소 칸이 열려 있는 동안엔 textarea 의 blur 로 글을 치우지 않는다. */
+  const linkOpen = useRef(false);
+  const linkSelection = useRef<{ start: number; end: number } | null>(null);
+
+  const openLinkPrompt = (el: HTMLTextAreaElement) => {
+    linkSelection.current = { start: el.selectionStart, end: el.selectionEnd };
+    linkOpen.current = true;
+    setLinkEdit({ ...workLinkEditAt(el.value, el.selectionStart, el.selectionEnd), base: el.value });
+  };
+
+  /** 넣었으면 커서를 링크 뒤로, 취소했으면 고른 영역을 그대로 되돌려 준다. */
+  const closeLinkPrompt = (next?: { text: string; caret: number }) => {
+    linkOpen.current = false;
+    setLinkEdit(null);
+    if (next) { setDraft(next.text); onCommit(next.text); }
+    const el = ref.current;
+    if (!el) return;
+    const back = linkSelection.current;
+    requestAnimationFrame(() => {
+      el.focus();
+      if (next) el.setSelectionRange(next.caret, next.caret);
+      else if (back) el.setSelectionRange(back.start, back.end);
+    });
+  };
+
+  /** 글자를 골라 둔 채 주소를 붙이면 그 글자에 링크를 건다 — 구글 독스와 같은 동작. */
+  const pasteAsLink = (el: HTMLTextAreaElement, text: string) => {
+    if (el.selectionStart === el.selectionEnd || !/^\s*https?:\/\/\S+\s*$/.test(text)) return false;
+    const edit = workLinkEditAt(el.value, el.selectionStart, el.selectionEnd);
+    // 이미 링크인 자리면 평소처럼 붙여 넣는다 — 링크를 두 겹으로 싸지 않는다.
+    if (edit.url || !edit.label) return false;
+    const next = applyWorkLink(el.value, edit, text.trim());
+    setDraft(next.text);
+    onCommit(next.text);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(next.caret, next.caret); });
+    return true;
+  };
 
   useEffect(() => {
     if (!focus || !ref.current) return;
@@ -842,6 +943,11 @@ function LineRow({
       e.preventDefault();
       onCommit(el.value);
       onToggle();
+      return;
+    }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openLinkPrompt(el);
       return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -934,10 +1040,11 @@ function LineRow({
                 value={value}
                 onFocus={() => setDraft(line.content)}
                 onChange={(e) => setDraft(e.target.value)}
-                onBlur={(e) => { onCommit(e.target.value); setDraft(null); }}
+                onBlur={(e) => { if (linkOpen.current) return; onCommit(e.target.value); setDraft(null); }}
                 onKeyDown={onKeyDown}
                 onPaste={(e) => {
                   const text = e.clipboardData.getData("text/plain");
+                  if (pasteAsLink(e.currentTarget, text)) { e.preventDefault(); return; }
                   if (onPaste(text, e.currentTarget.value)) { e.preventDefault(); setDraft(null); }
                 }}
                 placeholder="할 일"
@@ -958,6 +1065,13 @@ function LineRow({
           )}
           {/* 고치는 중에도 누를 수 있는 자리 — textarea 안의 글자는 링크가 될 수 없다. */}
           <LinkChips texts={[line.content, line.result, line.note]} />
+          {linkEdit && (
+            <LinkPrompt
+              edit={linkEdit}
+              onApply={(url) => closeLinkPrompt(applyWorkLink(linkEdit.base, linkEdit, url))}
+              onCancel={() => closeLinkPrompt()}
+            />
+          )}
         </div>
         {showAuthor && <span className="mt-[3px] shrink-0 text-[10px] text-muted-foreground">{line.authorName}</span>}
         {byline && <span className="mt-[3px] shrink-0 rounded bg-violet-500/10 px-1 text-[10px] text-violet-600 dark:text-violet-400" title={`${byline}님이 적은 줄`}>by {byline}</span>}

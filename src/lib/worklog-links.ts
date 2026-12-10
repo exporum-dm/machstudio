@@ -123,3 +123,65 @@ export function workTextLinks(...texts: Array<string | null | undefined>): WorkL
 export function plainWorkText(text: string): string {
   return parseWorkText(text).map((segment) => segment.text).join("");
 }
+
+/** 고를 글자 안에 이미 들어 있는 링크 — Ctrl+K 를 다시 누르면 주소를 고치고, 비우면 링크를 뗀다. */
+export interface WorkLinkEdit {
+  /** 링크로 만들 글자(= 보일 설명). 고른 게 없으면 빈 문자열. */
+  label: string;
+  /** 이미 링크면 그 주소 — 입력 칸에 채워 둔다. */
+  url: string;
+  /** 바꿔 넣을 자리 — 고른 영역을 링크 전체로 넓힌 결과일 수 있다. */
+  start: number;
+  end: number;
+}
+
+/**
+ * 고른 영역을 보고 **무엇을 고칠지** 정한다.
+ *
+ * 구글 독스처럼: 글자를 고르고 Ctrl+K 를 누르면 그 글자가 링크가 된다. 이미 링크인 자리에서
+ * 누르면(고른 게 없어도) 그 링크 전체를 집어 주소를 고치게 한다 — 안 그러면 사용자가
+ * `[설명](주소)` 의 괄호를 손으로 정확히 골라야 한다.
+ */
+export function workLinkEditAt(text: string, selectionStart: number, selectionEnd: number): WorkLinkEdit {
+  const source = String(text ?? "");
+  const start = Math.max(0, Math.min(selectionStart, source.length));
+  const end = Math.max(start, Math.min(selectionEnd, source.length));
+
+  for (const match of source.matchAll(MARKDOWN)) {
+    const from = match.index;
+    const to = from + match[0].length;
+    // 커서가 링크 안에 있거나, 고른 영역이 링크와 겹치면 그 링크를 고치는 것으로 본다.
+    const touches = start === end ? start >= from && start <= to : start < to && end > from;
+    if (!touches) continue;
+    return { label: match[1].trim(), url: safeUrl(match[2]) || match[2].trim(), start: from, end: to };
+  }
+
+  // 고른 영역의 앞뒤 공백은 링크 밖에 남긴다 — 안 그러면 "A B C" 에서 " B " 를 고를 때
+  // 양쪽 띄어쓰기가 링크 안으로 빨려 들어가 "A[B](주소)C" 가 된다.
+  const raw = source.slice(start, end);
+  const lead = raw.length - raw.replace(/^\s+/, "").length;
+  const trail = raw.length - raw.replace(/\s+$/, "").length;
+  return { label: raw.trim(), url: "", start: start + lead, end: end - trail };
+}
+
+/**
+ * 링크를 넣은 글과, 넣은 뒤 커서가 갈 자리.
+ *
+ * - 주소를 비우면 링크를 뗀다(설명만 남는다) — 잘못 걸었을 때 되돌릴 길이 있어야 한다.
+ * - 설명이 없으면(고른 게 없으면) 주소를 그대로 적는다. 맨 주소도 눌리니 그게 가장 짧은 길이다.
+ */
+export function applyWorkLink(
+  text: string,
+  edit: Pick<WorkLinkEdit, "label" | "start" | "end">,
+  url: string,
+): { text: string; caret: number } {
+  const source = String(text ?? "");
+  const label = edit.label.trim().replace(/[\[\]]/g, "").slice(0, MAX_LABEL);
+  const safe = safeUrl(url);
+  // 주소도 설명도 없으면 그대로 둔다 — 빈 주소로 확인을 눌렀다고 고른 글자가 지워지면 안 된다.
+  if (!safe && !label) return { text: source, caret: edit.end };
+  const replacement = !safe ? label : label ? `[${label}](${safe})` : safe;
+  const head = source.slice(0, edit.start);
+  const tail = source.slice(edit.end);
+  return { text: head + replacement + tail, caret: head.length + replacement.length };
+}

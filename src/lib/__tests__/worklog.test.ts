@@ -158,6 +158,18 @@ describe("시트처럼 적기", () => {
     expect(splitWorkTag("- 스토리 업로드")).toEqual({ tag: null, content: "스토리 업로드" });
   });
 
+  /**
+   * 줄 맨 앞에 링크를 걸면 "[설명](주소)" 가 되는데, 그 대괄호를 행사 머리표로 집으면
+   * 설명이 머리표로 떨어져 나가고 "(주소)" 만 남아 **링크가 통째로 깨진다**.
+   */
+  it("줄 맨 앞의 링크는 머리표가 아니다", () => {
+    expect(splitWorkTag("[배너 교체](https://a.test/b) 완료"))
+      .toEqual({ tag: null, content: "[배너 교체](https://a.test/b) 완료" });
+    // 머리표와 링크가 같이 있어도 머리표는 머리표다.
+    expect(splitWorkTag("[LA] [배너 교체](https://a.test/b)"))
+      .toEqual({ tag: "LA", content: "[배너 교체](https://a.test/b)" });
+  });
+
   it("머리표 → 행사(이름 일부도), 아니면 분류", () => {
     expect(resolveWorkTag("LA", groups)).toEqual({ groupId: "la", category: "" });
     expect(resolveWorkTag("stk", groups)).toEqual({ groupId: "stk", category: "" });

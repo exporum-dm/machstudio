@@ -626,7 +626,9 @@ export function resolveWorkTagInContext(
 
 /** 줄 앞의 "[머리표]" 를 떼어 낸다. "[LA] - 배너 교체" → { tag: "LA", content: "배너 교체" } */
 export function splitWorkTag(line: string): { tag: string | null; content: string } {
-  const m = line.match(/^\s*\[([^\]]{1,40})\]\s*(.*)$/);
+  // 뒤에 "(" 가 붙으면 머리표가 아니라 링크다 — "[배너 교체](https://...)" 를
+  // 행사 머리표로 집어 떼어 내면 링크가 통째로 깨진다.
+  const m = line.match(/^\s*\[([^\]]{1,40})\](?!\()\s*(.*)$/);
   const strip = (s: string) => s.replace(/^\s*(?:[-–—•·*]|\d+[.)])\s*/, "").trim();
   if (!m) return { tag: null, content: strip(line) };
   return { tag: m[1].trim(), content: strip(m[2]) };
