@@ -29,6 +29,8 @@
  * DB 를 모른다 — 화면·엑셀·테스트가 같은 결과를 쓴다.
  */
 
+import { plainWorkText } from "./worklog-links";
+
 export type WorkStatus = "planned" | "doing" | "done";
 export const WORK_STATUS_LABEL: Record<WorkStatus, string> = { planned: "예정", doing: "진행", done: "완료" };
 export const WORK_STATUSES: WorkStatus[] = ["done", "doing", "planned"];
@@ -240,7 +242,8 @@ function buildBlock(
   const order: string[] = [];
   const byKey = new Map<string, { text: string; days: Set<string> }>();
   for (const e of entries) {
-    const text = textOf(e).trim();
+    // 보고서는 회사로 나가는 글이다 — "[설명](주소)" 가 그대로 찍히면 원고로 읽힌다.
+    const text = plainWorkText(textOf(e)).trim();
     if (!text) continue;
     const key = lineKey(text);
     const hit = byKey.get(key);
@@ -260,7 +263,7 @@ function buildBlock(
     lines,
     owners: [...new Set(entries.map((e) => authorName(e.authorId)).filter(Boolean))],
     status: blockStatus(entries.map((e) => e.status)),
-    extra: [...new Set(entries.map((e) => extraOf(e).trim()).filter(Boolean))],
+    extra: [...new Set(entries.map((e) => plainWorkText(extraOf(e)).trim()).filter(Boolean))],
   };
 }
 

@@ -15,14 +15,62 @@
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, Copy, GripVertical, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, GripVertical, Link as LinkIcon, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FIELD_CLS, FINISH, R } from "@/components/ui/primitives";
 import {
   WORK_CATEGORIES, kstToday, openStatus, orderCellLines, parsePastedWork, resolveWorkTagInContext, shiftDay, shiftInCell,
   sortOrderNeighbors, splitWorkTag, weekOf,
 } from "@/lib/worklog";
+import { parseWorkText, workTextLinks } from "@/lib/worklog-links";
 import type { WorkEntryDto, WorkGroupDto, WorkMemberDto } from "./types";
+
+/**
+ * 글 안의 링크를 그린다. 줄은 **늘 고칠 수 있는 textarea** 라서 글자 안에 <a> 를 넣을 수
+ * 없다(포커스를 가로채면 타자가 끊긴다). 그래서 내 칸이 아닌 줄처럼 읽기 전용일 때만
+ * 여기로 그리고, 고칠 수 있는 줄은 아래 LinkChips 로 누를 자리를 따로 준다.
+ */
+function WorkText({ text }: { text: string }) {
+  const segments = parseWorkText(text);
+  if (segments.length === 1 && !segments[0].url) return <>{text}</>;
+  return <>{segments.map((segment, index) => (segment.url ? (
+    <a
+      key={index}
+      href={segment.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onMouseDown={(e) => e.stopPropagation()}
+      className="text-violet-600 underline decoration-violet-400/50 underline-offset-2 hover:decoration-violet-500 dark:text-violet-400"
+    >{segment.text}</a>
+  ) : <Fragment key={index}>{segment.text}</Fragment>))}</>;
+}
+
+/**
+ * 줄에 달린 링크를 칩으로. 고치는 중에도 **한 번에 눌러서 갈 수 있어야** 한다 —
+ * 이게 없으면 링크를 적어 둔 사람이 자기가 적은 주소를 복사해서 주소창에 붙여야 한다.
+ */
+function LinkChips({ texts }: { texts: Array<string | null | undefined> }) {
+  const links = workTextLinks(...texts);
+  if (!links.length) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+      {links.map(({ label, url }) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={url}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="inline-flex max-w-[220px] items-center gap-0.5 rounded bg-violet-500/10 px-1.5 py-px text-[10px] font-medium text-violet-600 transition-colors hover:bg-violet-500/20 dark:text-violet-400"
+        >
+          <LinkIcon className="h-2.5 w-2.5 shrink-0" />
+          <span className="truncate">{label}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
 
 const SOMEDAY = "someday";
 const COMMON = "common";
@@ -577,7 +625,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
           </div>
         </div>
         <p className="hidden text-[11px] text-muted-foreground sm:block">
-          {savingKeys.size ? <span className="font-medium text-violet-600 dark:text-violet-400">저장 중…</span> : "Enter로 저장 + 다음 줄"} · <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> 또는 ● 완료 · <Kbd>Alt</Kbd>+<Kbd>↑↓</Kbd> 순서 · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> 지운 줄 되돌리기 · <code className="rounded bg-secondary px-1">[LA] 할 일</code> 로 행사 지정(<button onClick={onGoGroups} className="underline">행사 관리</button>)
+          {savingKeys.size ? <span className="font-medium text-violet-600 dark:text-violet-400">저장 중…</span> : "Enter로 저장 + 다음 줄"} · <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> 또는 ● 완료 · <Kbd>Alt</Kbd>+<Kbd>↑↓</Kbd> 순서 · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> 지운 줄 되돌리기 · <code className="rounded bg-secondary px-1">[LA] 할 일</code> 로 행사 지정(<button onClick={onGoGroups} className="underline">행사 관리</button>) · <code className="rounded bg-secondary px-1">[설명](주소)</code> 로 링크
         </p>
       </div>
 
@@ -898,16 +946,18 @@ function LineRow({
                 }`}
               />
             ) : (
-              <div className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-5 ${done ? "text-muted-foreground line-through decoration-foreground/40" : ""}`}>{line.content}</div>
+              <div className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-5 ${done ? "text-muted-foreground line-through decoration-foreground/40" : ""}`}><WorkText text={line.content} /></div>
             )}
           </div>
           {(line.result || line.note) && (
             <div className="truncate text-[11px] leading-4 text-muted-foreground">
-              {line.result && <span>↳ {line.result}</span>}
+              {line.result && <span>↳ <WorkText text={line.result} /></span>}
               {line.result && line.note && " · "}
-              {line.note && <span>비고 {line.note}</span>}
+              {line.note && <span>비고 <WorkText text={line.note} /></span>}
             </div>
           )}
+          {/* 고치는 중에도 누를 수 있는 자리 — textarea 안의 글자는 링크가 될 수 없다. */}
+          <LinkChips texts={[line.content, line.result, line.note]} />
         </div>
         {showAuthor && <span className="mt-[3px] shrink-0 text-[10px] text-muted-foreground">{line.authorName}</span>}
         {byline && <span className="mt-[3px] shrink-0 rounded bg-violet-500/10 px-1 text-[10px] text-violet-600 dark:text-violet-400" title={`${byline}님이 적은 줄`}>by {byline}</span>}
@@ -980,7 +1030,7 @@ function LineMenu({
           {WORK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <span className="text-muted-foreground">결과</span>
-        <input defaultValue={line.result} placeholder="결과 및 산출물(링크·수치)"
+        <input defaultValue={line.result} placeholder="결과 및 산출물 — [설명](주소) 로 적으면 링크"
           onBlur={(e) => { if (e.target.value.trim() !== line.result) onPatch({ result: e.target.value.trim() }); }}
           className={`${FIELD_CLS} h-7 text-xs`} />
         <span className="text-muted-foreground">비고</span>
