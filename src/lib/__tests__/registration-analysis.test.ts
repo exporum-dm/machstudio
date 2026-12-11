@@ -36,6 +36,50 @@ describe("imported registration timestamps", () => {
   });
 });
 
+/**
+ * 등록 추이 차트가 **막대(그날) 위에 누적 꺾은선**을 같이 그린다. 누적이 running total 이
+ * 아니면 선이 꺾이거나 내려가서, 보는 사람이 "등록이 줄었다" 로 읽는다.
+ */
+describe("등록 추이의 누적", () => {
+  const input = {
+    timezone: "Asia/Seoul", eventDates: ["2027-01-27"], fields: [],
+    companionKey: null, visitDateKey: null, regionKey: null, checkIns: [],
+  };
+  const at = (id: string, iso: string): AnalysisRecord =>
+    ({ id, registrationNo: null, createdAt: new Date(iso), data: {}, utmSource: null });
+
+  it("날짜순으로 쌓이고 전체 등록 수에서 끝난다", () => {
+    const a = buildRegistrationAnalysis({ ...input, records: [
+      at("a", "2026-12-01T01:00:00Z"),
+      at("b", "2026-12-01T05:00:00Z"),
+      at("c", "2026-12-03T01:00:00Z"),
+      at("d", "2026-12-05T01:00:00Z"),
+    ] });
+    expect(a.daily.map((d) => d.date)).toEqual(["2026-12-01", "2026-12-03", "2026-12-05"]);
+    expect(a.daily.map((d) => d.cumulative)).toEqual([2, 3, 4]);
+    expect(a.daily.at(-1)!.cumulative).toBe(a.kpi.registrations.total);
+  });
+
+  it("한 번도 내려가지 않는다 — 누적선이 꺾이면 '등록이 줄었다' 로 읽힌다", () => {
+    const a = buildRegistrationAnalysis({ ...input, records: [
+      at("a", "2026-12-05T01:00:00Z"),
+      at("b", "2026-12-01T01:00:00Z"),
+      at("c", "2026-12-03T01:00:00Z"),
+    ] });
+    let previous = 0;
+    for (const day of a.daily) {
+      expect(day.cumulative).toBeGreaterThanOrEqual(previous);
+      // 그날 올라간 만큼이 정확히 그날 등록 수다.
+      expect(day.cumulative - previous).toBe(day.pre + day.onsite);
+      previous = day.cumulative;
+    }
+  });
+
+  it("등록이 없으면 그릴 것도 없다", () => {
+    expect(buildRegistrationAnalysis({ ...input, records: [] }).daily).toEqual([]);
+  });
+});
+
 describe("parseCompanionCount", () => {
   it("reads plain and worded numbers", () => {
     expect(parseCompanionCount("2")).toEqual({ count: 2, status: "ok" });
