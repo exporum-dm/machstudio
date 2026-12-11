@@ -39,10 +39,40 @@ function WorkText({ text }: { text: string }) {
       href={segment.url}
       target="_blank"
       rel="noopener noreferrer"
-      onMouseDown={(e) => e.stopPropagation()}
+      title={segment.url}
+      data-seg={segment.start}
       className="text-violet-600 underline decoration-violet-400/50 underline-offset-2 hover:decoration-violet-500 dark:text-violet-400"
     >{segment.text}</a>
-  ) : <Fragment key={index}>{segment.text}</Fragment>))}</>;
+  ) : (
+    // 원문 자리를 달아 둔다 — 눌린 글자가 원문의 어디인지 되짚어 커서를 거기 둔다.
+    <span key={index} data-seg={segment.start}>{segment.text}</span>
+  )))}</>;
+}
+
+/**
+ * 그려 둔 글의 어느 글자를 눌렀는지 → **원문의 몇 번째 글자인지**.
+ *
+ * 보이는 글자(설명)와 원문("[설명](주소)")은 길이가 다르다. 그래서 눌린 조각의 원문 시작
+ * 자리(data-seg)에, 그 조각 안에서 몇 글자 들어갔는지를 더한다. 못 알아내면 글 끝으로 —
+ * 줄을 눌러 이어 적는 게 가장 흔한 일이다.
+ */
+function rawCaretFromPoint(x: number, y: number, fallback: number): number {
+  const doc = document as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  const hit = doc.caretRangeFromPoint
+    ? doc.caretRangeFromPoint(x, y)
+    : doc.caretPositionFromPoint?.(x, y);
+  if (!hit) return fallback;
+  const node = "startContainer" in hit ? hit.startContainer : hit.offsetNode;
+  const offset = "startOffset" in hit ? hit.startOffset : hit.offset;
+  const host = (node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element))?.closest?.("[data-seg]");
+  const base = host?.getAttribute("data-seg");
+  if (base === null || base === undefined) return fallback;
+  // 링크 조각은 가운데 자리를 셀 수 없다(보이는 글자 ≠ 원문). 그 링크 앞으로 보낸다.
+  const isLink = host?.tagName === "A";
+  return Number(base) + (isLink ? 0 : offset);
 }
 
 /**
@@ -879,6 +909,21 @@ function LineRow({
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? line.content;
   const done = line.status === "done";
+  /**
+   * 링크가 걸린 줄은 **글자 자체를 링크로** 보여 준다(구글 독스처럼). 줄은 늘 textarea 라서
+   * 글자 안에 <a> 를 심을 수 없으니, 고치지 않는 동안엔 그려 둔 글을 보여 주고 누르면
+   * 그 자리에 커서를 둔 textarea 로 바꾼다.
+   *
+   * 링크가 없는 줄은 종전 그대로 textarea 다 — 대부분의 줄이 그렇고, 거기서 한 번 더
+   * 누르게 만들면 "바로 타이핑" 이 깨진다.
+   */
+  const [editingCaret, setEditingCaret] = useState<number | null>(null);
+  /**
+   * 지금 이 줄을 "글자 자체가 링크인 모양" 으로 보여 줄지. 고치고 있지 않고(draft 없음),
+   * 실제로 링크가 걸려 있을 때만이다 — 링크 없는 줄까지 바꿔치기하면 한 번 더 눌러야
+   * 타이핑이 시작돼 일지가 느려진다.
+   */
+  const asLinkedText = draft === null && editingCaret === null && workTextLinks(line.content).length > 0;
   /** Ctrl+K 로 띄운 주소 칸. base = 띄운 순간의 글 — 포커스가 옮겨가도 그 글 기준으로 넣는다. */
   const [linkEdit, setLinkEdit] = useState<(WorkLinkEdit & { base: string }) | null>(null);
   /** 주소 칸이 열려 있는 동안엔 textarea 의 blur 로 글을 치우지 않는다. */
@@ -920,13 +965,20 @@ function LineRow({
   };
 
   useEffect(() => {
-    if (!focus || !ref.current) return;
+    if (!focus) return;
     const el = ref.current;
+    if (!el) {
+      // 링크로 보여 주던 줄이면 먼저 고치기 칸을 띄운다 — 안 그러면 ↑↓ · Enter 이동이
+      // 그 줄에서 멈춘다(포커스 요청을 받을 textarea 가 아직 없다).
+      setDraft(line.content);
+      setEditingCaret(focus.caret === "start" ? 0 : line.content.length);
+      return;
+    }
     el.focus();
     const pos = focus.caret === "start" ? 0 : el.value.length;
     el.setSelectionRange(pos, pos);
     onFocused();
-  }, [focus, onFocused]);
+  }, [focus, onFocused, line.content, editingCaret]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -934,6 +986,15 @@ function LineRow({
     el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
+
+  // 그려 둔 글을 누른 뒤 — 그 자리에 커서를 두고 바로 타이핑되게 한다.
+  useEffect(() => {
+    const el = ref.current;
+    if (editingCaret === null || !el) return;
+    el.focus();
+    const at = Math.min(editingCaret, el.value.length);
+    el.setSelectionRange(at, at);
+  }, [editingCaret]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
@@ -1033,14 +1094,14 @@ function LineRow({
             ) : line.category ? (
               <span className="mt-px shrink-0 rounded-md bg-secondary/80 px-1.5 text-[10px] font-medium leading-[19px] text-muted-foreground">{line.category}</span>
             ) : null}
-            {editable ? (
+            {editable && !asLinkedText ? (
               <textarea
                 ref={ref}
                 rows={1}
                 value={value}
                 onFocus={() => setDraft(line.content)}
                 onChange={(e) => setDraft(e.target.value)}
-                onBlur={(e) => { if (linkOpen.current) return; onCommit(e.target.value); setDraft(null); }}
+                onBlur={(e) => { if (linkOpen.current) return; onCommit(e.target.value); setDraft(null); setEditingCaret(null); }}
                 onKeyDown={onKeyDown}
                 onPaste={(e) => {
                   const text = e.clipboardData.getData("text/plain");
@@ -1053,7 +1114,16 @@ function LineRow({
                 }`}
               />
             ) : (
-              <div className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-5 ${done ? "text-muted-foreground line-through decoration-foreground/40" : ""}`}><WorkText text={line.content} /></div>
+              <div
+                className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-5 ${editable ? "cursor-text" : ""} ${done ? "text-muted-foreground line-through decoration-foreground/40" : ""}`}
+                onMouseDown={(e) => {
+                  // 링크를 누른 거면 그대로 열어 준다. 글자를 누른 거면 그 자리부터 고친다.
+                  if (!editable || e.button !== 0 || (e.target as HTMLElement).closest("a")) return;
+                  e.preventDefault();
+                  setDraft(line.content);
+                  setEditingCaret(rawCaretFromPoint(e.clientX, e.clientY, line.content.length));
+                }}
+              ><WorkText text={line.content} /></div>
             )}
           </div>
           {(line.result || line.note) && (
@@ -1063,8 +1133,8 @@ function LineRow({
               {line.note && <span>비고 <WorkText text={line.note} /></span>}
             </div>
           )}
-          {/* 고치는 중에도 누를 수 있는 자리 — textarea 안의 글자는 링크가 될 수 없다. */}
-          <LinkChips texts={[line.content, line.result, line.note]} />
+          {/* 아직 화면에 링크로 안 보이는 것만 칩으로. 고치는 중에는 내용의 링크도 여기 들어온다. */}
+          <LinkChips texts={asLinkedText ? [line.result, line.note] : [line.content, line.result, line.note]} />
           {linkEdit && (
             <LinkPrompt
               edit={linkEdit}
