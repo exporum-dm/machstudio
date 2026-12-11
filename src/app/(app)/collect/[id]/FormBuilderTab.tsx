@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { EditableList, withRowKeys, ROW_KEY } from "@/components/ui/editable-list";
 import { useAutosave, useExternalSync } from "@/components/ui/use-autosave";
-import { useReportAutosave } from "@/components/ui/autosave-scope";
+import { AutosaveIndicator } from "@/components/ui/autosave-indicator";
 import { btnCls, R, FINISH } from "@/components/ui/primitives";
 import { CollectFieldCard, keyFromLabel } from "@/components/form-builder/CollectFieldCard";
 import {
@@ -115,8 +115,6 @@ export default function FormBuilderTab({
     // 자체 저장이 되돌아왔을 때 편집 상태를 다시 정규화하면 끝 공백과 미완성 선택지가 사라진다.
     if (incoming !== lastSavedDraft.current) setConfig(normalizeCollectForm(incoming));
   }, dirty);
-  // 표시는 껍데기 한 곳에서 그린다(화면당 1개) — 저장 경로는 각자.
-  useReportAutosave(saveState, retry);
 
   const patch = (next: Partial<CollectFormConfig>) => setConfig((c) => ({ ...c, ...next }));
   const setFields = (updater: CollectField[] | ((prev: CollectField[]) => CollectField[])) =>
@@ -150,6 +148,7 @@ export default function FormBuilderTab({
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-3">
+        <div role="status"><AutosaveIndicator state={saveState} onRetry={retry} /></div>
         <FormLocaleBar
           config={config}
           locales={locales}

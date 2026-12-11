@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FormBuilderTab from "../FormBuilderTab";
-import { AutosaveScope } from "@/components/ui/autosave-scope";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 /**
@@ -46,15 +45,33 @@ function render(config: unknown, token: string | null = "tok123") {
   act(() => {
     root.render(
       <ConfirmProvider>
-        <AutosaveScope>
-          <FormBuilderTab sourceId="src_1" initialConfig={config} previewToken={token} />
-        </AutosaveScope>
+        <FormBuilderTab sourceId="src_1" initialConfig={config} previewToken={token} />
       </ConfirmProvider>,
     );
   });
 }
 
 const snippets = () => [...container.querySelectorAll("aside pre")].map((p) => p.textContent ?? "");
+
+it("등록 폼 변경의 저장 실패를 표시하고 같은 변경을 다시 저장한다", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 503 }));
+    render(CONFIG);
+    const add = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "항목 추가")!;
+    act(() => add.click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    const status = container.querySelector("[role=status]")!;
+    expect(status.textContent).toContain("저장 실패");
+    await act(async () => { status.querySelector("button")!.click(); });
+    expect(status.textContent).toContain("저장됨");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]).toEqual(fetchMock.mock.calls[0]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 describe("붙일 코드", () => {
   it("등록 폼 스니펫에 스크립트와 마운트 자리가 둘 다 있다", () => {
