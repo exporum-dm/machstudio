@@ -6,9 +6,11 @@ import {
   buildSessionNumbering,
   cleanSessionText,
   isRealSession,
+  isScheduledSession,
   resolveLiveSessionHighlights,
   resolveSessionRef,
   sessionHasSpeaker,
+  sessionDetailsError,
   sessionKicker,
   sessionTypeLabel,
 } from "../webinar-sessions";
@@ -44,8 +46,8 @@ describe("SESSION_TYPES 표", () => {
     expect(SESSION_TYPE_VALUES).toContain(DEFAULT_SESSION_TYPE);
   });
 
-  it("유형 5종 — 오프닝·세션·Q&A·휴식·클로징", () => {
-    expect(SESSION_TYPE_VALUES).toEqual(["opening", "session", "qa", "break", "closing"]);
+  it("오프닝·모더레이터·세션·Q&A·휴식·클로징을 지원한다", () => {
+    expect(SESSION_TYPE_VALUES).toEqual(["opening", "moderator", "session", "qa", "break", "closing"]);
   });
 
   it("값이 중복되지 않는다 — 중복되면 Map 조회가 뒤 항목으로 조용히 덮인다", () => {
@@ -89,7 +91,7 @@ describe("sessionTypeLabel", () => {
 describe("sessionHasSpeaker", () => {
   it("휴식만 false", () => {
     expect(sessionHasSpeaker("break")).toBe(false);
-    for (const v of ["opening", "session", "qa", "closing"]) {
+    for (const v of ["opening", "moderator", "session", "qa", "closing"]) {
       expect(sessionHasSpeaker(v), v).toBe(true);
     }
   });
@@ -102,7 +104,7 @@ describe("sessionHasSpeaker", () => {
 describe("isRealSession", () => {
   it("세션만 센다", () => {
     expect(isRealSession({ number: 1, type: "session" })).toBe(true);
-    for (const t of ["opening", "qa", "break", "closing"]) {
+    for (const t of ["opening", "moderator", "qa", "break", "closing"]) {
       expect(isRealSession({ number: 1, type: t }), t).toBe(false);
     }
   });
@@ -110,6 +112,27 @@ describe("isRealSession", () => {
   it("type 이 비어 있는 레거시 행은 세션", () => {
     expect(isRealSession({ number: 1 })).toBe(true);
     expect(isRealSession({ number: 1, type: null })).toBe(true);
+  });
+});
+
+describe("session details", () => {
+  const empty = { title: "", startTime: "", endTime: "" };
+  const time = { startTime: "14:00", endTime: "14:15" };
+
+  it("allows an untitled and unscheduled moderator", () => {
+    expect(sessionDetailsError({ type: "moderator", ...empty })).toBeNull();
+    expect(isScheduledSession({ type: "moderator", ...empty })).toBe(false);
+    expect(isScheduledSession({ type: "moderator", ...time })).toBe(true);
+  });
+
+  it("allows an untitled closing and requires its times", () => {
+    expect(sessionDetailsError({ type: "closing", title: "", ...time })).toBeNull();
+    expect(sessionDetailsError({ type: "closing", ...empty })).toBe("세션 시간을 입력해주세요");
+  });
+
+  it("requires a title and times for a content session", () => {
+    expect(sessionDetailsError({ type: "session", title: "", ...time })).toBe("세션 제목을 입력해주세요");
+    expect(sessionDetailsError({ type: "session", ...empty, title: "발표" })).toBe("세션 시간을 입력해주세요");
   });
 });
 

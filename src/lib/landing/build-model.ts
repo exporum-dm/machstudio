@@ -15,7 +15,7 @@ import { formatKst } from "@/lib/datetime";
 import { DEFAULT_LANDING_AUDIENCE_TITLE, DEFAULT_LANDING_CTA_LABEL,
   DEFAULT_LANDING_HIGHLIGHTS_TITLE, DEFAULT_LANDING_SPONSORS_TITLE, DEFAULT_LANDING_VENUE,
   normalizeLandingPageConfig, safeHttpUrl } from "@/lib/webinar-config";
-import { isRealSession } from "@/lib/webinar-sessions";
+import { cleanSessionText, isRealSession, isScheduledSession } from "@/lib/webinar-sessions";
 import { UTM_QUERY_KEYS } from "@/lib/attribution-normalize";
 import { readShareCode, SHARE_QUERY_KEY } from "@/lib/webinar-share";
 
@@ -139,13 +139,11 @@ export function buildLandingModel(source: LandingWebinar, opts: BuildLandingMode
 
   // 임베드는 호출자가 만든 임의의 객체를 넘길 수 있어 세션 배열 부재를 방어한다(파트너 문서에서 throw 금지).
   const sessions: LandingSession[] = Array.isArray(webinar.sessions) ? webinar.sessions : [];
-  /**
-   * 세션 카드는 **실제 세션만** — isRealSession 을 쓴다. 예전엔 여기서 `=== "session"` 을
-   * 직접 비교해 헬퍼의 복제였고, 헬퍼만 고치면 랜딩 카드만 옛 규칙으로 남아 타임테이블
-   * (전체 통과)과 어긋난 화면이 시청자에게 나갔다.
-   */
-  const sessionCards = lp.sessions.enabled ? sessions.filter(isRealSession) : [];
-  const timetableRows = lp.timetable.enabled ? sessions : [];
+  const sessionCards = lp.sessions.enabled ? sessions.filter((session) =>
+    isRealSession(session) ||
+    (session.type === "moderator" && Boolean(cleanSessionText(session.speaker) || cleanSessionText(session.title) || session.speakerPhotoUrl)),
+  ) : [];
+  const timetableRows = lp.timetable.enabled ? sessions.filter(isScheduledSession) : [];
 
   const introTitle = lp.intro.title.trim() || subtitle;
   // 본문 기본값: 설명에서 제목으로 쓰인 첫 줄은 빼고 — 같은 문장이 제목·본문에 두 번 나오지 않게

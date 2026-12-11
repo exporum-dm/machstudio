@@ -42,7 +42,7 @@ import { surveyOpenState, type SurveyQuestion } from "@/lib/webinar-survey";
 import { formatKst } from "@/lib/datetime";
 import { isHttpUrlOrSitePath, LIVE_SESSION_SLOTS, normalizeLiveSessionDisplay, type LiveSessionSlot } from "@/lib/webinar-config";
 import { UrlField } from "@/components/ui/primitives";
-import { isPauseSession, isRealSession, resolveLiveSessionHighlights, sessionTypeLabel } from "@/lib/webinar-sessions";
+import { isPauseSession, isRealSession, isScheduledSession, resolveLiveSessionHighlights, sessionTypeLabel } from "@/lib/webinar-sessions";
 
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
@@ -1521,7 +1521,8 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
   const [display, setDisplay] = useState(() => normalizeLiveSessionDisplay(components));
   const [saving, setSaving] = useState(false);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
-  if (!sessions.length) return null;
+  const scheduled = sessions.filter(isScheduledSession);
+  if (!scheduled.length) return null;
 
   async function updateDisplay(slot: LiveSessionSlot, value: string) {
     setSaving(true);
@@ -1550,7 +1551,7 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
     const [h, m] = (hhmm || "").split(":").map(Number);
     return Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), h || 0, m || 0) - KST;
   };
-  const ordered = [...sessions].sort((a, b) => a.number - b.number).map((s) => {
+  const ordered = scheduled.sort((a, b) => a.number - b.number).map((s) => {
     const st = absOf(s.startTime);
     let en = absOf(s.endTime);
     if (st != null && en != null && en <= st) en += 86_400_000; // 종료가 시작보다 이르면 자정 넘김 세션
@@ -1585,7 +1586,7 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
                 {selected !== "auto" && selected !== "hidden" && !sessions.some((s) => s.id === selected) && (
                   <option value={selected} disabled>삭제된 세션 · 숨김</option>
                 )}
-                {ordered.map(({ s }) => <option key={s.id} value={s.id} disabled={display[otherSlot] === s.id}>{s.startTime} {s.title}</option>)}
+                {ordered.map(({ s }) => <option key={s.id} value={s.id} disabled={display[otherSlot] === s.id}>{s.startTime} {s.title || sessionTypeLabel(s.type)}</option>)}
               </select>
             </label>
           );

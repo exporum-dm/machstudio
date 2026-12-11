@@ -6,7 +6,7 @@ import { Share2, Bell, CalendarPlus } from "lucide-react";
 import { buildStkCss } from "./LiveContentStk";
 import { formatKst } from "@/lib/datetime";
 import { safeHttpUrl, type LivePageConfig } from "@/lib/webinar-config";
-import { buildSessionNumbering, cleanSessionText, isPauseSession, parseSpeaker, sessionHasSpeaker, sessionKicker } from "@/lib/webinar-sessions";
+import { buildSessionNumbering, cleanSessionText, isPauseSession, isScheduledSession, parseSpeaker, sessionHasSpeaker, sessionKicker } from "@/lib/webinar-sessions";
 import { IMAGE_PRESETS, transformedImageUrl } from "@/lib/webinar-image";
 
 /**
@@ -278,7 +278,8 @@ export default function PreLiveWaiting({
   const showShare = live.waiting.share && !!onShare;
   const showNotify = live.waiting.notify && !!onNotify;
   const agendaNumbering = useMemo(() => buildSessionNumbering(webinar.sessions), [webinar.sessions]);
-  const showAgenda = live.waiting.agenda && webinar.sessions.length > 0;
+  const agendaSessions = live.waiting.agenda ? webinar.sessions.filter(isScheduledSession) : [];
+  const showAgenda = agendaSessions.length > 0;
   /**
    * 사회적 증거 밴드 — **누적 사전등록자 수**를 쓴다(지금 접속 중인 인원이 아니라).
    * 등록을 망설이는 사람에게 보여 주는 숫자라, 여태 몇 명이 등록했는지가 설득력이 있다.
@@ -428,7 +429,7 @@ export default function PreLiveWaiting({
               <div className="plw-ag">
                 {/* 개수는 실제 세션만 — 휴식·Q&A 를 세면 "3개 세션"이 "5개 세션"으로 부풀었다 */}
                 <div className="h"><h3>세션 순서</h3><span>{agendaNumbering.realCount}개 세션</span></div>
-                {webinar.sessions.map((sn) => {
+                {agendaSessions.map((sn) => {
                   /**
                    * 종류 표기는 유형 표가 만든다(sessionKicker). 예전엔 여기서 삼항 체인이었고,
                    * 표에 없는 유형이 else 로 떨어져 `Session ${displayNumber ?? sn.number}` 가 됐다 —
@@ -454,7 +455,7 @@ export default function PreLiveWaiting({
                       <span className="mk" />
                       <div>
                         {/* 제목이 먼저 — 분류 칩은 아래로 내린다(예전엔 칩이 시선을 먼저 먹었다). */}
-                        <h4>{sn.title}</h4>
+                        {sn.title && <h4>{sn.title}</h4>}
                         <span className="kd">{kd}</span>
                         {/**
                           * 로고는 그리지 않는다 — 랜딩 타임테이블의 접힌 줄과 같은 판단이다.

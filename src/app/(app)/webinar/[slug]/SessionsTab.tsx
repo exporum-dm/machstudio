@@ -24,6 +24,8 @@ import {
   isRealSession,
   sessionHasSpeaker,
   sessionTypeLabel,
+  sessionTypeMeta,
+  sessionDetailsError,
 } from "@/lib/webinar-sessions";
 import { btnCls, FIELD_CLS, FINISH, R, Segmented, UrlField } from "@/components/ui/primitives";
 import { normalizeSpeakerLinks, parseSpeakerLink, SPEAKER_LINKS_MAX } from "@/lib/webinar-speaker-links";
@@ -193,6 +195,7 @@ function SessionRow({
 /** 유형별 제목 예시 — 삼항 체인이던 것을 표로. 유형이 늘 때 체인을 늘리지 않게. */
 const TITLE_PLACEHOLDER: Record<string, string> = {
   opening: "예: 개회사 · 환영 인사",
+  moderator: "예: 대담 진행",
   session: "예: AI 기반 데이터 분석 플랫폼의 혁신",
   qa: "예: 라이브 Q&A",
   break: "예: 휴식",
@@ -300,6 +303,8 @@ function SessionFormFields({
    * `!== "break"`, 랜딩은 `=== "session"`). 오프닝·클로징은 사람이 서는 순서라 연사를 받는다.
    */
   const hasSpeaker = sessionHasSpeaker(form.type);
+  const typeMeta = sessionTypeMeta(form.type);
+  const personLabel = form.type === "moderator" ? "모더레이터" : "연사";
   /* 라벨↔입력을 id 로 묶는다. useId 인 이유: 이 폼은 '추가'와 '수정'이 동시에 열릴 수 있어
      고정 id("ses-order")면 두 벌이 겹쳐 라벨이 엉뚱한 칸을 가리켰다. */
   const uid = useId();
@@ -314,7 +319,7 @@ function SessionFormFields({
     kind: "photo" | "logo",
   ) => {
     const spec = kind === "photo"
-      ? { validate: validateSpeakerPhoto, endpoint: "speaker-photo", field: "speakerPhotoUrl", noun: "연사 사진", ref: fileInputRef }
+      ? { validate: validateSpeakerPhoto, endpoint: "speaker-photo", field: "speakerPhotoUrl", noun: `${personLabel} 사진`, ref: fileInputRef }
       : { validate: validateSessionLogo, endpoint: "session-logo", field: "logoUrl", noun: "로고", ref: logoInputRef };
 
     const validationError = spec.validate(file);
@@ -369,7 +374,7 @@ function SessionFormFields({
         </select>
       </div>
       <div className="col-span-12 sm:col-span-7">
-        <label htmlFor={`${uid}-title`} className="text-xs text-muted-foreground mb-1 block">제목</label>
+        <label htmlFor={`${uid}-title`} className="text-xs text-muted-foreground mb-1 block">제목{typeMeta?.titleOptional && " (선택)"}</label>
         <input
           id={`${uid}-title`}
           type="text"
@@ -385,7 +390,7 @@ function SessionFormFields({
       {hasSpeaker && (
         <>
           <div className="col-span-12 sm:col-span-4">
-            <label htmlFor={`${uid}-speaker`} className="text-xs text-muted-foreground mb-1 block">연사 이름</label>
+            <label htmlFor={`${uid}-speaker`} className="text-xs text-muted-foreground mb-1 block">{personLabel} 이름</label>
             <input
               id={`${uid}-speaker`}
               type="text"
@@ -409,7 +414,7 @@ function SessionFormFields({
         </>
       )}
       <div className="col-span-6 sm:col-span-2">
-        <label htmlFor={`${uid}-start`} className="text-xs text-muted-foreground mb-1 block">시작</label>
+        <label htmlFor={`${uid}-start`} className="text-xs text-muted-foreground mb-1 block">시작{typeMeta?.timeOptional && " (선택)"}</label>
         <input
           id={`${uid}-start`}
           type="time"
@@ -419,7 +424,7 @@ function SessionFormFields({
         />
       </div>
       <div className="col-span-6 sm:col-span-2">
-        <label htmlFor={`${uid}-end`} className="text-xs text-muted-foreground mb-1 block">종료</label>
+        <label htmlFor={`${uid}-end`} className="text-xs text-muted-foreground mb-1 block">종료{typeMeta?.timeOptional && " (선택)"}</label>
         <input
           id={`${uid}-end`}
           type="time"
@@ -441,7 +446,7 @@ function SessionFormFields({
       </div>
       {hasSpeaker && (
       <div className="col-span-12">
-        <label htmlFor={`${uid}-bio`} className="text-xs text-muted-foreground mb-1 block">연사 약력·경력</label>
+        <label htmlFor={`${uid}-bio`} className="text-xs text-muted-foreground mb-1 block">{personLabel} 약력·경력</label>
         <textarea
           id={`${uid}-bio`}
           value={form.speakerBio}
@@ -531,7 +536,7 @@ function SessionFormFields({
       {hasSpeaker && (
         <div className="col-span-12">
           <ImagePicker
-            title="연사 사진 (선택)"
+            title={`${personLabel} 사진 (선택)`}
             hint="랜딩 세션 카드·상세 팝업과 라이브 아젠다에 함께 쓰여요."
             shape="circle"
             source={photoSource}
@@ -680,8 +685,8 @@ export default function SessionsTab({
 
   const validate = (form: SessionForm) => {
     if (!Number.isInteger(Number(form.number)) || Number(form.number) < 1) return "세션 번호를 확인해주세요";
-    if (!form.title.trim()) return "세션 제목을 입력해주세요";
-    if (!form.startTime || !form.endTime) return "세션 시간을 입력해주세요";
+    const detailsError = sessionDetailsError(form);
+    if (detailsError) return detailsError;
     return null;
   };
 
@@ -932,10 +937,12 @@ export default function SessionsTab({
                           {sessionTypeLabel(session.type)}
                         </span>
                       )}
-                      <h4 className="text-sm font-medium">{session.title}</h4>
-                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
-                        {session.startTime} - {session.endTime}
-                      </span>
+                      {cleanSessionText(session.title) && <h4 className="text-sm font-medium">{session.title}</h4>}
+                      {(session.startTime || session.endTime) && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                          {[session.startTime, session.endTime].filter(Boolean).join(" – ")}
+                        </span>
+                      )}
                     </div>
                     {/* cleanSessionText: 레거시 행에 문자열 "null" 이 남아 있어도 회색 "null" 이 안 찍히게 */}
                     {cleanSessionText(session.speaker) && (

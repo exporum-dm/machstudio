@@ -4,7 +4,7 @@ import { safeHttpUrl } from "@/lib/webinar-config";
 import { serializeSpeakerLinks } from "@/lib/webinar-speaker-links";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { SESSION_TYPE_VALUES } from "@/lib/webinar-sessions";
+import { SESSION_TYPE_VALUES, sessionDetailsError } from "@/lib/webinar-sessions";
 import { logActivity } from "@/lib/activity";
 
 async function authorize(webinarId: string, sessionId: string, userId: string) {
@@ -44,22 +44,23 @@ export async function PATCH(
   if (number !== undefined && (!Number.isInteger(number) || number < 1)) {
     return NextResponse.json({ error: "세션 번호를 확인해주세요" }, { status: 400 });
   }
-  if (title !== undefined && !title) {
-    return NextResponse.json({ error: "세션 제목을 입력해주세요" }, { status: 400 });
-  }
-  if (startTime !== undefined && !startTime) {
-    return NextResponse.json({ error: "시작 시간을 입력해주세요" }, { status: 400 });
-  }
-  if (endTime !== undefined && !endTime) {
-    return NextResponse.json({ error: "종료 시간을 입력해주세요" }, { status: 400 });
-  }
   /**
    * 유형은 400 으로 거른다. 예전엔 모르는 값이 update data 에서 **통째로 누락**되어 기존 값이
    * 유지됐다 — POST(조용히 "session" 강제)와 실패 모드가 다른데 둘 다 성공 응답을 줬다.
    * 낙관적 UI 는 성공처럼 보이고 새로고침하면 되돌아간다.
    */
-  if (body.type !== undefined && !SESSION_TYPE_VALUES.includes(String(body.type))) {
+  const type = body.type === undefined ? undefined : String(body.type);
+  if (type !== undefined && !SESSION_TYPE_VALUES.includes(type)) {
     return NextResponse.json({ error: "세션 유형을 확인해주세요" }, { status: 400 });
+  }
+  if (type !== undefined || title !== undefined || startTime !== undefined || endTime !== undefined) {
+    const error = sessionDetailsError({
+      type: type ?? session.type,
+      title: title ?? session.title,
+      startTime: startTime ?? session.startTime,
+      endTime: endTime ?? session.endTime,
+    });
+    if (error) return NextResponse.json({ error }, { status: 400 });
   }
 
   // number(=진행 순서)는 표시값이 아니라 WebinarQA.sessionNumber 의 참조 키다(reorder 라우트
@@ -74,7 +75,7 @@ export async function PATCH(
       where: { id: session.id },
       data: {
         ...(number !== undefined && { number }),
-        ...(body.type !== undefined && { type: String(body.type) }),
+        ...(type !== undefined && { type }),
         ...(title !== undefined && { title }),
         // `?? ""` 가 반드시 있어야 한다. body.speaker 가 JSON null 이면 null !== undefined 라 이 항목이
         // 통과하고, String(null) === "null" 이 그대로 저장돼 화면에 "null" 이 찍힌다.
