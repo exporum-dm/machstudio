@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Info, Lightbulb, Loader2, RefreshCw } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { Btn, FINISH, R, Segmented } from "@/components/ui/primitives";
 import { useChartColors } from "@/components/ui/use-chart-colors";
@@ -474,7 +474,7 @@ export default function AnalysisTab({ sourceId }: { sourceId: string }) {
       {data.audiences.length > 1 && <Segmented<string> label="분석 범위" value={audience} onChange={setAudience} options={[{value:"",label:"전체"},...data.audiences.map((item)=>({value:item.value,label:`${item.value} (${n(item.analysis.kpi.registrations.total)})`}))]} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3"><Card className="col-span-2 lg:col-span-1"><p className="text-xs text-muted-foreground">전체 등록</p><p className="mt-1 text-3xl font-semibold tabular-nums">{n(k.registrations.total)}명</p></Card>{k.registrations.unknown === k.registrations.total ? <Card><p className="text-xs text-muted-foreground">등록 경로 미상</p><p className="mt-1 text-2xl font-semibold tabular-nums">{n(k.registrations.unknown)}건</p><p className="mt-1 text-xs text-muted-foreground">원본에 사전·현장 구분이 없습니다.</p></Card> : <><Card><p className="text-xs text-muted-foreground">사전등록</p><p className="mt-1 text-2xl font-semibold tabular-nums">{n(k.registrations.pre)}명</p></Card><Card><p className="text-xs text-muted-foreground">현장등록</p><p className="mt-1 text-2xl font-semibold tabular-nums">{n(k.registrations.onsite)}명</p></Card>{Boolean(k.registrations.unknown) && <Card><p className="text-xs text-muted-foreground">등록 경로 미상</p><p className="mt-1 text-2xl font-semibold tabular-nums">{n(k.registrations.unknown!)}건</p></Card>}</>}</div>
       <Card><SectionTitle title="실제 방문·방문율 미집계" hint="이 행사는 바코드·입장 기록을 수집하지 않았습니다. 현장등록 이력은 등록 경로에 반영하며, 방문자 수나 미방문 여부를 추정하지 않습니다." /></Card>
-      <Card><SectionTitle title="등록 추이" hint={a.daily.length ? "원본 응답시간 기준" : "원본 등록일시가 없어 등록 추이를 집계하지 않습니다."} /><div className="h-56"><ResponsiveContainer width="100%" height="100%"><LineChart data={a.daily} margin={{top:8,right:8,left:-16,bottom:0}}><CartesianGrid strokeDasharray="3 3" stroke={colors.grid} /><XAxis dataKey="date" tickFormatter={md} tick={{fontSize:10,fill:colors.axis}} /><YAxis tick={{fontSize:10,fill:colors.axis}} /><Tooltip content={<ChartTip />} /><Legend /><Line type="monotone" dataKey="pre" name="사전등록" stroke={seriesPre} dot={false} /><Line type="monotone" dataKey="onsite" name="현장등록" stroke={seriesOnsite} dot={false} /></LineChart></ResponsiveContainer></div></Card>
+      <Card><SectionTitle title="등록 추이" hint={a.daily.length ? "원본 응답시간 기준 · 누적은 오른쪽 축" : "원본 등록일시가 없어 등록 추이를 집계하지 않습니다."} /><div className="h-56"><ResponsiveContainer width="100%" height="100%"><LineChart data={a.daily} margin={{top:8,right:-8,left:-16,bottom:0}}><CartesianGrid strokeDasharray="3 3" stroke={colors.grid} /><XAxis dataKey="date" tickFormatter={md} tick={{fontSize:10,fill:colors.axis}} /><YAxis yAxisId="day" tick={{fontSize:10,fill:colors.axis}} /><YAxis yAxisId="sum" orientation="right" tick={{fontSize:10,fill:colors.chat}} /><Tooltip content={<ChartTip />} /><Legend /><Line yAxisId="day" type="monotone" dataKey="pre" name="사전등록" stroke={seriesPre} dot={false} /><Line yAxisId="day" type="monotone" dataKey="onsite" name="현장등록" stroke={seriesOnsite} dot={false} /><Line yAxisId="sum" type="monotone" dataKey="cumulative" name="누적" stroke={colors.chat} strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div></Card>
       <section className="space-y-3"><h3 className="text-sm font-semibold">질문별 등록 응답</h3><div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">{a.segments.filter((seg)=>!seg.key.startsWith("__")).map((seg)=><RegistrationQuestionCard key={seg.key} seg={seg} color={colors.chat} />)}</div></section>
     </div>
   );
@@ -619,18 +619,24 @@ export default function AnalysisTab({ sourceId }: { sourceId: string }) {
 
       {/* 등록 추이 */}
       <Card>
-        <SectionTitle title="등록 추이" hint="날짜별 등록(현지 날짜). 막대 위에 마우스를 올리면 사전·현장 수가 나와요." />
+        <SectionTitle title="등록 추이" hint="막대는 그날 등록(현지 날짜), 선은 누적. 누적은 오른쪽 축을 봐요." />
         <div className="h-60">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={a.daily.map((d) => ({ ...d, label: md(d.date) }))} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+            {/*
+              누적은 날짜별 수보다 수십 배 크다. 같은 축에 두면 막대가 바닥에 깔려 그날의
+              많고 적음이 안 보이므로 축을 오른쪽에 따로 둔다.
+            */}
+            <ComposedChart data={a.daily.map((d) => ({ ...d, label: md(d.date) }))} margin={{ top: 8, right: -8, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: colors.axis }} tickLine={false} axisLine={false} minTickGap={12} />
-              <YAxis tick={{ fontSize: 10, fill: colors.axis }} tickLine={false} axisLine={false} />
+              <YAxis yAxisId="day" tick={{ fontSize: 10, fill: colors.axis }} tickLine={false} axisLine={false} />
+              <YAxis yAxisId="sum" orientation="right" tick={{ fontSize: 10, fill: colors.chat }} tickLine={false} axisLine={false} />
               <Tooltip content={<ChartTip />} cursor={{ fill: colors.grid, fillOpacity: 0.4 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} iconType="square" iconSize={8} />
-              <Bar dataKey="pre" name="사전등록" stackId="r" fill={seriesPre} />
-              <Bar dataKey="onsite" name="현장등록" stackId="r" fill={seriesOnsite} radius={[4, 4, 0, 0]} />
-            </BarChart>
+              <Bar yAxisId="day" dataKey="pre" name="사전등록" stackId="r" fill={seriesPre} />
+              <Bar yAxisId="day" dataKey="onsite" name="현장등록" stackId="r" fill={seriesOnsite} radius={[4, 4, 0, 0]} />
+              <Line yAxisId="sum" type="monotone" dataKey="cumulative" name="누적" stroke={colors.chat} strokeWidth={2} dot={false} />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </Card>
