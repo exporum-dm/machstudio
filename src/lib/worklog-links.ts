@@ -14,10 +14,18 @@
  * http·https 만 링크로 본다 — javascript: 같은 건 그냥 글자로 남는다.
  */
 
-/** 한 조각. url 이 있으면 링크, 없으면 그냥 글자. */
+/**
+ * 한 조각. url 이 있으면 링크, 없으면 그냥 글자.
+ *
+ * start·end 는 **원문에서 이 조각이 차지한 자리**다. 화면에 보이는 글자(설명)와 원문
+ * ("[설명](주소)")의 길이가 다르므로, 그려 둔 글을 눌러 그 자리에 커서를 두려면
+ * 눌린 조각에서 원문 자리로 되짚을 수 있어야 한다.
+ */
 export interface WorkTextSegment {
   text: string;
   url?: string;
+  start: number;
+  end: number;
 }
 
 export interface WorkLink {
@@ -93,11 +101,11 @@ export function parseWorkText(text: string): WorkTextSegment[] {
   const segments: WorkTextSegment[] = [];
   let cursor = 0;
   for (const hit of hits) {
-    if (hit.start > cursor) segments.push({ text: source.slice(cursor, hit.start) });
-    segments.push({ text: hit.label, url: hit.url });
+    if (hit.start > cursor) segments.push({ text: source.slice(cursor, hit.start), start: cursor, end: hit.start });
+    segments.push({ text: hit.label, url: hit.url, start: hit.start, end: hit.end });
     cursor = hit.end;
   }
-  if (cursor < source.length) segments.push({ text: source.slice(cursor) });
+  if (cursor < source.length) segments.push({ text: source.slice(cursor), start: cursor, end: source.length });
   return segments;
 }
 

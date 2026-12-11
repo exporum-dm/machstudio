@@ -87,16 +87,60 @@ const linksTo = (href: string) => anchors().filter((a) => a.href === href);
  * 내 칸이든 남의 칸이든 **한 번에 눌러서 갈 자리**가 있어야 한다.
  */
 describe("업무일지 줄의 링크", () => {
-  it("내가 고칠 수 있는 줄에도 누를 수 있는 링크가 남는다", async () => {
+/**
+   * 구글 독스처럼 **글자 자체가 링크**로 보여야 한다. 주소가 글에 그대로 드러나면
+   * 좁은 칸이 주소에 잡아먹혀 무슨 일인지가 안 보인다.
+   */
+  it("링크가 걸린 줄은 글자 자체가 링크로 보이고 주소는 숨는다", async () => {
     await renderTab([entry({ content: "[사전등록 폼 수정](https://a.test/form) 완료" })]);
     const found = linksTo("https://a.test/form");
-    expect(found.length).toBeGreaterThan(0);
-    // 설명이 보여야 한다 — 긴 주소가 좁은 칸을 잡아먹으면 무슨 일인지 안 보인다.
-    expect(found.some((a) => a.textContent?.includes("사전등록 폼 수정"))).toBe(true);
-    expect(found.every((a) => a.target === "_blank" && a.rel.includes("noopener"))).toBe(true);
-    // 적은 글 그대로 저장된다 — 링크는 그 문장의 일부다.
+    expect(found.length).toBe(1);
+    expect(found[0].textContent).toBe("사전등록 폼 수정");
+    expect(found[0].target).toBe("_blank");
+    expect(found[0].rel).toContain("noopener");
+    // 주소도, 대괄호 문법도 화면에 안 보인다.
+    expect(container.textContent).not.toContain("https://a.test/form");
+    expect(container.textContent).not.toContain("](");
+    expect(container.textContent).toContain("사전등록 폼 수정 완료");
+    // 고치는 칸은 아직 안 떠 있다 — 누르면 나온다.
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  /** 링크가 보이기만 하고 고칠 수 없으면 쓸 수 없다 — 글자를 누르면 그 자리부터 고쳐야 한다. */
+  it("글자를 누르면 원문이 든 고치기 칸으로 바뀐다", async () => {
+    await renderTab([entry({ content: "[폼 수정](https://a.test/form) 완료" })]);
+    const span = [...container.querySelectorAll("span[data-seg]")].find((el) => el.textContent?.includes("완료"))!;
+    act(() => { span.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })); });
     const area = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(area.value).toBe("[사전등록 폼 수정](https://a.test/form) 완료");
+    // 적은 글 그대로 저장돼 있다 — 링크는 그 문장의 일부다.
+    expect(area.value).toBe("[폼 수정](https://a.test/form) 완료");
+  });
+
+  /**
+   * 링크가 걸린 줄은 글자만 보여 주므로 포커스를 받을 textarea 가 없다. 그대로 두면
+   * ↑↓ 로 그 줄까지 내려왔을 때 **이동이 멈춘다** — 키보드로만 쓰는 사람이 갇힌다.
+   */
+  it("↑↓ 로 링크 줄에 닿으면 고치기 칸이 열려 이동이 이어진다", async () => {
+    await renderTab([
+      entry({ id: "a", sortOrder: 1, content: "배너 교체" }),
+      entry({ id: "b", sortOrder: 2, content: "[폼 수정](https://a.test/form)" }),
+    ]);
+    // 링크 줄은 처음엔 글자만 — textarea 는 위 줄 하나뿐이다.
+    expect(container.querySelectorAll("textarea")).toHaveLength(1);
+    const first = container.querySelector("textarea") as HTMLTextAreaElement;
+    act(() => { first.focus(); });
+    first.setSelectionRange(first.value.length, first.value.length);
+    pressKey(first, "ArrowDown");
+    await flush();
+    const areas = [...container.querySelectorAll("textarea")] as HTMLTextAreaElement[];
+    expect(areas.some((a) => a.value === "[폼 수정](https://a.test/form)")).toBe(true);
+  });
+
+  /** 링크 없는 줄까지 바꿔치기하면 한 번 더 눌러야 타이핑이 시작돼 일지가 느려진다. */
+  it("링크 없는 줄은 종전대로 바로 타이핑되는 칸이다", async () => {
+    await renderTab([entry({ content: "배너 교체" })]);
+    const area = container.querySelector("textarea") as HTMLTextAreaElement;
+    expect(area.value).toBe("배너 교체");
   });
 
   /** 나간 사람이 적어 둔 줄처럼 고칠 수 없는 줄 — 거기선 글 안에서 바로 링크가 된다. */

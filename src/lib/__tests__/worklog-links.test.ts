@@ -5,22 +5,25 @@ const linked = (text: string) => parseWorkText(text).filter((s) => s.url);
 
 describe("업무일지 줄 안의 링크", () => {
   it("설명과 주소를 함께 적으면 설명이 보이고 주소로 간다", () => {
-    const segments = parseWorkText("[사전등록 폼 수정](https://machstudio.vercel.app/collect/abc) 완료");
+    const raw = "[사전등록 폼 수정](https://machstudio.vercel.app/collect/abc) 완료";
+    const segments = parseWorkText(raw);
     expect(segments).toEqual([
-      { text: "사전등록 폼 수정", url: "https://machstudio.vercel.app/collect/abc" },
-      { text: " 완료" },
+      { text: "사전등록 폼 수정", url: "https://machstudio.vercel.app/collect/abc", start: 0, end: raw.indexOf(" 완료") },
+      { text: " 완료", start: raw.indexOf(" 완료"), end: raw.length },
     ]);
+    // 원문 자리는 화면에서 눌린 글자를 원문으로 되짚는 근거다 — 어긋나면 커서가 엉뚱한 데 선다.
+    for (const segment of segments) expect(raw.slice(segment.start, segment.end)).toContain(segment.url ? "](" : segment.text);
   });
 
   it("그냥 붙여 넣은 주소도 눌린다 — 가장 흔한 동작이다", () => {
     expect(linked("교박 배너 교체 https://www.educationkorea.kr/pre-registration"))
-      .toEqual([{ text: "https://www.educationkorea.kr/pre-registration", url: "https://www.educationkorea.kr/pre-registration" }]);
+      .toMatchObject([{ text: "https://www.educationkorea.kr/pre-registration", url: "https://www.educationkorea.kr/pre-registration" }]);
   });
 
   /** 주소 끝에 붙은 마침표까지 주소로 보면 링크가 깨진다. */
   it("문장 부호는 주소 밖으로 남긴다", () => {
     const segments = parseWorkText("확인 https://example.test/a.");
-    expect(segments).toEqual([
+    expect(segments).toMatchObject([
       { text: "확인 " },
       { text: "https://example.test/a", url: "https://example.test/a" },
       { text: "." },
@@ -55,7 +58,7 @@ describe("업무일지 줄 안의 링크", () => {
   });
 
   it("링크가 없으면 글자 하나로 돌려준다", () => {
-    expect(parseWorkText("배너 교체")).toEqual([{ text: "배너 교체" }]);
+    expect(parseWorkText("배너 교체")).toEqual([{ text: "배너 교체", start: 0, end: 5 }]);
     expect(parseWorkText("")).toEqual([]);
   });
 });
