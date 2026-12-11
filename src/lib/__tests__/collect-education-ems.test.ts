@@ -13,6 +13,15 @@ const config = normalizeCollectForm({
 });
 
 describe("2027 교육박람회 EMS 키 매핑", () => {
+  it("조달·구매·MD 담당자를 EMS 직책 코드 1739로 변환한다", () => {
+    const answers = { guestType: "일반 사전등록", positionCategory: "조달·구매·MD 담당자" };
+    const mapping = educationEmsValues(config, answers, null);
+
+    expect(mapping.values.positionCategory).toBe(1739);
+    expect(mapping.unmappedKeys).toEqual([]);
+    expect(educationEmsSnapshot(config, answers, null)).toMatchObject({ positionCategory: 1739 });
+  });
+
   it("실제 주소 옵션은 각각 고유한 국가 또는 해당 지역 하위 코드가 있다", () => {
     const countryIds = RESIDENCE_COUNTRIES.map((country) =>
       educationEmsValues(config, { guestType: "일반 사전등록", country }, null).values.countryId);
