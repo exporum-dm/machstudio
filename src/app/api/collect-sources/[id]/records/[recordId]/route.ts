@@ -7,7 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { COLLECT_AWAITING_APPROVAL, collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
 import { isBuilderSource } from "@/lib/collect-columns";
 import { normalizeEmail, primaryFieldKey } from "@/lib/collect-submit";
-import { toE164 } from "@/lib/collect-phone";
+import { countryOfE164, toE164 } from "@/lib/collect-phone";
 import { generateRegistrationNo } from "@/lib/collect-registration-no";
 import { nextDomesticRegistrationNo } from "@/lib/collect-registration-counter";
 import { deliverCollectConfirmation, deliverCollectRejection } from "@/lib/collect-send-confirmation";
@@ -190,27 +190,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const updateData: Record<string, unknown> = {};
   if (data !== undefined && typeof data === "object" && data !== null) {
     updateData.data = data;
-    /**
-     * **정규화 키를 같이 다시 계산한다.**
-     *
-     * emailNormalized·phoneE164 는 data 에서 파생된 값이고, 중복 차단(§6.2)과 등록
-     * 확인 조회(§10.1)가 그 둘만 본다. data 만 고치면 두 값이 옛 주소를 계속 가리켜서
-     * ① 같은 사람이 고친 주소로 다시 등록해도 중복에 안 걸리고
-     * ② 아무도 쓰지 않는 옛 주소가 그 전시에서 영구 차단되고
-     * ③ 등록자는 고친 주소로 자기 QR 을 못 찾는다.
-     * 셋 다 조용히 어긋나는 종류라, 오타 하나 고쳐 준 것이 원인이라고는 아무도 못 찾는다.
-     *
-     * 빌더형만 해당한다 — 연동형은 이 컬럼들을 쓰지 않고(항상 null), 그쪽 화면은
-     * 레코드 52,000건이 그대로 돌아가야 한다.
-     */
-    if (isBuilderSource(auth.source)) {
-      const config = normalizeCollectForm(auth.source.formConfig);
-      const emailKey = primaryFieldKey(config, data, "email");
-      const phoneKey = primaryFieldKey(config, data, "tel");
-      const phoneRaw = phoneKey ? String(data[phoneKey] ?? "").trim() : "";
-      updateData.emailNormalized = emailKey ? normalizeEmail(data[emailKey]) : null;
-      updateData.phoneE164 = phoneRaw ? toE164(phoneRaw, config.validation.defaultCountry) : null;
-    }
   }
   if (utmSource !== undefined) updateData.utmSource = utmSource || null;
   if (utmMedium !== undefined) updateData.utmMedium = utmMedium || null;
@@ -229,9 +208,40 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // GET 은 이미 findFirst({ id, sourceId }) 로 걸러 왔는데 PATCH/DELETE 만 빠져 있었다.
   const target = await prisma.collectRecord.findFirst({
     where: { id: recordId, sourceId: id },
-    select: { id: true },
+    select: { id: true, data: true, phoneE164: true },
   });
   if (!target) return NextResponse.json({ error: "레코드를 찾을 수 없어요" }, { status: 404 });
+
+  /**
+   * **정규화 키를 같이 다시 계산한다.**
+   *
+   * emailNormalized·phoneE164 는 data 에서 파생된 값이고, 중복 차단(§6.2)과 등록
+   * 확인 조회(§10.1)가 그 둘만 본다. data 만 고치면 두 값이 옛 주소를 계속 가리켜서
+   * ① 같은 사람이 고친 주소로 다시 등록해도 중복에 안 걸리고
+   * ② 아무도 쓰지 않는 옛 주소가 그 전시에서 영구 차단되고
+   * ③ 등록자는 고친 주소로 자기 QR 을 못 찾는다.
+   * 셋 다 조용히 어긋나는 종류라, 오타 하나 고쳐 준 것이 원인이라고는 아무도 못 찾는다.
+   *
+   * 빌더형만 해당한다 — 연동형은 이 컬럼들을 쓰지 않고(항상 null), 그쪽 화면은
+   * 레코드 52,000건이 그대로 돌아가야 한다.
+   */
+  if (data && typeof data === "object" && isBuilderSource(auth.source)) {
+    const config = normalizeCollectForm(auth.source.formConfig);
+    const emailKey = primaryFieldKey(config, data, "email");
+    const phoneKey = primaryFieldKey(config, data, "tel");
+    const phoneRaw = phoneKey ? String(data[phoneKey] ?? "").trim() : "";
+    const previousData = (target.data ?? {}) as Record<string, unknown>;
+    const previousPhoneKey = primaryFieldKey(config, previousData, "tel");
+    const previousPhoneRaw = previousPhoneKey ? String(previousData[previousPhoneKey] ?? "").trim() : "";
+    updateData.emailNormalized = emailKey ? normalizeEmail(data[emailKey]) : null;
+
+    // Keep the registrant's chosen country when an operator edits another field.
+    if (!target.phoneE164 || !phoneRaw || phoneKey !== previousPhoneKey || phoneRaw !== previousPhoneRaw) {
+      const previousCountry = countryOfE164(target.phoneE164);
+      updateData.phoneE164 = toE164(phoneRaw, config.validation.defaultCountry)
+        ?? (previousCountry ? toE164(phoneRaw, previousCountry) : null);
+    }
+  }
 
   /**
    * 이메일을 **이미 등록된 주소로** 고치면 부분 유니크 인덱스에 부딪힌다(§6.2).
