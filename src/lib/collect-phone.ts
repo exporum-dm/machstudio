@@ -66,3 +66,7 @@ export function stripPhoneInput(value: string): string {
   const plus = value.trimStart().startsWith("+") ? "+" : "";
   return plus + value.replace(/[^0-9]/g, "");
 }
+
+export function countryOfE164(value: string | null): CountryCode | undefined {
+  return value?.startsWith("+") ? parsePhoneNumberFromString(value)?.country : undefined;
+}
