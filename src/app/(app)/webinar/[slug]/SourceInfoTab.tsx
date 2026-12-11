@@ -27,6 +27,7 @@ import { Segmented } from "@/components/ui/primitives";
 import { useAutosave, useExternalSync } from "@/components/ui/use-autosave";
 import type { TranslationEntry } from "@/lib/translation-entry";
 import { ENGLISH_SESSION_FIELDS, normalizeWebinarSourceEnglish, type WebinarSourceEnglish } from "@/lib/webinar-source-i18n";
+import { sessionTypeLabel } from "@/lib/webinar-sessions";
 import BasicInfoTab from "./BasicInfoTab";
 import SessionsTab from "./SessionsTab";
 import BrandSection from "./BrandSection";
@@ -117,7 +118,7 @@ export default function SourceInfoTab({
       write: (current: WebinarSourceEnglish, value: string) => ({ ...current, [key]: value }),
     })),
     ...webinar.sessions.flatMap((session) => ENGLISH_SESSION_FIELDS.map((key) => ({
-      id: session.id + ":" + key, group: session.number + ". " + session.title, context: ENGLISH_FIELD_LABELS[key],
+      id: session.id + ":" + key, group: session.number + ". " + (session.title || sessionTypeLabel(session.type)), context: ENGLISH_FIELD_LABELS[key],
       base: session[key] ?? "", value: english.sessions[session.id]?.[key] ?? "",
       multiline: key === "description" || key === "speakerBio",
       write: (current: WebinarSourceEnglish, value: string) => ({

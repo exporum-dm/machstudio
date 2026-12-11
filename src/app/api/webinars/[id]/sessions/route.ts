@@ -3,7 +3,7 @@ import { safeHttpUrl } from "@/lib/webinar-config";
 import { serializeSpeakerLinks } from "@/lib/webinar-speaker-links";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_SESSION_TYPE, SESSION_TYPE_VALUES } from "@/lib/webinar-sessions";
+import { DEFAULT_SESSION_TYPE, SESSION_TYPE_VALUES, sessionDetailsError } from "@/lib/webinar-sessions";
 import { logActivity } from "@/lib/activity";
 
 async function authorize(webinarId: string, userId: string) {
@@ -52,12 +52,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!Number.isInteger(number) || number < 1) {
     return NextResponse.json({ error: "세션 번호를 확인해주세요" }, { status: 400 });
   }
-  if (!title) {
-    return NextResponse.json({ error: "세션 제목을 입력해주세요" }, { status: 400 });
-  }
-  if (!startTime || !endTime) {
-    return NextResponse.json({ error: "세션 시간을 입력해주세요" }, { status: 400 });
-  }
   /**
    * 유형은 400 으로 거른다. 예전엔 모르는 값을 조용히 "session" 으로 **강제 저장**했다 —
    * 새 유형을 추가할 때 클라이언트는 성공(201)을 받고 저장된 값만 다르니, "왜 유형이 안 바뀌지"
@@ -67,6 +61,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!SESSION_TYPE_VALUES.includes(type)) {
     return NextResponse.json({ error: "세션 유형을 확인해주세요" }, { status: 400 });
   }
+  const error = sessionDetailsError({ type, title, startTime, endTime });
+  if (error) return NextResponse.json({ error }, { status: 400 });
 
   const session = await prisma.webinarSession.create({
     data: {

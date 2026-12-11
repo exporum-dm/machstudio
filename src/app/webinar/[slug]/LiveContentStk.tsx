@@ -11,7 +11,7 @@ import { motion } from "framer-motion";
 import { getYouTubeVideoId } from "@/lib/youtube";
 import { CheckCircle2, ChevronDown, Send, Share2 } from "lucide-react";
 import { formatKst, kstDateString } from "@/lib/datetime";
-import { buildSessionNumbering, cleanSessionText, isPauseSession, isRealSession, parseSpeaker, resolveLiveSessionHighlights, resolveSessionRef, sessionHasSpeaker, sessionTypeLabel } from "@/lib/webinar-sessions";
+import { buildSessionNumbering, cleanSessionText, isPauseSession, isRealSession, isScheduledSession, parseSpeaker, resolveLiveSessionHighlights, resolveSessionRef, sessionHasSpeaker, sessionTypeLabel } from "@/lib/webinar-sessions";
 import { normalizeLiveSessionDisplay, type LiveSessionDisplay } from "@/lib/webinar-config";
 import type { OwnWebinarQuestion } from "@/lib/webinar-qa-history";
 import SurveyForm, { SURVEY_FORM_CSS, clearSurveyDraft } from "./SurveyForm";
@@ -443,7 +443,7 @@ export default function LiveContentStk({
     // 시작 시각이 직전 세션보다 앞서면 날짜가 넘어간 것으로 보고 dayOffset을 누적한다.
     let dayOffset = 0;
     let prevRawStartMs = -Infinity;
-    const list = webinar.sessions.map((s) => {
+    const list = webinar.sessions.filter(isScheduledSession).map((s) => {
       const rawStartMs = hhmmToMs(dayStr, s.startTime);
       const rawEndMs = hhmmToMs(dayStr, s.endTime);
       const valid = !Number.isNaN(rawStartMs) && !Number.isNaN(rawEndMs);
@@ -479,7 +479,7 @@ export default function LiveContentStk({
     ? // 휴식·Q&A 는 번호가 없다 → "지금 휴식" 처럼 종류만 알려준다
       `${activeSession ? "지금" : "다음"} ${metaKind}${focusDisplayNo !== null ? ` · ${focusDisplayNo}/${numbering.realCount}` : ""}`
     : null;
-  const metaTitle = focus?.title || webinar.name;
+  const metaTitle = focus ? focus.title || metaKind : webinar.name;
   const metaDesc = focus?.description || webinar.description;
   // 연사 없는 유형(휴식)은 비운다. 레거시 행은 speaker 에 문자열 "null" 이 들어 있을 수 있다.
   // 판정은 유형 표 하나로 — 예전엔 여기가 `!== "break"`(부정형)이고 랜딩은 `=== "session"`

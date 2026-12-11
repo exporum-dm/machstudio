@@ -28,6 +28,7 @@
 import { buildLandingModel } from "./landing/build-model";
 import type { LandingSession } from "./landing/types";
 import { CHOICE_FIELD_TYPES, normalizeLandingPageConfig, normalizeLivePageConfig, normalizeRegistrationForm, safeHttpUrl } from "./webinar-config";
+import { isScheduledSession } from "./webinar-sessions";
 import { getYouTubeVideoId } from "./youtube";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -263,7 +264,7 @@ export function buildExposureReport(input: ExposureInput): ExposureReport {
   add(L("intro", "소개", lp.intro.enabled, lm.showIntro, "소개를 켰지만 제목·본문이 모두 비어 있어요."));
   add(L("audience", "이런 분들께 추천합니다", lp.audience.enabled, lm.showAudience, "추천 대상을 켰지만 대상이 있는 항목이 없어요."));
   // 연사 카드·타임테이블은 섹션 토글이 없다 — 세션 표에서 파생되는 자리라 항상 켜져 있다.
-  add(L("sessions", "연사 카드", true, lm.sessionCards.length > 0, "연사 카드에 표시할 세션이 없어요(오프닝·휴식·Q&A·클로징은 카드에서 빠져요)."));
+  add(L("sessions", "연사·모더레이터 카드", true, lm.sessionCards.length > 0, "카드에 표시할 세션이나 모더레이터 정보가 없어요."));
   add(L("timetable", "타임테이블", true, lm.timetableRows.length > 0, "타임테이블에 표시할 세션이 없어요."));
   add(L("programs", "프로그램", lp.programs.enabled, lm.showPrograms, "프로그램을 켰지만 제목이 있는 항목이 없어요."));
   add(L("highlights", "하이라이트", lp.highlights.enabled, lm.showHighlights, "하이라이트를 켰지만 제목이 있는 항목이 없어요."));
@@ -319,7 +320,7 @@ export function buildExposureReport(input: ExposureInput): ExposureReport {
     ({ id, label, surfaces, owner: "watch", watchState, ...g });
 
   add(W("waiting.agenda", "아젠다", ["waiting", "entry"], "waiting",
-    gate(live.waiting.agenda, input.sessions.length > 0, "아젠다를 켰지만 세션이 없어요.")));
+    gate(live.waiting.agenda, input.sessions.some(isScheduledSession), "아젠다에 표시할 일정이 없어요.")));
   /* 캘린더는 웨비나 일정에서 만든다(webinar-calendar.ts) — 채울 URL 이 없으므로 데이터 게이트도 없다.
      예전에는 URL 미입력이 "켰는데 안 나오는" 상태를 만들었다(모바일 배너가 아예 안 떴다). */
   add(W("waiting.calendar", "캘린더에 추가", ["waiting", "entry"], "waiting", gate(live.waiting.calendar, true, "")));

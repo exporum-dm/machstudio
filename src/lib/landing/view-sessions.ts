@@ -20,6 +20,13 @@ import { parseSpeaker } from "./model";
 import type { LandingModel, LandingSession } from "./types";
 import { IMAGE_PRESETS, transformedImageUrl } from "@/lib/webinar-image";
 
+function sessionCardBadge(m: LandingModel, session: LandingSession): string {
+  const time = [session.startTime, session.endTime].filter(Boolean).join("–");
+  if (session.type !== "moderator") return time;
+  const role = m.locale === "en" ? "Moderator" : "모더레이터";
+  return time ? `${role} · ${time}` : role;
+}
+
 /** 카드/모달에서 반복되는 "→" 화살표. */
 function arrowIcon(): SVGElement {
   return svg(
@@ -90,14 +97,15 @@ function linkIcon(kind: string): SVGElement {
 /** 세션 카드 내부 — article/button 어느 쪽이든 같은 내용. */
 function sessionCardInner(m: LandingModel, session: LandingSession): (Node | false)[] {
   const sp = parseSpeaker(session.speaker, session.speakerCompany);
+  const badge = sessionCardBadge(m, session);
   return [
     Boolean(session.speakerPhotoUrl) &&
       h("img", { class: "session-photo", src: transformedImageUrl(session.speakerPhotoUrl, IMAGE_PRESETS.sessionCardPhoto), alt: "", loading: "lazy" }),
     h(
       "div",
       { class: "session-card-body" },
-      h("span", { class: "session-time" }, session.startTime, "–", session.endTime),
-      h("h3", null, session.title),
+      Boolean(badge) && h("span", { class: "session-time" }, badge),
+      Boolean(session.title) && h("h3", null, session.title),
       /**
        * 연사 정보와 '자세히 보기' 를 **한 줄**에 둔다 — 이름·회사는 왼쪽, 링크는 오른쪽 하단.
        * 예전엔 세로로 쌓여서 링크가 이름 바로 아래 붙었는데, 카드 하단에서 두 정보가
@@ -146,7 +154,9 @@ export function renderSessions(
                 type: "button",
                 class: "session-card is-clickable",
                 "aria-haspopup": "dialog",
-                "aria-label": `${session.title} — ${m.locale === "en" ? "View speaker details" : "연사 상세 보기"}`,
+                "aria-label": session.type === "moderator"
+                  ? [parseSpeaker(session.speaker, session.speakerCompany).name || session.title, m.locale === "en" ? "View moderator details" : "모더레이터 상세 보기"].filter(Boolean).join(" — ")
+                  : `${session.title} — ${m.locale === "en" ? "View speaker details" : "연사 상세 보기"}`,
                 onclick: (e: Event) => onOpen(session, e.currentTarget as HTMLElement),
               },
               sessionCardInner(m, session),
@@ -179,6 +189,7 @@ export function renderTimetable(m: LandingModel): HTMLElement | null {
       { class: "schedule rv" },
       m.timetableRows.map((row) => {
         const meta = sessionTypeMeta(row.type);
+        const tag = row.type === "moderator" && m.locale === "ko" ? meta?.label : meta?.landingTag;
         const sp = parseSpeaker(row.speaker, row.speakerCompany);
         const showSpeaker = sessionHasSpeaker(row.type) && Boolean(sp.name || sp.company);
         // 펼칠 거리가 있는가 — 상세 본문 또는 로고. 로고만 있어도 펼칠 값이 있다(주최 마크 확인).
@@ -194,7 +205,7 @@ export function renderTimetable(m: LandingModel): HTMLElement | null {
               { class: "schedule-name" },
               row.title,
               // 태그 문구도 유형 표에서 — 여기만 "Live Q&A" 로 갈라져 있었다
-              Boolean(meta?.landingTag) && h("span", { class: "tag" }, meta!.landingTag!),
+              Boolean(tag) && h("span", { class: "tag" }, tag),
             ),
             /* 연사 표시 판정을 hasSpeaker 로 통일. 예전엔 `=== "session"` 정확일치라
                **Q&A 의 "전체 연사" 가 랜딩에서만 사라졌다**(라이브는 `!== "break"` 로 보여 줬다).
@@ -268,6 +279,7 @@ export function createSessionDialog(
   const hasSpeaker = hasSpeakerInfo || Boolean(session.logoUrl);
   const photo = session.speakerPhotoUrl;
   const titleId = m.sectionId("modal-title");
+  const badge = sessionCardBadge(m, session);
 
   const closeBtn = h(
     "button",
@@ -318,8 +330,8 @@ export function createSessionDialog(
     h(
       "div",
       { class: "lnd-modal-main" },
-      h("span", { class: "lnd-modal-time" }, session.startTime, "–", session.endTime),
-      h("h3", { id: titleId }, session.title),
+      Boolean(badge) && h("span", { class: "lnd-modal-time" }, badge),
+      h("h3", { id: titleId }, session.title || sp.name || badge),
       Boolean(session.description) && h("p", { class: "lnd-modal-desc" }, session.description),
       hasSpeaker &&
         h(

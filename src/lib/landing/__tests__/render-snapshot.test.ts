@@ -146,6 +146,47 @@ describe("웨비나 랜딩 렌더 — 리팩터 기준선", () => {
     expect(render(webinar)).toContain("김기동");
   });
 
+  it("시간 없는 모더레이터는 영문 프로필 카드에만 표시하고 제목 없는 클로징은 시간표에 표시한다", () => {
+    const base = fixture();
+    const moderator = {
+      id: "moderator", number: 4, type: "moderator", title: "",
+      speaker: "김기동", speakerCompany: "Bitree", startTime: "", endTime: "",
+    };
+    const closing = {
+      id: "closing", number: 5, type: "closing", title: "",
+      speaker: null, startTime: "14:40", endTime: "14:45",
+    };
+    const mount = document.createElement("div");
+    document.body.appendChild(mount);
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const handle = mountLanding({
+      mount,
+      webinar: fixture({
+        sessions: [moderator, closing],
+        config: { ...base.config, sourceEnglish: { sessions: { moderator: { speaker: "Gidong Kim" } } } },
+      }),
+      locale: "en",
+      embedded: false,
+      isPreview: true,
+    });
+    try {
+      const card = mount.querySelector<HTMLButtonElement>(".session-card")!;
+      expect(card.getAttribute("aria-label")).toBe("Gidong Kim — View moderator details");
+      expect(card.querySelector(".session-time")?.textContent).toBe("Moderator");
+      expect(card.querySelector("h3")).toBeNull();
+      expect(mount.querySelectorAll(".schedule-row")).toHaveLength(1);
+      expect(mount.querySelector(".schedule-name")?.textContent).toBe("Closing");
+      card.click();
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector("h3")?.textContent).toBe("Gidong Kim");
+      expect(dialog?.querySelector(".lnd-modal-time")?.textContent).toBe("Moderator");
+    } finally {
+      handle.destroy();
+      mount.remove();
+      scrollTo.mockRestore();
+    }
+  });
+
   it("연사 상세를 닫으면 부드러운 스크롤 설정에서도 위치를 이동 없이 복원한다", () => {
     const mount = document.createElement("div");
     document.body.appendChild(mount);

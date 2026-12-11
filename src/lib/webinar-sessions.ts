@@ -30,6 +30,8 @@ export interface SessionTypeMeta {
   label: string;
   /** 사람이 서는 순서인가. 아니면 연사 이름·소속·약력·사진 입력과 표시를 전부 감춘다. */
   hasSpeaker: boolean;
+  titleOptional?: boolean;
+  timeOptional?: boolean;
   /** "세션 n" 번호와 "N개 세션" 카운트에 포함되는가 (= isRealSession). */
   counts: boolean;
   /**
@@ -55,10 +57,11 @@ export interface SessionTypeMeta {
  */
 export const SESSION_TYPES: readonly SessionTypeMeta[] = [
   { value: "opening", label: "오프닝", hasSpeaker: true, counts: false, kicker: "Opening", landingTag: "Opening", isPause: false },
+  { value: "moderator", label: "모더레이터", hasSpeaker: true, counts: false, kicker: "Moderator", landingTag: "Moderator", isPause: false, titleOptional: true, timeOptional: true },
   { value: "session", label: "세션", hasSpeaker: true, counts: true, kicker: null, landingTag: null, isPause: false },
   { value: "qa", label: "Q&A", hasSpeaker: true, counts: false, kicker: "Q&A", landingTag: "Live Q&A", isPause: false },
   { value: "break", label: "휴식", hasSpeaker: false, counts: false, kicker: "Break", landingTag: null, isPause: true },
-  { value: "closing", label: "클로징", hasSpeaker: true, counts: false, kicker: "Closing", landingTag: "Closing", isPause: false },
+  { value: "closing", label: "클로징", hasSpeaker: true, counts: false, kicker: "Closing", landingTag: "Closing", isPause: false, titleOptional: true },
 ] as const;
 
 /** 기본 유형 — 스키마의 @default 와 같아야 한다. type 이 비어 있는 레거시 행도 이걸로 읽는다. */
@@ -86,6 +89,20 @@ export function sessionTypeLabel(type: string | null | undefined): string | null
 /** 연사 입력·표시를 켜는가. 모르는 유형은 보수적으로 true(입력된 값을 숨기지 않는다). */
 export function sessionHasSpeaker(type: string | null | undefined): boolean {
   return sessionTypeMeta(type)?.hasSpeaker ?? true;
+}
+
+type SessionDetails = { type?: string | null; title: string; startTime: string; endTime: string };
+
+export function sessionDetailsError({ type, title, startTime, endTime }: SessionDetails): string | null {
+  const meta = sessionTypeMeta(type);
+  if (!meta?.titleOptional && !title.trim()) return "세션 제목을 입력해주세요";
+  if (!meta?.timeOptional && (!startTime.trim() || !endTime.trim())) return "세션 시간을 입력해주세요";
+  return null;
+}
+
+/** An untimed moderator is a profile and does not occupy a slot in the running order. */
+export function isScheduledSession({ type, startTime, endTime }: Omit<SessionDetails, "title">): boolean {
+  return !sessionTypeMeta(type)?.timeOptional || Boolean(startTime.trim() && endTime.trim());
 }
 
 /** 빈 시간(휴식)인가 — 진행 순서에서 톤을 낮춰 그리는 유일한 근거. */

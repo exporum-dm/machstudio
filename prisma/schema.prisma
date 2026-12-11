@@ -1328,8 +1328,8 @@ model WebinarSession {
   id              String  @id @default(cuid())
   webinarId       String
   number          Int
-  // 유형 목록의 정본은 src/lib/webinar-sessions.ts 의 SESSION_TYPES 다(현재 5종:
-  // opening | session | qa | break | closing). 여기 enum·CHECK 를 두지 않는 이유는
+  // 유형 목록의 정본은 src/lib/webinar-sessions.ts 의 SESSION_TYPES 다.
+  // 여기 enum·CHECK 를 두지 않는 이유는
   // 유형 추가가 마이그레이션 없이 코드 화이트리스트만으로 끝나게 하려는 것 — 대신
   // 무결성은 CRUD 라우트가 그 상수로 검증해서 지킨다.
   type            String  @default("session")

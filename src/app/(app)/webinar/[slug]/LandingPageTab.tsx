@@ -773,8 +773,8 @@ export default function LandingPageTab({
           <SectionCard title="세션 · 타임테이블" hint="랜딩 노출과 제목 아래 설명을 설정해요.">
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2.5 text-sm ${FINISH.s2}`}>
-                연사 카드 (세션 소개)
-                <Switch checked={state.sessionsEnabled} onChange={(v) => patch({ sessionsEnabled: v })} label="연사 카드 표시" />
+                연사·모더레이터 카드
+                <Switch checked={state.sessionsEnabled} onChange={(v) => patch({ sessionsEnabled: v })} label="연사·모더레이터 카드 표시" />
               </label>
               <label className={`flex items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2.5 text-sm ${FINISH.s2}`}>
                 타임테이블
