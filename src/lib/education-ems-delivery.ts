@@ -24,8 +24,12 @@ async function deliver(row: EducationEmsDelivery, key: string): Promise<Outcome>
       registrationNo: row.registrationNo, data: (record.data ?? {}) as Record<string, unknown>,
       createdAt: record.createdAt, phoneE164: record.phoneE164,
     }, row.changedAt);
-    if (result.unmappedKeys.length) {
-      return { ok: false, errorKey: `unmapped:${result.unmappedKeys.join(",")}`, blocked: true };
+    const issues = [
+      ...result.validationIssues,
+      ...[...new Set(result.unmappedKeys)].map((field) => `${field}.unmapped`),
+    ];
+    if (issues.length) {
+      return { ok: false, errorKey: `validation:${issues.join(",")}`, blocked: true };
     }
     payload = result.payload;
   }

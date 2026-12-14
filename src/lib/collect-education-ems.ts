@@ -26,6 +26,13 @@ const aliases: Record<string, string> = {
 };
 const buyerFields = ["firstNameEn", "lastNameEn", "companyNameEn"] as const;
 const interestFields = ["survey.interestItem1", "survey.interestItem2", "survey.interestItem3"] as const;
+const buyerToVisitorPurpose = new Map([
+  [1253, 1246], [1254, 1247], [1259, 1251], [1260, 1250],
+  [1261, 1249], [1262, 1248], [1263, 1245], [1321, 1320],
+]);
+const buyerOnlyPurposes = new Set([1255, 1256, 1257, 1258]);
+const visitorPurposeCodes = new Set(tables.groups.SURVEY_VISIT_PURPOSE_VISITOR.map(([code]) => Number(code)));
+const buyerPurposeCodes = new Set(tables.groups.SURVEY_VISIT_PURPOSE_BUYER.map(([code]) => Number(code)));
 const textFields = ["lastName", "firstName", "email", "birthDate", "companyName", "departmentName", "positionName"] as const;
 
 export const EDUCATION_EMS_FIELD_KEYS = [
@@ -49,9 +56,11 @@ export function educationEmsValues(
   config: CollectFormConfig,
   data: Record<string, unknown>,
   phoneE164: string | null,
+  { strictVisitPurpose = false } = {},
 ) {
   const result: Record<string, string | number | number[]> = {};
   const unmappedKeys: string[] = [];
+  const validationIssues: string[] = [];
   const type = canonicalBranchValue(config, text(data.guestType));
   const buyer = type === "바이어";
   if (buyer || type === "일반 사전등록") result.guestType = buyer ? 913 : 912;
@@ -119,10 +128,23 @@ export function educationEmsValues(
   const purposeOptions = Array.isArray(purposeValues) ? purposeValues : text(purposeValues) ? [purposeValues] : [];
   const purposes = new Set<number>();
   let other = text(data["survey.visitPurposeEtc"]);
+  let removedBuyerPurpose = false;
   for (const value of purposeOptions) {
     const label = text(value);
     if (!label) continue;
-    const code = codeFor(purposeGroup, koreanOption("survey.visitPurpose", label));
+    const canonicalLabel = koreanOption("survey.visitPurpose", label);
+    if (strictVisitPurpose) {
+      const allowedCodes = buyer ? buyerPurposeCodes : visitorPurposeCodes;
+      const code = /^\d+$/.test(label) ? Number(label) : codeFor(purposeGroup, canonicalLabel)
+        ?? (!buyer ? codeFor("SURVEY_VISIT_PURPOSE_BUYER", canonicalLabel) : undefined);
+      const converted = !buyer && code !== undefined ? buyerToVisitorPurpose.get(code) : undefined;
+      if (code !== undefined && allowedCodes.has(code)) purposes.add(code);
+      else if (converted !== undefined) purposes.add(converted);
+      else if (!buyer && code !== undefined && buyerOnlyPurposes.has(code)) removedBuyerPurpose = true;
+      else if (!validationIssues.includes("survey.visitPurpose.invalid_code")) validationIssues.push("survey.visitPurpose.invalid_code");
+      continue;
+    }
+    const code = codeFor(purposeGroup, canonicalLabel);
     if (code !== undefined) purposes.add(code);
     else if (fields.some((field) => field.key === "survey.visitPurpose" && field.options.some((option) => Object.values(option).includes(label)))) {
       unmappedKeys.push("survey.visitPurpose");
@@ -130,9 +152,14 @@ export function educationEmsValues(
     else if (!other) other = label; // 기존 등록에서 '기타'는 주관식 값 자체를 배열에 저장했다.
     else unmappedKeys.push("survey.visitPurpose");
   }
-  if (other) {
-    purposes.add(buyer ? 1321 : 1320);
+  const otherCode = buyer ? 1321 : 1320;
+  if (other && (!strictVisitPurpose || purposes.has(otherCode))) {
+    purposes.add(otherCode);
     result["survey.visitPurposeEtc"] = other;
+  }
+  if (strictVisitPurpose) {
+    if (removedBuyerPurpose && !purposes.size) validationIssues.push("survey.visitPurpose.empty_after_conversion");
+    if (purposes.has(otherCode) && !other) validationIssues.push("survey.visitPurposeEtc.required");
   }
   if (purposes.size) result["survey.visitPurpose"] = [...purposes];
 
@@ -142,7 +169,7 @@ export function educationEmsValues(
     const parent = codeFor("SURVEY_INTEREST_ITEM", category, 1264);
     putCode(key, value, parent === undefined ? undefined : codeFor("SURVEY_INTEREST_ITEM", item, parent));
   }
-  return { values: result, unmappedKeys };
+  return { values: result, unmappedKeys, validationIssues };
 }
 
 export function educationEmsSnapshot(config: CollectFormConfig, data: Record<string, unknown>, phoneE164: string | null) {
