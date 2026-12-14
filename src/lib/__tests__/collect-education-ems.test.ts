@@ -17,14 +17,15 @@ describe("2027 교육박람회 EMS 키 매핑", () => {
   it("EMS 전송 계약에 맞춰 코드, 동의, 시각과 비어 있는 키를 구성한다", () => {
     const createdAt = new Date("2027-01-10T14:03:00+09:00");
     const updatedAt = new Date("2027-01-11T14:03:00+09:00");
-    const { payload, unmappedKeys } = educationEmsRegistration(config, {
+    const { payload, unmappedKeys, validationIssues } = educationEmsRegistration(config, {
       registrationNo: "90000001", createdAt, phoneE164: "+821012345678",
       data: {
         guestType: "일반 사전등록", positionCategory: "조달·구매·MD 담당자", country: "대한민국 +82 / 서울특별시 / 강남구",
-        birthDate: "1988-01-01", __consent_privacy: true, __consent_thirdParty: true,
+        birthDate: "1988-01-01", firstName: "길동", lastName: "홍", __consent_privacy: true, __consent_thirdParty: true,
       },
     }, updatedAt);
     expect(unmappedKeys).toEqual([]);
+    expect(validationIssues).toEqual([]);
     expect(payload).toMatchObject({
       exhibitionCode: "EDU27SEL", registrationNo: "90000001", status: "ACTIVE",
       registeredAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(),
@@ -36,6 +37,49 @@ describe("2027 교육박람회 EMS 키 매핑", () => {
     expect(educationEmsCancellation("90000001", updatedAt)).toEqual({
       exhibitionCode: "EDU27SEL", registrationNo: "90000001", status: "CANCELED", updatedAt: updatedAt.toISOString(),
     });
+  });
+
+  const emsPayload = (overrides: Record<string, unknown>) => {
+    const now = new Date("2026-12-31T15:00:00Z"); // 2027-01-01 in Seoul
+    return educationEmsRegistration(config, {
+      registrationNo: "90000001", createdAt: now, phoneE164: null,
+      data: { guestType: "일반 사전등록", birthDate: "880229", firstName: "길동", lastName: "홍", ...overrides },
+    }, now, now);
+  };
+
+  it.each([
+    ["880229", "19880229"], ["280101", "19280101"], ["270101", "20270101"], ["19000101", "19000101"],
+    ["270102", null], ["19881332", null], ["20010229", null], ["18991231", null],
+  ])("KST 날짜와 세기 규칙으로 %s을 확인한다", (input, expected) => {
+    const result = emsPayload({ birthDate: input });
+    expect(result.payload.birthDate).toBe(expected);
+    expect(result.validationIssues).toEqual(expected ? [] : ["birthDate.invalid"]);
+  });
+
+  it("칸별로 성명을 확인하고 ASCII 영문 이름의 구분 문자만 제거한다", () => {
+    expect(emsPayload({ firstName: " Mary Jane. ", lastName: "O'Neil-Smith" }).payload)
+      .toMatchObject({ firstName: "MaryJane", lastName: "ONeilSmith" });
+    expect(emsPayload({ firstName: "花子", lastName: "山田" }).validationIssues).toEqual([]);
+    expect(emsPayload({ firstName: "홍 Mary", lastName: "Smith2" }).validationIssues)
+      .toEqual(["firstName.invalid_hangul", "lastName.invalid_english"]);
+    expect(emsPayload({ firstName: "ㅇㅏ", lastName: " " }).validationIssues)
+      .toEqual(["firstName.invalid_hangul", "lastName.required"]);
+    expect(emsPayload({ firstName: "a".repeat(101) }).validationIssues).toEqual(["firstName.too_long"]);
+  });
+
+  it("일반 등록에서 바이어 목적을 변환하고 대응 코드가 없는 항목만 뺀다", () => {
+    const result = emsPayload({
+      "survey.visitPurpose": ["업계동향파악", 1253, 1254, 1255, 1256, 1257, 1258, 1259, 1260, 1261, 1262, 1263, 1321],
+      "survey.visitPurposeEtc": "교구 문의",
+    });
+    expect(result.validationIssues).toEqual([]);
+    expect(result.payload.survey.visitPurpose).toEqual([1246, 1247, 1251, 1250, 1249, 1248, 1245, 1320]);
+    expect(emsPayload({ "survey.visitPurpose": [1255, 1258] }).validationIssues).toEqual(["survey.visitPurpose.empty_after_conversion"]);
+    expect(emsPayload({ "survey.visitPurpose": [1321] }).validationIssues).toEqual(["survey.visitPurposeEtc.required"]);
+    expect(emsPayload({ guestType: "바이어", "survey.visitPurpose": [1245, 1321] }).validationIssues)
+      .toEqual(["survey.visitPurpose.invalid_code", "survey.visitPurposeEtc.required"]);
+    expect(emsPayload({ guestType: "바이어", "survey.visitPurpose": [1263, 1255] }).payload.survey.visitPurpose)
+      .toEqual([1263, 1255]);
   });
 
   it("조달·구매·MD 담당자를 EMS 직책 코드 1739로 변환한다", () => {
