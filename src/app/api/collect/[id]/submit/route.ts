@@ -22,6 +22,7 @@ import { generateRegistrationNo } from "@/lib/collect-registration-no";
 import { deliverCollectConfirmation } from "@/lib/collect-send-confirmation";
 import { generateReferralCode, normalizeReferralCode } from "@/lib/collect-referral";
 import { educationEmsSnapshot } from "@/lib/collect-education-ems";
+import { scheduleEducationEms } from "@/lib/education-ems-schedule";
 import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 
 function normalizeOrigin(s: string): string {
@@ -264,6 +265,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "등록번호를 발급하지 못했어요" }, { status: 503, headers });
   }
   const committedRecordId = recordId;
+  if (registrationNo) scheduleEducationEms(source.id, registrationNo);
 
   /**
    * 응답 이후 작업은 `after()` 안에서 돈다. 그냥 떠 있는 프로미스로 두면 서버리스에서

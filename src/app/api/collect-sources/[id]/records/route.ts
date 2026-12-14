@@ -1,6 +1,7 @@
 import { recordAttendance, type RecordAttendance } from "@/lib/collect-record-attendance";
 import { normalizeCollectForm } from "@/lib/collect-form-config";
 import { NextResponse } from "next/server";
+import { scheduleEducationEms } from "@/lib/education-ems-schedule";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { columnFilterConditions, parseColumnFilters } from "@/lib/collect-record-filters";
@@ -155,6 +156,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const result = await prisma.collectRecord.deleteMany({
     where: { sourceId: id, id: { in: ids as string[] } },
   });
+  if (result.count) scheduleEducationEms(id);
 
   await logActivity({
     workspaceId: auth.source.workspaceId,

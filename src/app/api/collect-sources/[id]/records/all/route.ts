@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { scheduleEducationEms } from "@/lib/education-ems-schedule";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
@@ -48,6 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const result = await prisma.collectRecord.deleteMany({ where: { sourceId: id } });
+  if (result.count) scheduleEducationEms(id);
 
   await logActivity({
     workspaceId: source.workspaceId,
