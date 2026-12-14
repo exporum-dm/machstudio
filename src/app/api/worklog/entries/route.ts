@@ -7,6 +7,9 @@
  *
  * 칸 주인 이름: 계정이 살아 있으면 지금 이름, 지워졌으면 줄에 적어 둔 authorName(2026-10-30).
  * authorId 는 User 를 외래키로 물지 않는다 — 퇴사자 계정을 지워도 일지는 남아야 해서.
+ *
+ * 제안 줄(2026-12-14): AI 커넥터가 메일에서 뽑아 넣은 줄은 suggested=true 로 나간다(lib/worklog-suggest-api.ts).
+ * PATCH { id, accept: true } 로 받아들이면 보통 줄이 되고, 거절은 DELETE.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +23,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 type EntryRow = {
   id: string; groupId: string | null; authorId: string; authorName: string; createdById: string | null; date: Date | null; common: boolean; sortOrder: number;
   category: string; content: string; status: string; result: string; note: string; createdAt: Date; updatedAt: Date;
+  suggestedAt: Date | null; sourceUrl: string;
 };
 const displayName = (u: { name: string | null; email: string }) => u.name || u.email.split("@")[0];
 
@@ -38,6 +42,7 @@ function serialize(e: EntryRow, names: Map<string, string>) {
     date: e.date ? e.date.toISOString().slice(0, 10) : null, common: e.common, sortOrder: e.sortOrder,
     category: e.category, content: e.content, status: e.status,
     result: e.result, note: e.note, createdAt: e.createdAt.toISOString(), updatedAt: e.updatedAt.toISOString(),
+    suggested: e.suggestedAt !== null, sourceUrl: e.sourceUrl,
   };
 }
 
@@ -192,6 +197,8 @@ export async function PATCH(request: Request) {
   if ("status" in body && isWorkStatus(body.status)) data.status = body.status;
   if ("result" in body) data.result = text(body.result, 1000);
   if ("note" in body) data.note = text(body.note, 1000);
+  // 제안 받아들이기 — 그때부터 보통 줄(주간 보고에도 들어간다). 되돌리기(다시 제안으로)는 없다.
+  if (body.accept === true) data.suggestedAt = null;
   const entry = await prisma.workEntry.update({ where: { id: body.id }, data });
   return NextResponse.json({ entry: serialize(entry, await liveNames([entry.authorId])) });
 }

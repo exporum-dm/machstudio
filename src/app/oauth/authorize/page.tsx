@@ -75,6 +75,9 @@ export default async function OAuthAuthorizePage({ searchParams }: { searchParam
               {scopes.includes("ads:read") && <li>✓ {lockedProject ? `"${lockedProject.name}" 프로젝트의 ` : ""}연결된 광고 성과 조회</li>}
               {scopes.includes("content:read") && <li>✓ 콘텐츠 캘린더 조회</li>}
               {scopes.includes("content:write") && <li>✓ 콘텐츠 캘린더에 콘텐츠 추가·수정 (삭제는 안 돼요)</li>}
+              {scopes.includes("knowledge:read") && <li>✓ 워크스페이스 업무 지식(위키) 조회</li>}
+              {scopes.includes("knowledge:write") && <li>✓ 업무 지식(위키)에 노트·연결 기록 (삭제는 안 돼요)</li>}
+              {scopes.includes("worklog:suggest") && <li>✓ 업무일지에 할 일 제안 — 직접 ✓ 해야 일지에 들어가요</li>}
               <li className="text-emerald-700">✓ 사전등록자 개인정보 조회·수정·삭제 권한 없음</li>
             </ul>
           </div>

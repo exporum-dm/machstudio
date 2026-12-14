@@ -31,6 +31,10 @@ export interface WorkEntryDto {
   note: string;
   createdAt: string;
   updatedAt: string;
+  /** AI 커넥터가 메일 등에서 뽑아 넣은 제안 줄 — ✓ 하기 전까지 주간 보고에 안 들어간다 */
+  suggested?: boolean;
+  /** 제안의 근거(메일 웹 링크) */
+  sourceUrl?: string;
 }
 
 export interface WorkMemberDto {

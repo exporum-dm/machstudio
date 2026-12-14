@@ -42,4 +42,7 @@ export const SCOPES = [
   { id: "ads:read",        label: "광고 성과 조회" },
   { id: "content:read",    label: "콘텐츠 캘린더 조회" },
   { id: "content:write",   label: "콘텐츠 캘린더 추가/수정" },
+  { id: "knowledge:read",  label: "업무 지식(위키) 조회" },
+  { id: "knowledge:write", label: "업무 지식(위키) 기록" },
+  { id: "worklog:suggest", label: "업무일지에 할 일 제안" },
 ] as const;
