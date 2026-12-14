@@ -18,6 +18,13 @@ export async function GET(request: Request) {
 
   const result: Record<string, unknown> = {};
 
+  try {
+    const { flushEducationEms } = await import("@/lib/education-ems-delivery");
+    result.educationEms = await flushEducationEms();
+  } catch {
+    result.educationEms = { error: "delivery_deferred" };
+  }
+
   // 1) 30일 지난 soft-deleted 영구 제거
   try {
     const cutoff = new Date(Date.now() - 30 * 86400_000);

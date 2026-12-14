@@ -3,6 +3,7 @@ import { educationEmsSnapshot, educationEmsValues } from "@/lib/collect-educatio
 import { EDUCATION_KOREA_2027_SOURCE, educationFieldVisible } from "@/lib/collect-education-interest";
 import { normalizeCollectForm, validateSubmission } from "@/lib/collect-form-config";
 import { RESIDENCE_COUNTRIES, RESIDENCE_REGIONS } from "@/lib/collect-residence";
+import { educationEmsCancellation, educationEmsRegistration } from "@/lib/education-ems-payload";
 
 const config = normalizeCollectForm({
   fields: [{
@@ -13,6 +14,30 @@ const config = normalizeCollectForm({
 });
 
 describe("2027 교육박람회 EMS 키 매핑", () => {
+  it("EMS 전송 계약에 맞춰 코드, 동의, 시각과 비어 있는 키를 구성한다", () => {
+    const createdAt = new Date("2027-01-10T14:03:00+09:00");
+    const updatedAt = new Date("2027-01-11T14:03:00+09:00");
+    const { payload, unmappedKeys } = educationEmsRegistration(config, {
+      registrationNo: "90000001", createdAt, phoneE164: "+821012345678",
+      data: {
+        guestType: "일반 사전등록", positionCategory: "조달·구매·MD 담당자", country: "대한민국 +82 / 서울특별시 / 강남구",
+        birthDate: "1988-01-01", __consent_privacy: true, __consent_thirdParty: true,
+      },
+    }, updatedAt);
+    expect(unmappedKeys).toEqual([]);
+    expect(payload).toMatchObject({
+      exhibitionCode: "EDU27SEL", registrationNo: "90000001", status: "ACTIVE",
+      registeredAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(),
+      phoneVerified: null, birthDate: "19880101", guestType: 912, positionCategory: 1739,
+      countryId: 366, residenceRegion: 973, residenceSubRegion: 974, companyNameEn: null,
+      consent: { privacy: true, thirdParty: true, marketing: false, agreedAt: createdAt.toISOString() },
+      survey: { previousVisit: null, visitPurpose: null, purchaseAuthority: null },
+    });
+    expect(educationEmsCancellation("90000001", updatedAt)).toEqual({
+      exhibitionCode: "EDU27SEL", registrationNo: "90000001", status: "CANCELED", updatedAt: updatedAt.toISOString(),
+    });
+  });
+
   it("조달·구매·MD 담당자를 EMS 직책 코드 1739로 변환한다", () => {
     const answers = { guestType: "일반 사전등록", positionCategory: "조달·구매·MD 담당자" };
     const mapping = educationEmsValues(config, answers, null);

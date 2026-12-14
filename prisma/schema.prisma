@@ -561,6 +561,21 @@ model FieldMapping {
   @@unique([sourceId, key])
 }
 
+model EducationEmsDelivery {
+  registrationNo String    @id
+  recordId       String
+  status         String
+  changedAt      DateTime  @default(now())
+  revision       Int       @default(1)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  claimUntil     DateTime?
+  claimToken     String?
+  deliveredAt    DateTime?
+  errorKey       String?
+  blocked        Boolean   @default(false)
+}
+
 model CollectRecord {
   id               String    @id @default(cuid())
   sourceId         String

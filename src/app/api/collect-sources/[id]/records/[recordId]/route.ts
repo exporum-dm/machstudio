@@ -5,7 +5,9 @@ import type { CollectSource } from "@/generated/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
-import { COLLECT_AWAITING_APPROVAL, collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
+import { COLLECT_AWAITING_APPROVAL, canonicalBranchValue, collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
+import { scheduleEducationEms } from "@/lib/education-ems-schedule";
 import { isBuilderSource } from "@/lib/collect-columns";
 import { normalizeEmail, primaryFieldKey } from "@/lib/collect-submit";
 import { countryOfE164, toE164 } from "@/lib/collect-phone";
@@ -160,6 +162,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   if (!registrationNo) return NextResponse.json({ error: "등록번호를 발급하지 못했어요." }, { status: 503 });
   const number = registrationNo;
+  if (!retry) scheduleEducationEms(id, number);
   const email = record.emailNormalized;
   // A deliberate resend needs its own provider key, shared across its transport retries.
   const resendId = retry ? randomUUID() : undefined;
@@ -215,7 +218,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // GET 은 이미 findFirst({ id, sourceId }) 로 걸러 왔는데 PATCH/DELETE 만 빠져 있었다.
   const target = await prisma.collectRecord.findFirst({
     where: { id: recordId, sourceId: id },
-    select: { id: true, data: true, phoneE164: true },
+    select: { id: true, data: true, phoneE164: true, registrationNo: true },
   });
   if (!target) return NextResponse.json({ error: "레코드를 찾을 수 없어요" }, { status: 404 });
 
@@ -238,6 +241,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const phoneKey = primaryFieldKey(config, data, "tel");
     const phoneRaw = phoneKey ? String(data[phoneKey] ?? "").trim() : "";
     const previousData = (target.data ?? {}) as Record<string, unknown>;
+    if (id === EDUCATION_KOREA_2027_SOURCE && target.registrationNo &&
+        canonicalBranchValue(config, String(previousData.guestType ?? "")) !==
+        canonicalBranchValue(config, String(data.guestType ?? ""))) {
+      return NextResponse.json({ error: "등록번호가 발급된 교육박람회 응답은 등록 유형을 바꿀 수 없어요." }, { status: 400 });
+    }
     const previousPhoneKey = primaryFieldKey(config, previousData, "tel");
     const previousPhoneRaw = previousPhoneKey ? String(previousData[previousPhoneKey] ?? "").trim() : "";
     updateData.emailNormalized = emailKey ? normalizeEmail(data[emailKey]) : null;
@@ -279,6 +287,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     meta: { recordId, fields: Object.keys(updateData) },
   });
 
+  if (record.registrationNo) scheduleEducationEms(id, record.registrationNo);
   return NextResponse.json({ record });
 }
 
@@ -291,11 +300,12 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   // 레코드를 삭제할 수 있고, 삭제는 되돌릴 수 없다.
   const target = await prisma.collectRecord.findFirst({
     where: { id: recordId, sourceId: id },
-    select: { id: true },
+    select: { id: true, registrationNo: true },
   });
   if (!target) return NextResponse.json({ error: "레코드를 찾을 수 없어요" }, { status: 404 });
 
   await prisma.collectRecord.delete({ where: { id: target.id } });
+  if (target.registrationNo) scheduleEducationEms(id, target.registrationNo);
 
   await logActivity({
     workspaceId: auth.source.workspaceId,

@@ -15,6 +15,7 @@
  * 200건이면 넉넉잡아 2분, 함수 상한(300초) 안쪽이다. 더 많으면 화면이 나눠 보낸다.
  */
 import { NextResponse } from "next/server";
+import { scheduleEducationEms } from "@/lib/education-ems-schedule";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
@@ -99,6 +100,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       continue;
     }
     approved++;
+    scheduleEducationEms(id, number);
     // 발송은 한 건이 실패해도 멈추지 않는다 — 실패는 레코드에 남고(emailStatus) 화면이 센다.
     await deliverCollectConfirmation({
       recordId: record.id, email: record.emailNormalized, workspaceId: source.workspaceId,
