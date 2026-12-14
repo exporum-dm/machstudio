@@ -29,6 +29,7 @@ interface CollectRecord {
   data: Record<string, string>;
   registrationNo: string | null;
   emailStatus?: string | null;
+  emailNormalized?: string | null;
   emailError?: string | null;
   utmSource: string | null;
   utmMedium: string | null;
@@ -100,6 +101,37 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
     })();
   }, [sourceId, recordId, onClose]);
 
+  const checkingMail = record?.emailStatus === "pending" || record?.emailStatus === "sending";
+  useEffect(() => {
+    if (!checkingMail) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let checks = 0;
+    const refresh = async () => {
+      if (controller.signal.aborted) return;
+      try {
+        const res = await fetch(`/api/collect-sources/${sourceId}/records/${recordId}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (res.ok) {
+          const { record: latest } = await res.json();
+          if (controller.signal.aborted) return;
+          if (latest?.emailStatus !== "pending" && latest?.emailStatus !== "sending") {
+            setRecord((current) => current && latest ? {
+              ...current, emailStatus: latest.emailStatus, emailError: latest.emailError,
+            } : current);
+            return;
+          }
+        }
+      } catch {
+        // A later check can recover from a transient connection failure.
+      }
+      if (!controller.signal.aborted && ++checks < 20) timer = setTimeout(refresh, 3000);
+    };
+    timer = setTimeout(refresh, 1500);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [checkingMail, sourceId, recordId]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -130,7 +162,9 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
   const handleApproval = async (retry: boolean) => {
     if (!(await confirm({
       title: retry ? "등록 확정 메일을 다시 보낼까요?" : "이 등록을 승인할까요?",
-      description: "신청자가 제출한 이메일 주소로 등록 확정 메일을 보내요.",
+      description: record?.emailNormalized
+        ? `${record.emailNormalized} 주소로 등록 확정 메일을 보내요.`
+        : "신청자가 제출한 이메일 주소로 등록 확정 메일을 보내요.",
       confirmLabel: retry ? "다시 보내기" : "승인하고 발송",
     }))) return;
     setSaving(true);
@@ -284,7 +318,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
                   <Button size="sm" variant="outline" disabled={saving || editing} onClick={() => setRejecting((v) => !v)} aria-expanded={rejecting}>거절</Button>
                   <Button size="sm" disabled={saving || editing} onClick={() => void handleApproval(false)}>승인하고 발송</Button>
                 </div>}
-                {(record.emailStatus === "failed" || record.emailStatus === "skipped") && record.registrationNo &&
+                {(record.emailStatus === "sent" || record.emailStatus === "failed" || record.emailStatus === "skipped") && record.registrationNo && record.emailNormalized &&
                   <Button size="sm" variant="outline" disabled={saving || editing} onClick={() => void handleApproval(true)}>다시 보내기</Button>}
               </div>}
               {/*
