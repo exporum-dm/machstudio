@@ -9,6 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let container: HTMLDivElement;
 let root: Root;
 let registrationNo: string | null = "1234567890128";
+let emailStatus: string | null = null;
 
 vi.mock("@/components/ui/confirm-dialog", () => ({
   useConfirm: () => vi.fn(async () => false),
@@ -20,6 +21,8 @@ const record = () => ({
   id: "record-1",
   data: { name: "김현장" },
   registrationNo,
+  emailStatus,
+  emailNormalized: "visitor@example.test",
   utmSource: null,
   utmMedium: null,
   utmCampaign: null,
@@ -38,6 +41,7 @@ const record = () => ({
 
 beforeEach(() => {
   registrationNo = "1234567890128";
+  emailStatus = null;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -90,5 +94,13 @@ describe("레코드 상세의 등록번호", () => {
 
     expect(container.textContent).not.toContain("등록번호");
     expect(container.textContent).not.toContain("등록번호-");
+  });
+
+  it("발송 완료된 등록의 상세에서 다시 보내기 버튼을 제공한다", async () => {
+    emailStatus = "sent";
+    await renderModal();
+
+    expect(container.textContent).toContain("확정 메일 발송 완료");
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent === "다시 보내기")).toBe(true);
   });
 });

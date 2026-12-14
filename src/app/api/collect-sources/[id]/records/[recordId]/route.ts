@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { recordAttendance } from "@/lib/collect-record-attendance";
 import { NextResponse, after } from "next/server";
 import type { CollectSource } from "@/generated/prisma";
@@ -126,14 +127,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (action !== "approve" && !retry) return NextResponse.json({ error: "요청을 확인해 주세요." }, { status: 400 });
-  const expected = retry ? ["failed", "skipped"] : [COLLECT_AWAITING_APPROVAL];
+  const expected = retry ? ["sent", "failed", "skipped"] : [COLLECT_AWAITING_APPROVAL];
   if (!record.emailStatus || !expected.includes(record.emailStatus) || Boolean(record.registrationNo) !== retry) {
     return NextResponse.json({ error: "이미 처리됐거나 이 상태에서는 처리할 수 없어요." }, { status: 409 });
   }
   if (!record.emailNormalized) return NextResponse.json({ error: "신청자 이메일을 먼저 확인해 주세요." }, { status: 400 });
 
   const config = normalizeCollectForm(auth.source.formConfig);
-  const where = { id: recordId, sourceId: id, registrationNo: record.registrationNo, emailStatus: record.emailStatus, emailNormalized: record.emailNormalized };
+  const where = {
+    id: recordId, sourceId: id, registrationNo: record.registrationNo,
+    emailStatus: record.emailStatus, emailNormalized: record.emailNormalized,
+    ...(retry && { emailSentAt: record.emailSentAt }),
+  };
   let registrationNo = record.registrationNo;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -156,10 +161,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!registrationNo) return NextResponse.json({ error: "등록번호를 발급하지 못했어요." }, { status: 503 });
   const number = registrationNo;
   const email = record.emailNormalized;
+  // A deliberate resend needs its own provider key, shared across its transport retries.
+  const resendId = retry ? randomUUID() : undefined;
   after(async () => {
     await Promise.allSettled([
       deliverCollectConfirmation({
-        recordId, email, workspaceId: auth.source.workspaceId, config, sourceName: auth.source.name,
+        recordId, resendId, email, workspaceId: auth.source.workspaceId, config, sourceName: auth.source.name,
         locale: record.locale ?? config.defaultLocale, registrationNo: number, data: (record.data ?? {}) as Record<string, unknown>,
       }),
       logActivity({

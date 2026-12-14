@@ -18,7 +18,7 @@ export function collectSenderAllowed(sender: string, workspaceId: string) {
 }
 
 export async function deliverCollectConfirmation(input: Parameters<typeof buildCollectConfirmationEmail>[0] & {
-  recordId: string; email: string; workspaceId: string;
+  recordId: string; email: string; workspaceId: string; resendId?: string;
 }) {
   const { recordId, email, workspaceId, config, registrationNo } = input;
   const claimed = await prisma.collectRecord.updateMany({
@@ -38,7 +38,10 @@ export async function deliverCollectConfirmation(input: Parameters<typeof buildC
     const result = await sendEmail({
       to: email, subject: message.subject, html: message.html, from: sender || undefined,
       replyTo: address.test(replyTo) ? replyTo : undefined,
-      idempotencyKey: `collect-confirmation/${recordId}`, attachments,
+      idempotencyKey: input.resendId
+        ? `collect-confirmation/${recordId}/${input.resendId}`
+        : `collect-confirmation/${recordId}`,
+      attachments,
     });
     await prisma.collectRecord.update({
       where: { id: recordId },
