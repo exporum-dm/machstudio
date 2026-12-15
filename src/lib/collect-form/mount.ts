@@ -408,6 +408,37 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     issues = issues.filter((i) => i.key !== key);
   };
 
+  function changeRegistrationType(value: string) {
+    const key = config.branch.fieldKey;
+    const previousType = canonicalBranchValue(config, str(values[key]));
+    const previousFields = visibleFields(config, values);
+    values[key] = value;
+    if (previousType === canonicalBranchValue(config, value)) return;
+
+    const nextFields = new Map(visibleFields(config, values).map((field) => [field.key, field]));
+    const shape = (field: CollectField) => JSON.stringify([
+      field.type, t(field.label), Boolean(field.allowOther), field.maxSelect,
+      field.options.map(t).sort(),
+    ]);
+    for (const field of previousFields) {
+      if (field.key === key) continue;
+      const next = nextFields.get(field.key);
+      if (next && (next === field || shape(next) === shape(field))) continue;
+      delete values[field.key];
+      otherOpen.delete(field.key);
+      otherText.delete(field.key);
+      delete phoneCountries[field.key];
+      clearIssue(field.key);
+      if (field.key === EDUCATION_VISIT_PURPOSE) delete values[EDUCATION_VISIT_PURPOSE_OTHER];
+      if (field.type === "email") {
+        if (dupTimer) clearTimeout(dupTimer);
+        dupSeq++;
+        duplicate = false;
+        duplicateKey = null;
+      }
+    }
+  }
+
   /*
    * 파트너 사이트 브랜드 톤에 맞추는 색 — 비워 두면 css.ts 기본값을 그대로 쓴다. 인라인
    * custom property 는 문서 공용 <style>(ensureStyles) 의 클래스 규칙을 항상 이긴다,
@@ -673,7 +704,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           if (other) { other.hidden = false; other.focus(); }
         } else {
           otherOpen.delete(f.key);
-          values[f.key] = sel.value;
+          if (config.branch.enabled && config.branch.fieldKey === f.key) changeRegistrationType(sel.value);
+          else values[f.key] = sel.value;
           if (other) other.hidden = true;
         }
         clearIssue(f.key);
@@ -737,7 +769,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           radio.addEventListener("change", () => {
             if (!radio.checked) return;
             otherOpen.delete(f.key);
-            values[f.key] = option;
+            if (config.branch.enabled && config.branch.fieldKey === f.key) changeRegistrationType(option);
+            else values[f.key] = option;
             clearIssue(f.key);
             markStarted();
             if (config.branch.enabled && config.branch.fieldKey === f.key) {
@@ -1703,7 +1736,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         (button as HTMLButtonElement).disabled = submitting;
         const choose = () => {
           if (submitting) return;
-          values[config.branch.fieldKey] = option.value;
+          changeRegistrationType(option.value);
           issues = []; markStarted();
           track(preview,"ms_visitor_type_selected",{visitor_type:option.value});
           if (!preview && window.location.pathname.startsWith("/register/")) {

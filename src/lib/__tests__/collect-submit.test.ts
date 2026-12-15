@@ -53,6 +53,18 @@ describe("접수 창", () => {
 });
 
 describe("검증", () => {
+  it("교육박람회 일반 등록의 참관 목적에는 바이어 보기 대신 현재 보기와 별도 기타 답변만 받는다", () => {
+    const config = normalizeCollectForm({
+      fields: [{ key: "survey.visitPurpose", type: "multiple", allowOther: true, options: [{ ko: "일반 관람" }] }],
+      consent: { privacy: { enabled: false } },
+    });
+    const submit = (values: Record<string, unknown>) => prepareBuilderSubmission(config, { values }, NOW, EDUCATION_KOREA_2027_SOURCE);
+    expect(submit({ "survey.visitPurpose": ["일반 관람", "협력 업체 발굴"] })).toMatchObject({
+      ok: false, issues: [{ key: "survey.visitPurpose", code: "not_an_option" }],
+    });
+    expect(submit({ "survey.visitPurpose": ["일반 관람", "기타: 직접입력"], "survey.visitPurposeEtc": "참관" }).ok).toBe(true);
+  });
+
   it("교육박람회 직접 제출은 잘못된 생년월일과 자모·숫자 성명을 거부한다", () => {
     const config = normalizeCollectForm({
       fields: ["birthDate", "firstName", "lastName"].map((key) => ({ key, type: "text", required: true })),

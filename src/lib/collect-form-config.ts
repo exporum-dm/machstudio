@@ -1318,8 +1318,10 @@ export function validateSubmission(
       const arr = Array.isArray(raw) ? raw : [raw];
       if (f.maxSelect != null && arr.length > f.maxSelect) issues.push({ key: f.key, code: "too_many" });
       // allowOther 면 선택지 대조를 하지 않는다 — 하면 '기타' 자유 입력이 전부 막힌다.
-      if (!f.allowOther && f.options.length) {
+      const educationPurpose = education && f.key === EDUCATION_VISIT_PURPOSE;
+      if ((!f.allowOther && f.options.length) || educationPurpose) {
         const labels = new Set(f.options.flatMap((o) => Object.values(o)));
+        if (educationPurpose && f.allowOther) labels.add(EDUCATION_OTHER_LABEL);
         if (arr.some((v) => !labels.has(safeStr(v)))) issues.push({ key: f.key, code: "not_an_option" });
       }
     }
@@ -1331,10 +1333,12 @@ export function validateSubmission(
 
   if (education) {
     const selected = values[EDUCATION_VISIT_PURPOSE];
+    const other = safeStr(values[EDUCATION_VISIT_PURPOSE_OTHER]).trim();
     if (Array.isArray(selected) && selected.includes(EDUCATION_OTHER_LABEL)) {
-      const other = safeStr(values[EDUCATION_VISIT_PURPOSE_OTHER]).trim();
       if (!other) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "required" });
       else if (other.length > 50) issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "too_many" });
+    } else if (other) {
+      issues.push({ key: EDUCATION_VISIT_PURPOSE, code: "not_an_option" });
     }
     /*
      * 관심품목 1·2·3순위에 같은 품목을 두 번 고를 수 없다. 전에는 `not_an_option` 을 써서

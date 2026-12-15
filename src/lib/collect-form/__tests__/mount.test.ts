@@ -57,6 +57,49 @@ const submitBtn = () => [...host.querySelectorAll("button")].find((b) => b.class
 const labels = () => [...host.querySelectorAll(".msf-label")].map((l) => l.textContent ?? "");
 
 describe("등록 폼 렌더", () => {
+  it("유형 탭을 바꾸면 공통 입력만 남기고 보기와 기타 답변이 다른 항목은 초기화한다", () => {
+    const typeField = { key: "guestType", type: "select", options: [{ ko: "일반" }, { ko: "바이어" }] };
+    const purpose = (options: string[]) => ({
+      key: "survey.visitPurpose", type: "multiple", allowOther: true,
+      label: { ko: "참관 목적" }, options: options.map((ko) => ({ ko })),
+    });
+    const config = normalizeCollectForm({
+      defaultLocale: "ko", builderVariant: "domestic",
+      fields: [typeField, { key: "firstName", type: "text", label: { ko: "이름" } }],
+      branch: { enabled: true, fieldKey: "guestType", groups: [
+        { value: "일반", fields: [purpose(["일반 관람", "네트워킹"])] },
+        { value: "바이어", fields: [purpose(["협력 업체 발굴", "네트워킹"]), { key: "buyerOnly", type: "text" }] },
+      ] },
+    });
+    mount({ config, locale: "ko", sourceId: EDUCATION_KOREA_2027_SOURCE });
+    const tab = (index: number) => host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index];
+    const type = (name: string, value: string) => {
+      const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const chip = (value: string) => [...host.querySelectorAll<HTMLLabelElement>(".msf-chip")]
+      .find((label) => label.dataset.v === value)!.querySelector("input")!;
+    tab(1).click();
+    type("firstName", "길동");
+    type("buyerOnly", "거래처");
+    chip("협력 업체 발굴").click();
+    chip("네트워킹").click();
+    chip("__msf_other__").click();
+    const other = host.querySelector<HTMLInputElement>(".msf-other-input")!;
+    other.value = "바이어에서 작성";
+    other.dispatchEvent(new Event("input", { bubbles: true }));
+
+    tab(0).click();
+    expect(host.querySelector<HTMLInputElement>('input[name="firstName"]')?.value).toBe("길동");
+    expect(chip("네트워킹").checked).toBe(false);
+    expect(chip("__msf_other__").checked).toBe(false);
+    tab(1).click();
+    expect(chip("협력 업체 발굴").checked).toBe(false);
+    expect(host.querySelector<HTMLInputElement>(".msf-other-input")?.value).toBe("");
+    expect(host.querySelector<HTMLInputElement>('input[name="buyerOnly"]')?.value).toBe("");
+  });
+
   it("교육박람회 폼은 잘못된 성명과 생년월일을 각 입력칸에서 알려 준다", async () => {
     const config = normalizeCollectForm({
       fields: [
