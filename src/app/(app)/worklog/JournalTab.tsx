@@ -15,7 +15,7 @@
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, Copy, GripVertical, Link as LinkIcon, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, GripVertical, Link as LinkIcon, Loader2, Mail, MoreHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { FIELD_CLS, FINISH, R } from "@/components/ui/primitives";
 import {
@@ -397,7 +397,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
     return p;
   };
 
-  const update = async (ck: string, patch: Partial<WorkEntryDto>, localOnly: Partial<Line> = {}) => {
+  const update = async (ck: string, patch: Partial<WorkEntryDto> & { accept?: true }, localOnly: Partial<Line> = {}) => {
     setLines((prev) => prev.map((l) => (l.ck === ck ? { ...l, ...patch, ...localOnly } : l)));
     return enqueueMutation(ck, async () => {
       const id = await idOf(ck);
@@ -839,6 +839,8 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
               acceptsDrop={() => !!dragCk.current && dragCk.current !== l.ck && creatable}
               onDropLine={(side) => { const from = dragCk.current; dragCk.current = null; setDropKey(null); if (from) dropOnLine(from, l.ck, side); }}
               onShift={(dir) => { shift(l.ck, dir); setFocus({ ck: l.ck, caret: "end" }); }}
+              onAccept={() => void update(l.ck, { accept: true }, { suggested: false })}
+              onDismiss={() => { void remove(l.ck, false); toast("제안을 지웠어요", { description: l.content }); }}
             />
           );
         })}
@@ -877,8 +879,11 @@ function RowHead({ day, today }: { day: string; today: string }) {
 
 function LineRow({
   line, header, editable, showAuthor, byline, focus, onFocused, onCommit, onCategory, onEnter, onToggle, onBackspaceEmpty, onArrow, onPaste, onMenu, onDragStart, onDragEnd,
-  acceptsDrop, onDropLine, onShift,
+  acceptsDrop, onDropLine, onShift, onAccept, onDismiss,
 }: {
+  /** 메일에서 온 제안 줄 받아들이기(✓) · 버리기(✕) */
+  onAccept: () => void;
+  onDismiss: () => void;
   byline?: string | null;
   line: Line;
   header: string | null;
@@ -909,6 +914,8 @@ function LineRow({
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? line.content;
   const done = line.status === "done";
+  /** AI 커넥터가 메일에서 뽑아 넣은 제안 줄 — 받아들이기 전까지 흐리게, ✓/✕ 를 늘 보이게(1클릭). */
+  const suggested = !!line.suggested;
   /**
    * 링크가 걸린 줄은 **글자 자체를 링크로** 보여 준다(구글 독스처럼). 줄은 늘 textarea 라서
    * 글자 안에 <a> 를 심을 수 없으니, 고치지 않는 동안엔 그려 둔 글을 보여 주고 누르면
@@ -1032,7 +1039,8 @@ function LineRow({
 
   return (
     <div
-      className="group/line relative"
+      className={`group/line relative ${suggested ? "-mx-1 rounded-md bg-sky-500/[0.07] px-1 text-foreground/75 shadow-[inset_0_0_0_1px_rgb(14_165_233/0.18)]" : ""}`}
+      title={suggested ? "메일에서 온 제안 — ✓ 하면 일지에 들어가요" : undefined}
       onDragOver={(e) => {
         if (!acceptsDrop()) return;
         e.preventDefault();
@@ -1065,6 +1073,19 @@ function LineRow({
             <GripVertical className="h-3 w-3" />
           </span>
         ) : null}
+        {suggested ? (
+          <button
+            type="button"
+            disabled={!editable}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onAccept}
+            aria-label="제안 받아들이기"
+            title="일지에 넣기"
+            className="mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white shadow-sm transition hover:scale-110 hover:bg-sky-600 active:scale-95 disabled:cursor-default motion-reduce:transition-none"
+          >
+            <Check className="h-2.5 w-2.5" strokeWidth={3} />
+          </button>
+        ) : (
         <button
           type="button"
           disabled={!editable || !line.content}
@@ -1077,6 +1098,7 @@ function LineRow({
         >
           {done && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
         </button>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start gap-1">
             {editable && draft !== null ? (
@@ -1143,6 +1165,32 @@ function LineRow({
             />
           )}
         </div>
+        {suggested && (line.sourceUrl ? (
+          <a
+            href={line.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="mt-[2px] flex shrink-0 items-center gap-0.5 rounded bg-sky-500/10 px-1 text-[10px] text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+            title="근거 메일 열기"
+          >
+            <Mail className="h-2.5 w-2.5" />메일
+          </a>
+        ) : (
+          <span className="mt-[2px] flex shrink-0 items-center gap-0.5 rounded bg-sky-500/10 px-1 text-[10px] text-sky-700 dark:text-sky-300"><Mail className="h-2.5 w-2.5" />제안</span>
+        ))}
+        {suggested && editable && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onDismiss}
+            aria-label="제안 버리기"
+            title="버리기"
+            className="mt-[2px] shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
         {showAuthor && <span className="mt-[3px] shrink-0 text-[10px] text-muted-foreground">{line.authorName}</span>}
         {byline && <span className="mt-[3px] shrink-0 rounded bg-violet-500/10 px-1 text-[10px] text-violet-600 dark:text-violet-400" title={`${byline}님이 적은 줄`}>by {byline}</span>}
         {editable && !line.temp && (

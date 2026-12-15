@@ -67,7 +67,8 @@ export function toGroupInputs(groups: Awaited<ReturnType<typeof loadGroups>>): W
 export async function loadReportEntries(workspaceId: string, reportDate: string) {
   const { last, next } = reportWindows(reportDate);
   const entries = await prisma.workEntry.findMany({
-    where: { workspaceId, date: { gte: new Date(`${last.start}T00:00:00Z`), lte: new Date(`${next.end}T00:00:00Z`) } },
+    // 커넥터가 넣은 "제안" 줄은 사람이 ✓ 하기 전까지 보고에 넣지 않는다.
+    where: { workspaceId, suggestedAt: null, date: { gte: new Date(`${last.start}T00:00:00Z`), lte: new Date(`${next.end}T00:00:00Z`) } },
     orderBy: [{ date: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
   });
   // 지금 이름이 우선, 계정이 지워졌으면 줄에 적어 둔 이름(퇴사자 줄도 보고서에 남는다).

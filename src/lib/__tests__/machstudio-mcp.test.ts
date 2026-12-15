@@ -22,7 +22,21 @@ vi.mock("@/lib/content-calendar-api", () => ({
   updateApiContentItem: vi.fn(async () => ({ item: { id: "c1" } })),
 }));
 
+vi.mock("@/lib/knowledge-api", () => ({
+  searchKnowledge: vi.fn(async () => ({ entities: [], count: 0, totals: {}, types: [] })),
+  getKnowledgeEntity: vi.fn(async () => ({ error: "노트를 찾지 못했어요" })),
+  upsertKnowledge: vi.fn(async () => ({ created: 2, updated: 0, relations: 1, ids: ["k1", "k2"] })),
+}));
+
+vi.mock("@/lib/worklog-suggest-api", () => ({
+  MAX_SUGGESTIONS: 50,
+  listWorkGroups: vi.fn(async () => ({ groups: [], teamMembers: ["이창환"], me: "이창환", pendingSuggestions: 0 })),
+  suggestWorkEntries: vi.fn(async (_ctx: unknown, items: unknown[]) => ({ added: items.length, skipped: 0, note: "" })),
+}));
+
 import { createMachstudioMcpServer } from "@/lib/machstudio-mcp";
+import { upsertKnowledge } from "@/lib/knowledge-api";
+import { suggestWorkEntries } from "@/lib/worklog-suggest-api";
 import { createApiContentItems } from "@/lib/content-calendar-api";
 import { getApiDashboard } from "@/lib/external-api-data";
 
@@ -89,5 +103,35 @@ describe("Machstudio MCP", () => {
       { workspaceId: "workspace-1", userId: "user-1", lockProjectId: "project-1" },
       [expect.objectContaining({ title: "카드뉴스 1" })],
     );
+  });
+
+  it("knowledge·worklog 도구 — 권한별로만 보이고, 잠긴 커넥터도 워크스페이스 범위로 쓴다", async () => {
+    const none = await connect(["dashboards:read"]);
+    const noneNames = (await none.listTools()).tools.map((t) => t.name);
+    expect(noneNames).not.toContain("search_knowledge");
+    expect(noneNames).not.toContain("suggest_work_entries");
+
+    const reader = await connect(["knowledge:read"]);
+    const readerNames = (await reader.listTools()).tools.map((t) => t.name);
+    expect(readerNames).toEqual(expect.arrayContaining(["search_knowledge", "get_knowledge_entity"]));
+    expect(readerNames).not.toContain("upsert_knowledge");
+
+    const writer = await connect(["knowledge:write", "worklog:suggest"], "project-1");
+    const writerNames = (await writer.listTools()).tools.map((t) => t.name);
+    expect(writerNames).toEqual(expect.arrayContaining(["search_knowledge", "upsert_knowledge", "list_work_groups", "suggest_work_entries"]));
+
+    const up = await writer.callTool({ name: "upsert_knowledge", arguments: {
+      entities: [{ type: "organization", name: "현대그린푸드", evidence: [{ source: "outlook", sourceKey: "outlook:<a@b>", quote: "12/16까지 검토" }] }],
+      relations: [{ from: { type: "person", name: "이예진" }, to: { type: "organization", name: "현대그린푸드" }, kind: "manages" }],
+    } });
+    expect(up.isError).toBeFalsy();
+    expect(vi.mocked(upsertKnowledge)).toHaveBeenCalledWith({ workspaceId: "workspace-1", userId: "user-1" }, expect.objectContaining({ entities: [expect.objectContaining({ name: "현대그린푸드" })] }));
+
+    const bad = await writer.callTool({ name: "upsert_knowledge", arguments: { entities: [{ type: "planet", name: "x" }] } });
+    expect(bad.isError).toBe(true);
+
+    const sug = await writer.callTool({ name: "suggest_work_entries", arguments: { items: [{ content: "현대그린푸드 회신 확인", date: "2026-12-16", sourceKey: "outlook:<a@b>#reply" }] } });
+    expect(sug.structuredContent).toMatchObject({ added: 1 });
+    expect(vi.mocked(suggestWorkEntries)).toHaveBeenCalledWith({ workspaceId: "workspace-1", userId: "user-1" }, [expect.objectContaining({ sourceKey: "outlook:<a@b>#reply" })]);
   });
 });
