@@ -16,6 +16,7 @@
 // 한쪽만 고쳐도 컴파일이 통과하고, 그 순간 빌더와 제출 경로가 서로 다른 목록을 보게 된다.
 import { EMPTY_REFERRAL, normalizeReferral, type CollectReferralConfig } from "@/lib/collect-referral";
 import { residenceIssue } from "@/lib/collect-residence";
+import { educationToday, normalizeBirthDate, normalizeEnglishName, normalizeName } from "@/lib/education-registration-validation";
 import {
   educationFieldVisible, educationInterestIssue, EDUCATION_INTEREST_KEYS, EDUCATION_KOREA_2027_SOURCE,
   EDUCATION_OTHER_LABEL, EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER,
@@ -1066,7 +1067,7 @@ function isOnFormPlacement(placement: NoticePlacement): boolean {
 export interface SubmissionIssue {
   /** 어느 항목의 문제인가. 폼이 이 key 아래에 인라인으로 붙인다(AGENTS.md). */
   key: string;
-  code: "required" | "invalid_email" | "invalid_phone" | "invalid_number" | "unknown_key" | "too_many" | "not_an_option" | "duplicate_choice" | "consent_required";
+  code: "required" | "invalid_email" | "invalid_phone" | "invalid_number" | "invalid_birth_date" | "invalid_name" | "invalid_english_name" | "unknown_key" | "too_many" | "not_an_option" | "duplicate_choice" | "consent_required";
 }
 
 /**
@@ -1290,6 +1291,17 @@ export function validateSubmission(
       continue;
     }
     if (empty) continue;
+
+    if (education) {
+      const value = safeStr(raw);
+      if (f.key === "birthDate" && !normalizeBirthDate(value, educationToday())) {
+        issues.push({ key: f.key, code: "invalid_birth_date" });
+      } else if ((f.key === "firstName" || f.key === "lastName") && !normalizeName(value).value) {
+        issues.push({ key: f.key, code: "invalid_name" });
+      } else if ((f.key === "firstNameEn" || f.key === "lastNameEn") && !normalizeEnglishName(value)) {
+        issues.push({ key: f.key, code: "invalid_english_name" });
+      }
+    }
 
     if (f.type === "email" && !deps.isValidEmail(safeStr(raw).trim())) {
       issues.push({ key: f.key, code: "invalid_email" });

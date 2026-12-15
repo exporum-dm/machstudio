@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeCollectForm } from "@/lib/collect-form-config";
 import { isValidRegistrationNo } from "@/lib/collect-registration-no";
+import { EDUCATION_KOREA_2027_SOURCE } from "@/lib/collect-education-interest";
 import { isValidCollectEmail, normalizeEmail, prepareBuilderSubmission, primaryFieldKey, submissionInputFromBody } from "@/lib/collect-submit";
 
 /**
@@ -52,6 +53,24 @@ describe("접수 창", () => {
 });
 
 describe("검증", () => {
+  it("교육박람회 직접 제출은 잘못된 생년월일과 자모·숫자 성명을 거부한다", () => {
+    const config = normalizeCollectForm({
+      fields: ["birthDate", "firstName", "lastName"].map((key) => ({ key, type: "text", required: true })),
+      consent: { privacy: { enabled: false } },
+    });
+    const invalid = { birthDate: "19881332", firstName: "ㅇㅏ", lastName: "123" };
+    const result = prepareBuilderSubmission(config, { values: invalid }, NOW, EDUCATION_KOREA_2027_SOURCE);
+    expect(result).toMatchObject({ ok: false, issues: [
+      { key: "birthDate", code: "invalid_birth_date" },
+      { key: "firstName", code: "invalid_name" },
+      { key: "lastName", code: "invalid_name" },
+    ] });
+    expect(prepareBuilderSubmission(config, {
+      values: { birthDate: "880229", firstName: "Mary Jane", lastName: "O'Neil" },
+    }, NOW, EDUCATION_KOREA_2027_SOURCE).ok).toBe(true);
+    expect(prepareBuilderSubmission(config, { values: invalid }, NOW, "another-form").ok).toBe(true);
+  });
+
   it("필수 동의가 없으면 거부한다", () => {
     const r = prepareBuilderSubmission(OPEN, { values: ok }, NOW);
     expect(r.ok).toBe(false);
