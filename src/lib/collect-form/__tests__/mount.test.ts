@@ -57,6 +57,33 @@ const submitBtn = () => [...host.querySelectorAll("button")].find((b) => b.class
 const labels = () => [...host.querySelectorAll(".msf-label")].map((l) => l.textContent ?? "");
 
 describe("등록 폼 렌더", () => {
+  it("교육박람회 폼은 잘못된 성명과 생년월일을 각 입력칸에서 알려 준다", async () => {
+    const config = normalizeCollectForm({
+      fields: [
+        { key: "firstName", type: "text", required: true, label: { ko: "이름" } },
+        { key: "lastNameEn", type: "text", label: { ko: "영문 성" } },
+        { key: "birthDate", type: "text", required: true, label: { ko: "생년월일" } },
+        { key: "country", type: "select", options: [{ ko: KOREA_RESIDENCE }], label: { ko: "국가" } },
+      ],
+      consent: { privacy: { enabled: false } },
+    });
+    mount({ config, locale: "ko", sourceId: EDUCATION_KOREA_2027_SOURCE });
+    const country = host.querySelector<HTMLSelectElement>('select[data-msf-key="country"]')!;
+    country.value = KOREA_RESIDENCE;
+    country.dispatchEvent(new Event("change", { bubbles: true }));
+    for (const [key, value] of Object.entries({ firstName: "ㅇㅏ", lastNameEn: "김", birthDate: "19881332" })) {
+      const input = host.querySelector<HTMLInputElement>(`input[name="${key}"]`)!;
+      expect(input, key).not.toBeNull();
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    submitBtn().click();
+    await Promise.resolve();
+    expect(text()).toContain(formCopy("ko").invalidName);
+    expect(text()).toContain(formCopy("ko").invalidEnglishName);
+    expect(text()).toContain(formCopy("ko").invalidBirthDate);
+  });
+
   it.each([["ko", ["성*", "이름*"]], ["en", ["First name*", "Last name*"]]] as const)(
     "교육박람회 성명 두 칸을 %s 언어 순서로 그린다",
     (locale, expected) => {

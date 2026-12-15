@@ -88,6 +88,8 @@ export function formSourceFiles(root) {
     join(root, "src/lib/collect-form-config.ts"),
     join(root, "src/lib/collect-residence.ts"),
     join(root, "src/lib/collect-education-interest.ts"),
+    join(root, "src/lib/education-registration-validation.ts"),
+    join(root, "src/lib/datetime.ts"),
     join(root, "src/lib/collect-referral.ts"),
     join(root, "src/lib/mask.ts"),
     join(root, "src/lib/collect-email.ts"),
@@ -157,6 +159,8 @@ export function expoSourceFiles(root) {
     join(root, "src/lib/expo/config.ts"),
     // collect-form-config 가 동의 전문 토큰을 거쳐 이 둘을 끌어온다(metafile 실측).
     join(root, "src/lib/collect-form-config.ts"),
+    join(root, "src/lib/education-registration-validation.ts"),
+    join(root, "src/lib/datetime.ts"),
     join(root, "src/lib/collect-residence.ts"),
     join(root, "src/lib/collect-education-interest.ts"),
     join(root, "src/lib/collect-referral.ts"),
@@ -203,6 +207,8 @@ export function standaloneExpoSourceFiles(root) {
   return ([
     join(root, "src/embed/expo-standalone-entry.ts"),
     join(root, "src/lib/collect-form-config.ts"),
+    join(root, "src/lib/education-registration-validation.ts"),
+    join(root, "src/lib/datetime.ts"),
     join(root, "src/lib/collect-residence.ts"),
     join(root, "src/lib/collect-education-interest.ts"),
     join(root, "src/lib/collect-referral.ts"),
