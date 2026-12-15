@@ -36,6 +36,7 @@ const SCOPES = [
   { id: "ads:read",        label: "광고 성과 조회" },
   { id: "content:read",    label: "콘텐츠 캘린더 조회" },
   { id: "content:write",   label: "콘텐츠 캘린더 추가/수정" },
+  { id: "worklog:read",    label: "내 업무일지(할 일) 조회" },
 ];
 
 export default function ApiTokensModal({ workspaceId, projects, onClose }: Props) {

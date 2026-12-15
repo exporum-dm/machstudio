@@ -11,6 +11,7 @@ import {
 import {
   MAX_API_CONTENT_ITEMS, createApiContentItems, isWorkspaceMember, listApiContentItems, updateApiContentItem,
 } from "@/lib/content-calendar-api";
+import { MAX_WORKLOG_READ_DAYS, listMyWorkEntries } from "@/lib/worklog-read-api";
 
 const rangeSchema = z.object({
   projectId: z.string().describe("Machstudio project ID. Ignored and overridden when this connector URL is locked to a single project."),
@@ -190,6 +191,22 @@ export function createMachstudioMcpServer(principal: ApiPrincipal, lockProjectId
     const { id, ...fields } = input;
     const done = await updateApiContentItem(c.ctx, id, fields);
     return "error" in done ? failure(done.error ?? "저장하지 못했어요.") : result({ ...done });
+  });
+
+  /** 업무일지 읽기 — 토큰 주인의 칸 + 공통 칸만. 남의 칸은 주지 않는다. */
+  if (hasScope(principal, "worklog:read")) server.registerTool("list_my_work_entries", {
+    title: "List my work log entries (to-dos)",
+    description: `List the token owner's own work log (업무일지) lines plus the team's common column for a date range, up to ${MAX_WORKLOG_READ_DAYS} days. Each line has its event group, content, and status (planned=예정, doing=진행, done=완료). Set includeUndated to also get lines written without a date (먼 미래 / someday to-dos). Other members' columns are not returned.`,
+    inputSchema: z.object({
+      from: z.string().describe("Start date YYYY-MM-DD"),
+      to: z.string().describe("End date YYYY-MM-DD"),
+      includeUndated: z.boolean().optional().describe("Also return lines with no date (someday to-dos). Default false"),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (input) => {
+    if (!await isWorkspaceMember(principal.workspaceId, principal.userId)) return failure("워크스페이스 멤버가 아니에요.");
+    const found = await listMyWorkEntries({ workspaceId: principal.workspaceId, userId: principal.userId }, input);
+    return "error" in found ? failure(found.error ?? "불러오지 못했어요.") : result({ ...found });
   });
 
   return server;
