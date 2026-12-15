@@ -22,9 +22,18 @@ vi.mock("@/lib/content-calendar-api", () => ({
   updateApiContentItem: vi.fn(async () => ({ item: { id: "c1" } })),
 }));
 
+vi.mock("@/lib/worklog-read-api", () => ({
+  MAX_WORKLOG_READ_DAYS: 120,
+  listMyWorkEntries: vi.fn(async (_ctx: unknown, input: { from: string; to: string }) => ({
+    today: "2026-12-15", from: input.from, to: input.to, count: 1,
+    entries: [{ id: "w1", date: "2026-12-15", column: "mine", group: "코리아 엑스포 도쿄", category: "기획", content: "기획관 제안서", status: "doing", result: "", note: "", updatedAt: "2026-12-15T00:00:00Z" }],
+  })),
+}));
+
 import { createMachstudioMcpServer } from "@/lib/machstudio-mcp";
 import { createApiContentItems } from "@/lib/content-calendar-api";
 import { getApiDashboard } from "@/lib/external-api-data";
+import { listMyWorkEntries } from "@/lib/worklog-read-api";
 
 const servers: Array<{ close(): Promise<void> }> = [];
 const clients: Array<{ close(): Promise<void> }> = [];
@@ -89,5 +98,18 @@ describe("Machstudio MCP", () => {
       { workspaceId: "workspace-1", userId: "user-1", lockProjectId: "project-1" },
       [expect.objectContaining({ title: "카드뉴스 1" })],
     );
+  });
+
+  it("lists the token owner's work log only with worklog:read", async () => {
+    const without = await connect(["dashboards:read"]);
+    expect((await without.listTools()).tools.map((t) => t.name)).not.toContain("list_my_work_entries");
+
+    const client = await connect(["worklog:read"]);
+    const tool = (await client.listTools()).tools.find((t) => t.name === "list_my_work_entries");
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    const res = await client.callTool({ name: "list_my_work_entries", arguments: { from: "2026-12-15", to: "2026-12-15" } });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as { count: number }).count).toBe(1);
+    expect(listMyWorkEntries).toHaveBeenCalledWith({ workspaceId: "workspace-1", userId: "user-1" }, { from: "2026-12-15", to: "2026-12-15" });
   });
 });
