@@ -444,6 +444,7 @@ export interface CollectFormConfig {
   branch: CollectBranch;
   badgeRules: CollectBadgeRule[];
   eventInfo: CollectEventInfo;
+  groupRegistration: { enabled: boolean; minimum: number };
   /** 사전등록·현장등록 자동 전환 일정. 꺼져 있으면 eventInfo.registrationWindow 로 판정(예전 그대로). */
   schedule: RegistrationSchedule;
   notices: CollectNotice[];
@@ -488,6 +489,7 @@ export interface CollectFormConfig {
  */
 export const EMPTY_FORM_CONFIG: CollectFormConfig = {
   builderVariant: "international", registrationPrefix: "90",
+  groupRegistration: { enabled: false, minimum: 10 },
   fields: [],
   branch: { enabled: false, fieldKey: "", groups: [] },
   badgeRules: [],
@@ -747,11 +749,18 @@ export function normalizeCollectForm(raw: unknown): CollectFormConfig {
 
   const override = str(c.statusOverride);
   const scheduleRaw = obj(c.schedule);
+  const groupRaw = obj(c.groupRegistration);
   const localDateTime = (v: unknown) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str(v)) ? str(v) : null);
   const hhmm = (v: unknown) => (/^\d{2}:\d{2}$/.test(str(v)) ? str(v) : "");
 
   return {
     builderVariant: c.builderVariant === "domestic" ? "domestic" : "international",
+    groupRegistration: {
+      enabled: groupRaw.enabled === true,
+      minimum: typeof groupRaw.minimum === "number" && Number.isInteger(groupRaw.minimum)
+        ? Math.min(100, Math.max(2, groupRaw.minimum))
+        : EMPTY_FORM_CONFIG.groupRegistration.minimum,
+    },
     registrationPrefix: /^[0-9]{2}$/.test(str(c.registrationPrefix)) ? str(c.registrationPrefix) : "90",
     fields,
     branch: {

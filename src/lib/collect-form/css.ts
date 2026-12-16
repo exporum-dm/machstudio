@@ -25,6 +25,24 @@ export const COLLECT_FORM_CSS = `
 .msf .msf-type-tab:disabled{cursor:wait;opacity:.7}
 .msf .msf-type-tab:focus-visible{outline:2px solid var(--msf-accent);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.msf .msf-type-tab{transition:none}}
+.msf .msf-group-fields{display:grid;gap:14px;min-width:0;border:0;padding:0;margin:0}
+.msf .msf-group-fields h3{margin:0;font-size:16px}
+.msf .msf-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.msf .msf-group-rows{display:grid;gap:10px}
+.msf .msf-group-member{display:grid;gap:10px;padding:14px;background:var(--msf-soft);border-radius:var(--msf-radius);box-shadow:0 2px 6px color-mix(in srgb,var(--msf-fg) 8%,transparent)}
+.msf .msf-group-member-head,.msf .msf-group-tools,.msf .msf-group-choices{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.msf .msf-group-tools{justify-content:flex-start;gap:14px}
+.msf .msf-group-tools a{color:var(--msf-fg);text-decoration:underline;text-underline-offset:3px}
+.msf .msf-group-action{border:0;border-radius:var(--msf-radius);padding:8px 12px;background:var(--msf-accent);color:var(--msf-accent-fg);font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.msf .msf-group-member .msf-group-action{background:var(--msf-bg);color:var(--msf-fg)}
+.msf .msf-group-action:disabled{opacity:.5;cursor:default}
+.msf .msf-group-action:focus-visible{outline:2px solid var(--msf-fg);outline-offset:2px}
+.msf .msf-group-hint{margin:0;color:var(--msf-muted);font-size:13px}
+.msf .msf-group-terms{white-space:pre-wrap;padding:8px 0;color:var(--msf-fg)}
+.msf .msf-group-consent label{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:flex-start;gap:8px}
+.msf .msf-group label:has(>.msf-input){display:grid;gap:5px;min-width:0}
+.msf .msf-group select.msf-input{background:var(--msf-bg);color:var(--msf-fg)}
+@media(max-width:520px){.msf .msf-group-grid{grid-template-columns:minmax(0,1fr)}.msf .msf-type-tab{padding:10px 5px}}
 
 .msf{
   --msf-fg:#101418; --msf-muted:#5b6672; --msf-line:#dfe3e8;

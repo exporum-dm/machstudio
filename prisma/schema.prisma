@@ -477,6 +477,7 @@ model CollectSource {
   creatorApplications CreatorProgram[] @relation("CreatorApplication")
   creatorRegistrations CreatorProgram[] @relation("CreatorRegistration")
   records       CollectRecord[]
+  groupRegistrations CollectGroupRegistration[]
   checkIns      CollectCheckIn[]
   activityLogs  ActivityLog[]
   expoSites     ExpoSite[]
@@ -574,6 +575,27 @@ model EducationEmsDelivery {
   deliveredAt    DateTime?
   errorKey       String?
   blocked        Boolean   @default(false)
+}
+
+model CollectGroupRegistration {
+  id             String   @id @default(cuid())
+  sourceId       String
+  submissionKey  String
+  name           String
+  normalizedName String
+  eventName      String
+  visitDates     String[]
+  roster         Json
+  emails         String[]
+  phones         String[]
+  consent        Json
+  emailStatus    String   @default("pending")
+  createdAt      DateTime @default(now())
+
+  source CollectSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, submissionKey])
+  @@index([sourceId, createdAt(sort: Desc)])
 }
 
 model CollectRecord {

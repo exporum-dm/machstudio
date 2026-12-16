@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useWorkspace } from "@/contexts/workspace";
 import ActiveToggle from "@/app/(app)/collect/_components/ActiveToggle";
 import FormBuilderTab from "./FormBuilderTab";
+import GroupRegistrationsTab from "./GroupRegistrationsTab";
 import InfoTab, { type VenueInfo } from "./InfoTab";
 import CheckinTab from "./CheckinTab";
 import { ReferralTab } from "./ReferralTab";
@@ -1935,6 +1936,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
           )}
 
           {/* 등록 폼 탭 — 빌더형 전용(tabsFor 가 연동형에는 안 준다) */}
+          {tab === "groups" && <GroupRegistrationsTab key={source.id} sourceId={source.id} />}
           {tab === "form" && (
             <FormBuilderTab
               sourceId={source.id}
