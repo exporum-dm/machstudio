@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ListSearch, PageHeader } from "@/components/ui/page-layout";
 import type { GroupRoster } from "@/lib/collect-group";
-import { serializeCsv } from "@/lib/webinar-registrant-csv";
+import { serializeCsv } from "@/lib/csv";
 
 type Group = { id: string; name: string; visitDates: string[]; count: number; emailStatus: string; createdAt: string };
 type GroupDetail = Pick<Group, "id" | "name" | "visitDates" | "emailStatus"> & { roster: GroupRoster };
