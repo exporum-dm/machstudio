@@ -487,20 +487,30 @@ const BTN_TONE: Record<BtnTone, string> = {
 
 // min-h-9 — 이 코드베이스의 기존 컨트롤 높이. 44px 터치 타깃은 별건으로 남겨 둔다
 // (전 컨트롤 높이를 올리면 밀도가 통째로 바뀌어 리디자인 범위를 넘는다).
-const BTN_BASE = `inline-flex min-h-9 items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${R.control}`;
+const BTN_SHAPE = `inline-flex items-center justify-center font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${R.control}`;
+/**
+ * 크기 2단. md 가 기본(페이지·패널의 버튼), sm 은 표 행·카드 모서리처럼 촘촘한 자리.
+ * 예전엔 자리마다 px-2.5/3/3.5/4 · py-1/1.5/2/2.5 · text-[11px]/xs/sm 를 손으로 골라 30가지 가까운
+ * 버튼이 있었다 — 같은 "저장" 이 화면마다 크기가 달랐다. 크기는 여기서만 정한다.
+ */
+const BTN_SIZE = {
+  md: "min-h-9 gap-1.5 px-3 py-2 text-sm",
+  sm: "min-h-7 gap-1 px-2.5 py-1 text-xs",
+} as const;
+export type BtnSize = keyof typeof BTN_SIZE;
 
 /**
  * 클래스 문자열만 필요한 곳을 위한 출구. 이 코드베이스의 버튼 상당수가 `motion.button`
  * (whileHover/whileTap)이라 <Btn> 으로 갈아타면 그 프레스 모션을 잃는다. 톤만 빌려 쓰면
  * 색·마감은 한 곳에서 오고 모션은 그대로 남는다.
  */
-export function btnCls(tone: BtnTone = "quiet", extra = "") {
-  return `${BTN_BASE} ${BTN_TONE[tone]} ${extra}`;
+export function btnCls(tone: BtnTone = "quiet", extra = "", size: BtnSize = "md") {
+  return `${BTN_SHAPE} ${BTN_SIZE[size]} ${BTN_TONE[tone]} ${extra}`;
 }
 
-export const Btn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { tone?: BtnTone }>(
-  function Btn({ tone = "quiet", className = "", type = "button", ...rest }, ref) {
-    return <button ref={ref} type={type} className={btnCls(tone, className)} {...rest} />;
+export const Btn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { tone?: BtnTone; size?: BtnSize }>(
+  function Btn({ tone = "quiet", size = "md", className = "", type = "button", ...rest }, ref) {
+    return <button ref={ref} type={type} className={btnCls(tone, className, size)} {...rest} />;
   },
 );
 

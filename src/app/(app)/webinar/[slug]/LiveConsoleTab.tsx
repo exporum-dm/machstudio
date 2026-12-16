@@ -41,7 +41,7 @@ import { WEBINAR_STATUS_META } from "@/lib/webinar-status";
 import { surveyOpenState, type SurveyQuestion } from "@/lib/webinar-survey";
 import { formatKst } from "@/lib/datetime";
 import { isHttpUrlOrSitePath, normalizeLiveSessionDisplay, type LiveSessionDisplay } from "@/lib/webinar-config";
-import { UrlField } from "@/components/ui/primitives";
+import { UrlField, btnCls } from "@/components/ui/primitives";
 import { isPauseSession, isRealSession, isScheduledSession, resolveLiveSessionHighlights, sessionTypeLabel } from "@/lib/webinar-sessions";
 
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
@@ -295,7 +295,7 @@ function PopupPanel({ webinarId }: { webinarId: string }) {
             버튼을 Tally 설문으로 연결
           </label>
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }} onClick={create} disabled={!form.title.trim() || busy}
-            className="rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50">
+            className={btnCls("key", "", "sm")}>
             {busy ? "등록 중…" : "팝업 등록"}
           </motion.button>
         </div>
@@ -628,7 +628,7 @@ function TallyPanel({ webinarId }: { webinarId: string }) {
         <div className="flex items-center gap-2">
           <input value={form.memo} onChange={(e) => setForm((f) => ({ ...f, memo: e.target.value }))} placeholder="메모 (선택)" className={inputCls} />
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }} onClick={create} disabled={!form.formId.trim() || busy}
-            className="shrink-0 rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50">
+            className={btnCls("key", "shrink-0", "sm")}>
             {busy ? "등록 중…" : "푸시 등록"}
           </motion.button>
         </div>
@@ -831,8 +831,8 @@ function PollPanel({ webinarId, tick = 0 }: { webinarId: string; tick?: number }
                       ))}
                       <p className="text-[10px] text-muted-foreground">선택지 개수 변경은 새 투표로 만들어주세요 (응답 보존을 위해 문구만 수정돼요).</p>
                       <div className="flex justify-end gap-1.5">
-                        <motion.button whileTap={{ scale: 0.9 }} onClick={() => setEditId(null)} className="rounded-lg border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-secondary">취소</motion.button>
-                        <motion.button whileTap={{ scale: 0.9 }} onClick={saveEdit} className="rounded-lg bg-violet-500 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-violet-600">저장</motion.button>
+                        <motion.button whileTap={{ scale: 0.9 }} onClick={() => setEditId(null)} className={btnCls("quiet", "", "sm")}>취소</motion.button>
+                        <motion.button whileTap={{ scale: 0.9 }} onClick={saveEdit} className={btnCls("key", "", "sm")}>저장</motion.button>
                       </div>
                     </div>
                   ) : (
@@ -849,7 +849,7 @@ function PollPanel({ webinarId, tick = 0 }: { webinarId: string; tick?: number }
                           <motion.button whileTap={{ scale: 0.9 }} transition={spring} onClick={() => toggle(poll)} className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${poll.isActive ? "border-border text-muted-foreground hover:bg-secondary" : "border-green-500/40 text-green-600 dark:text-green-400 hover:bg-green-500/10"}`}>
                             {poll.isActive ? "OFF" : "ON"}
                           </motion.button>
-                          <motion.button whileTap={{ scale: 0.9 }} transition={spring} onClick={() => startEdit(poll)} className="rounded-lg border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-secondary">수정</motion.button>
+                          <motion.button whileTap={{ scale: 0.9 }} transition={spring} onClick={() => startEdit(poll)} className={btnCls("quiet", "", "sm")}>수정</motion.button>
                           <motion.button whileTap={{ scale: 0.9 }} transition={spring} onClick={() => remove(poll)} className="rounded-lg border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500">삭제</motion.button>
                         </div>
                       </div>
@@ -1122,7 +1122,7 @@ function ChatPanel({ webinarId, tick = 0, fillHeight = false, onEnabledChange }:
             <input value={bannedInput} onChange={(e) => setBannedInput(e.target.value)} placeholder="금지어(쉼표로 구분, 2자 이상)"
               className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none transition-colors focus:border-violet-400" />
             <motion.button whileTap={{ scale: 0.97 }} transition={spring} onClick={saveMod} disabled={savingMod}
-              className="shrink-0 rounded-lg bg-violet-500 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50">저장</motion.button>
+              className={btnCls("key", "shrink-0", "sm")}>저장</motion.button>
           </div>
         )}
         {/* chatEnabled 가 꺼져 있으면 컴포저가 열려 있어도 서버는 201 을 주고 성공 토스트가 뜨지만
@@ -1143,7 +1143,7 @@ function ChatPanel({ webinarId, tick = 0, fillHeight = false, onEnabledChange }:
             className={`${inputCls} disabled:cursor-not-allowed disabled:opacity-50`}
           />
           <motion.button whileTap={{ scale: 0.97 }} onClick={sendHost} disabled={!hostMsg.trim() || busy || !settings.chatEnabled}
-            className="shrink-0 rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50">
+            className={btnCls("key", "shrink-0", "sm")}>
             보내기
           </motion.button>
         </div>
@@ -1281,7 +1281,7 @@ function ReminderPanel({ webinarId }: { webinarId: string }) {
         </div>
         <div className="flex justify-end">
           <motion.button whileTap={{ scale: 0.97 }} onClick={send} disabled={!form.subject.trim() || !form.message.trim() || !!urlError || busy || count === 0}
-            className="rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50">
+            className={btnCls("key", "", "sm")}>
             {busy ? "발송 중…" : `구독자 ${count}명에게 발송`}
           </motion.button>
         </div>
@@ -2361,7 +2361,7 @@ export default function LiveConsoleTab({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border p-4 sm:px-5">
-        <button onClick={() => onNavigate?.("operate-registrants")} className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary">등록자 내보내기 (CSV) →</button>
+        <button onClick={() => onNavigate?.("operate-registrants")} className={btnCls("quiet", "", "sm")}>등록자 내보내기 (CSV) →</button>
         <span className="text-[11px] text-muted-foreground">다시보기·설문 발송은 아래 &lsquo;발송&rsquo;에서 이어서 진행하세요.</span>
       </div>
     </section>

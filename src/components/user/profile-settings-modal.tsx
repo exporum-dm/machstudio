@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Edit2, Check } from "lucide-react";
 import { toast } from "sonner";
 
+import { btnCls } from "@/components/ui/primitives";
 const smInputCls = "rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-400/20 transition-all";
 
 interface Props { open: boolean; onClose: () => void; }
@@ -128,7 +129,7 @@ export function ProfileSettingsModal({ open, onClose }: Props) {
                     <div className="flex items-center gap-2">
                       <span className="flex-1 text-sm">{profileName || <span className="text-muted-foreground">이름을 입력해주세요</span>}</span>
                       <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={() => { setEditingName(profileName); setIsEditingName(true); }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs hover:bg-secondary transition-colors text-muted-foreground">
+                        className={btnCls("quiet", "", "sm")}>
                         <Edit2 className="w-3 h-3" />편집
                       </motion.button>
                     </div>

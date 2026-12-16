@@ -19,6 +19,7 @@ import {
 } from "@/lib/collect-record-filter-model";
 import { formLocaleLabel } from "@/lib/form-locale";
 
+import { btnCls } from "@/components/ui/primitives";
 type Kind = "values" | "checkin";
 
 interface Props {
@@ -293,7 +294,7 @@ function FilterPopover({
         </button>
         <button
           onClick={apply}
-          className="rounded-lg bg-violet-500 px-3 py-1.5 font-medium text-white transition-colors hover:bg-violet-600"
+          className={btnCls("key")}
         >
           적용
         </button>

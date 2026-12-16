@@ -17,7 +17,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronUp, Copy, GripVertical, Link as LinkIcon, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { FIELD_CLS, FINISH, R } from "@/components/ui/primitives";
+import { FIELD_CLS, FINISH, R, btnCls } from "@/components/ui/primitives";
 import {
   WORK_CATEGORIES, kstToday, openStatus, orderCellLines, parsePastedWork, resolveWorkTagInContext, shiftDay, shiftInCell,
   sortOrderNeighbors, splitWorkTag, weekOf,
@@ -124,7 +124,7 @@ function LinkPrompt({ edit, onApply, onCancel }: {
       <button
         type="button"
         onMouseDown={(e) => { e.preventDefault(); onApply(url); }}
-        className="shrink-0 rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-violet-600"
+        className={btnCls("key", "shrink-0", "sm")}
       >확인</button>
       {edit.url && (
         <button

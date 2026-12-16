@@ -5,8 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard, BarChart3, LogOut,
-  ChevronDown, Plus, FolderOpen, Check, Loader2, Settings2, Settings, Database, Video, Pencil, Trash2, ShieldCheck, Menu, Trophy, Newspaper, FileText, NotebookPen, Wrench, CalendarDays, UsersRound,
+  LogOut, ChevronDown, Plus, FolderOpen, Check, Loader2, Settings2, Settings, Pencil, Trash2, ShieldCheck, Menu, Search,
+  PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/contexts/workspace";
@@ -21,51 +21,13 @@ import NotificationPrefsModal from "@/components/settings/NotificationPrefsModal
 import { ApiTokenIcon, NotificationSettingsIcon } from "@/components/settings/settings-icons";
 import { isSuperAdminEmail } from "@/lib/super-admin";
 
-/**
- * `capability` 가 붙은 항목은 **서버가 준비됐다고 답할 때만** 그린다.
- *
- * 준비되지 않은 항목을 회색으로 두거나 눌리는 빈 항목으로 남기지 않는다 — 눌렀는데
- * 아무 일도 안 일어나는 메뉴는 고장으로 읽히고, 아직 공개 전인 기능의 존재를 알릴
- * 이유도 없다. **아예 없다.**
- */
-export interface NavItem {
-  href: string;
-  icon: typeof LayoutDashboard;
-  label: string;
-  capability?: "expoHomepage";
-  /** 이 메뉴로 묶인 예전 주소 — 그 주소에 있어도 이 메뉴가 켜져 보인다(도구 = UTM 빌더·미디어). */
-  aliases?: string[];
-}
+import { CommandPalette } from "@/components/layout/command-palette";
+import { NAV_GROUPS, filterNavItems, isNavActive, navItems } from "@/components/layout/nav-items";
+import { isTypingTarget, pushRecentNav, useIsDesktop, useIsMac, useSidebarCollapsed } from "@/components/layout/shell-prefs";
 
-export const navItems: NavItem[] = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "대시보드" },
-  { href: "/collect", icon: Database, label: "등록" },
-  { href: "/creators", icon: UsersRound, label: "크리에이터 관리" },
-  { href: "/analytics", icon: BarChart3, label: "광고 성과" },
-  { href: "/webinar", icon: Video, label: "웨비나" },
-  { href: "/competition", icon: Trophy, label: "대회" },
-  { href: "/detail-page", icon: FileText, label: "웹사이트", aliases: ["/homepage"] },
-  { href: "/brief", icon: Newspaper, label: "홍보실" },
-  { href: "/content-calendar", icon: CalendarDays, label: "콘텐츠 캘린더" },
-  { href: "/worklog", icon: NotebookPen, label: "업무일지" },
-  // UTM 빌더·미디어·이벤트 택소노미를 한 메뉴의 탭으로(2026-10-17). 예전 주소도 그대로 열린다.
-  { href: "/tools", icon: Wrench, label: "도구", aliases: ["/utm-builder", "/media"] },
-];
-
-/**
- * 준비되지 않은 기능의 항목은 **배열에서 빠진다.**
- *
- * 그려 놓고 `disabled` 로 두면 눌렀는데 아무 일도 안 일어나는 메뉴가 되고, 그건
- * 고장으로 읽힌다. 그리고 아직 공개 전인 기능의 존재를 브라우저에 알릴 이유도 없다.
- *
- * 판정값은 **서버가 prop 으로 내려 준다** — 이 파일은 준비 상태를 스스로 조회하지 않는다.
- */
-export function filterNavItems(
-  items: readonly NavItem[],
-  flags: { expoHomepageEnabled: boolean },
-): NavItem[] {
-  return items.filter((item) => item.capability !== "expoHomepage" || flags.expoHomepageEnabled);
-}
+import { btnCls } from "@/components/ui/primitives";
+// 메뉴 정의는 명령 팔레트와 같이 쓰려고 nav-items.ts 로 옮겼다. 기존 import 경로는 그대로 둔다.
+export { filterNavItems, navItems, type NavItem } from "@/components/layout/nav-items";
 
 function Dropdown({
   open, onClose, children,
@@ -130,6 +92,14 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
   const profileRef = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [fabHidden, setFabHidden] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const isDesktop = useIsDesktop();
+  const paletteKey = useIsMac() ? "⌘K" : "Ctrl K";
+  /** 아이콘 레일로 그리는가 — 접힘은 데스크톱에서만. 모바일 드로어는 늘 펼친 모양이다. */
+  const rail = collapsed && isDesktop;
+  /** 레일에서 워크스페이스·프로젝트·프로필을 누르면 먼저 펼친 뒤 그 드롭다운을 연다(좁은 폭에 드롭다운을 띄우지 않는다). */
+  const expandThen = (open: () => void) => { if (rail) setCollapsed(false); open(); };
 
   const [showNewWs, setShowNewWs] = useState(false);
   const [newWsName, setNewWsName] = useState("");
@@ -188,6 +158,39 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
     main.addEventListener("scroll", onScroll, { passive: true });
     return () => { main.removeEventListener("scroll", onScroll); clearTimeout(idle); };
   }, []);
+
+  // 최근 연 메뉴 — 명령 팔레트 첫 화면의 "최근" 묶음.
+  useEffect(() => {
+    const hit = visibleNavItems.find((item) => isNavActive(item, pathname));
+    if (hit) pushRecentNav(hit.href);
+  }, [pathname, visibleNavItems]);
+
+  /**
+   * 전역 단축키. 글을 쓰는 중(input·textarea·contenteditable)에는 한 글자 단축키를 가로채지 않는다.
+   * - ⌘K / Ctrl+K: 명령 팔레트
+   * - [ : 사이드바 접기/펼치기(데스크톱)
+   * - / : 이 화면의 목록 검색칸으로(ListSearch)
+   */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || isTypingTarget(e.target)) return;
+      if (document.querySelector("[role=dialog]")) return; // 모달 위에서는 화면 뒤를 건드리지 않는다
+      if (e.key === "[" && window.matchMedia("(min-width: 1024px)").matches) {
+        e.preventDefault();
+        setCollapsed();
+      } else if (e.key === "/") {
+        const field = document.querySelector<HTMLInputElement>("main [data-list-search]");
+        if (field) { e.preventDefault(); field.focus(); field.select(); }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [setCollapsed]);
 
   const displayName = userName || userEmail;
   const initial = displayName?.[0]?.toUpperCase() ?? "?";
@@ -337,12 +340,24 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
       )}
     </AnimatePresence>
 
-    <aside className={`flex flex-col bg-background shadow-2xl transition-transform duration-300 ease-out z-50 fixed inset-x-0 bottom-0 max-h-[85vh] rounded-t-3xl lg:inset-x-auto lg:left-2 lg:top-2 lg:bottom-2 lg:w-60 lg:max-h-none lg:rounded-2xl lg:shadow-md lg:z-30 lg:translate-y-0 ${mobileOpen ? "translate-y-0" : "translate-y-full"}`}>
+    <aside className={`flex flex-col bg-background shadow-2xl transition-transform duration-300 ease-out z-50 fixed inset-x-0 bottom-0 max-h-[85vh] rounded-t-3xl lg:inset-x-auto lg:left-2 lg:top-2 lg:bottom-2 lg:max-h-none lg:rounded-2xl lg:shadow-md lg:z-30 lg:translate-y-0 lg:transition-[width] lg:duration-300 ${rail ? "lg:w-[4.5rem]" : "lg:w-60"} ${mobileOpen ? "translate-y-0" : "translate-y-full"}`}>
       {/* 모바일 시트 핸들 */}
       <div className="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0"><div className="h-1 w-9 rounded-full bg-border" /></div>
       {/* 워크스페이스 switcher */}
-      <div className="px-3 pt-4 pb-2">
+      <div className={`pt-4 pb-2 ${rail ? "px-2" : "px-3"}`}>
         <div className="relative">
+          {rail ? (
+            <button
+              onClick={() => expandThen(() => { setWsMenuOpen(true); setProjectMenuOpen(false); setProfileOpen(false); })}
+              title={`${workspace?.name ?? "워크스페이스"} · 워크스페이스 전환`}
+              aria-label={`워크스페이스: ${workspace?.name ?? "선택"} — 펼쳐서 전환`}
+              className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl hover:bg-secondary transition-colors"
+            >
+              <span className="w-7 h-7 rounded-lg bg-violet-500 flex items-center justify-center text-white text-xs font-bold">
+                {workspace?.name?.[0]?.toUpperCase() ?? "W"}
+              </span>
+            </button>
+          ) : (
           <button
             onClick={() => { setWsMenuOpen(!wsMenuOpen); setProjectMenuOpen(false); setProfileOpen(false); }}
             className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-secondary transition-colors"
@@ -362,6 +377,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
               <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
             </motion.div>
           </button>
+          )}
 
           <Dropdown open={wsMenuOpen} onClose={() => { setWsMenuOpen(false); setShowNewWs(false); setNewWsName(""); }}>
             <div className="p-1">
@@ -399,11 +415,11 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                     />
                     <div className="flex gap-1.5">
                       <motion.button whileTap={{ scale: 0.95 }} onClick={handleCreateWorkspace} disabled={!newWsName.trim() || isCreatingWs}
-                        className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40">
+                        className={btnCls("key", "flex-1", "sm")}>
                         {isCreatingWs ? "생성 중..." : "생성"}
                       </motion.button>
                       <motion.button whileTap={{ scale: 0.95 }} onClick={() => { setShowNewWs(false); setNewWsName(""); }}
-                        className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors">
+                        className={btnCls("quiet", "flex-1", "sm")}>
                         취소
                       </motion.button>
                     </div>
@@ -422,8 +438,18 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
       </div>
 
       {/* 프로젝트 선택기 */}
-      <div className="px-3 pb-3">
+      <div className={rail ? "px-2 pb-2" : "px-3 pb-2"}>
         <div className="relative">
+          {rail ? (
+            <button
+              onClick={() => expandThen(() => { setProjectMenuOpen(true); setWsMenuOpen(false); setProfileOpen(false); })}
+              title={`${currentProject?.name ?? "프로젝트 선택"} · 프로젝트 전환`}
+              aria-label={`프로젝트: ${currentProject?.name ?? "선택 안 됨"} — 펼쳐서 전환`}
+              className="mx-auto flex h-10 w-11 items-center justify-center rounded-xl text-violet-500 hover:bg-secondary transition-colors"
+            >
+              <FolderOpen className="w-4 h-4" />
+            </button>
+          ) : (
           <button
             onClick={() => { setProjectMenuOpen(!projectMenuOpen); setWsMenuOpen(false); setProfileOpen(false); }}
             className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-secondary transition-colors text-sm"
@@ -440,6 +466,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
               <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
             </motion.div>
           </button>
+          )}
 
           <Dropdown open={projectMenuOpen} onClose={() => { setProjectMenuOpen(false); setShowNewProject(false); setNewProjectName(""); cancelRenameProject(); }}>
             <div className="p-1">
@@ -467,14 +494,14 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                             whileTap={{ scale: 0.95 }}
                             onClick={handleRenameProject}
                             disabled={!editingProjectName.trim() || isRenamingProject}
-                            className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40"
+                            className={btnCls("key", "flex-1", "sm")}
                           >
                             {isRenamingProject ? "저장 중..." : "이름 변경"}
                           </motion.button>
                           <motion.button
                             whileTap={{ scale: 0.95 }}
                             onClick={cancelRenameProject}
-                            className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors"
+                            className={btnCls("quiet", "flex-1", "sm")}
                           >
                             취소
                           </motion.button>
@@ -524,11 +551,11 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                     />
                     <div className="flex gap-1.5">
                       <motion.button whileTap={{ scale: 0.95 }} onClick={handleCreateProject} disabled={!newProjectName.trim() || isCreatingProject}
-                        className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40">
+                        className={btnCls("key", "flex-1", "sm")}>
                         {isCreatingProject ? "생성 중..." : "생성"}
                       </motion.button>
                       <motion.button whileTap={{ scale: 0.95 }} onClick={() => { setShowNewProject(false); setNewProjectName(""); }}
-                        className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors">
+                        className={btnCls("quiet", "flex-1", "sm")}>
                         취소
                       </motion.button>
                     </div>
@@ -546,81 +573,120 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
         </div>
       </div>
 
-      {/* 구분선 */}
-      <div className="mx-3 h-px bg-border/60 mb-2" />
+      {/* 검색 · 명령 팔레트 — 메뉴가 많아 키보드로 바로 가는 길을 하나 더 둔다 */}
+      <div className={rail ? "px-2 pb-2" : "px-3 pb-2"}>
+        <button
+          type="button"
+          onClick={() => { setMobileOpen(false); setPaletteOpen(true); }}
+          title={rail ? `검색 (${paletteKey})` : undefined}
+          aria-label={`메뉴·프로젝트 검색 (${paletteKey})`}
+          aria-keyshortcuts="Meta+K Control+K"
+          className={`flex w-full items-center gap-2.5 rounded-xl bg-secondary/60 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rail ? "justify-center px-2" : "px-3"}`}
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          {!rail && <>
+            <span className="flex-1 text-left">검색</span>
+            <kbd className="hidden rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium shadow-sm lg:inline">{paletteKey}</kbd>
+          </>}
+        </button>
+      </div>
 
-      {/* 네비게이션 */}
-
-      <nav className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto">
-        {visibleNavItems.map(({ href, icon: Icon, label, aliases }) => {
-          const isActive = [href, ...(aliases ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/"));
+      {/* 네비게이션 — 일의 종류로 묶는다(개요·운영·마케팅·업무) */}
+      <nav aria-label="메뉴" className={`flex-1 overflow-y-auto overflow-x-hidden pb-1 ${rail ? "px-2" : "px-3"}`}>
+        {NAV_GROUPS.map((group, gi) => {
+          const items = visibleNavItems.filter((item) => (item.group ?? "work") === group.id);
+          if (items.length === 0) return null;
           return (
-            <motion.div key={href} whileTap={{ scale: 0.96 }} className="relative">
-              {isActive && (
-                <motion.div
-                  layoutId="nav-active-bg"
-                  className="absolute inset-0 rounded-xl bg-violet-500/10"
-                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                />
-              )}
-              <Link href={href}
-                className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${
-                  isActive ? "text-violet-500 font-medium" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
-              >
-                <motion.span
-                  animate={{ scale: isActive ? 1.15 : 1 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                  className="shrink-0"
-                >
-                  <Icon className="w-4 h-4" />
-                </motion.span>
-                <span>{label}</span>
-              </Link>
-            </motion.div>
+            <div key={group.id} role="group" aria-label={group.label} className={gi > 0 ? "mt-2.5" : "mt-0.5"}>
+              {rail
+                ? gi > 0 && <div className="mx-auto mb-2 h-px w-6 bg-border" aria-hidden />
+                : <p className="px-3 pb-1 text-[11px] font-medium text-muted-foreground/80">{group.label}</p>}
+              <div className="space-y-0.5">
+                {items.map(({ href, icon: Icon, label, aliases }) => {
+                  const isActive = isNavActive({ href, aliases }, pathname);
+                  return (
+                    <motion.div key={href} whileTap={{ scale: 0.96 }} className="relative">
+                      {isActive && (
+                        <motion.div
+                          layoutId="nav-active-bg"
+                          className="absolute inset-0 rounded-xl bg-violet-500/10"
+                          transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                        />
+                      )}
+                      <Link href={href}
+                        aria-current={isActive ? "page" : undefined}
+                        title={rail ? label : undefined}
+                        className={`relative flex items-center gap-3 py-1.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rail ? "justify-center px-2" : "px-3"} ${
+                          isActive ? "text-violet-500 font-medium" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        }`}
+                      >
+                        <motion.span
+                          animate={{ scale: isActive ? 1.15 : 1 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                          className="shrink-0"
+                        >
+                          <Icon className="w-4 h-4" aria-hidden />
+                        </motion.span>
+                        <span className={rail ? "sr-only" : "truncate"}>{label}</span>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </nav>
 
-      {/* 슈퍼어드민 + 알림 + What's new */}
-      <div className="px-3 pb-2 space-y-1">
-        <Link
-          href="/summary-dashboard"
-          aria-current={pathname === "/summary-dashboard" ? "page" : undefined}
-          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            pathname === "/summary-dashboard"
-              ? "bg-violet-500/10 text-violet-500 font-medium shadow-sm"
-              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-          }`}
-        >
-          <LayoutDashboard className="w-4 h-4" aria-hidden />
-          요약 대시보드
-        </Link>
+      {/* 관리자 · 설정 · 알림 · 테마 · 접기 */}
+      <div className={`pb-2 pt-2 space-y-1 border-t border-border/60 ${rail ? "px-2" : "mx-3 px-0"}`}>
         {isSuperAdmin && (
           <Link
             href="/admin"
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
+            title={rail ? "관리자" : undefined}
+            aria-current={pathname === "/admin" ? "page" : undefined}
+            className={`flex items-center gap-2.5 rounded-xl py-2 text-sm transition-colors ${rail ? "justify-center px-2" : "px-3"} ${
               pathname === "/admin"
                 ? "bg-violet-500/10 text-violet-500 font-medium"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             }`}
           >
-            <ShieldCheck className="w-4 h-4" />
-            관리자
+            <ShieldCheck className="w-4 h-4" aria-hidden />
+            <span className={rail ? "sr-only" : undefined}>관리자</span>
           </Link>
         )}
-        <button type="button" onClick={() => setWsSettingsOpen(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Settings className="w-4 h-4" aria-hidden />워크스페이스 설정
+        <button type="button" onClick={() => setWsSettingsOpen(true)} title={rail ? "워크스페이스 설정" : undefined} className={`flex w-full items-center gap-2.5 rounded-xl py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rail ? "justify-center px-2" : "px-3"}`}>
+          <Settings className="w-4 h-4" aria-hidden /><span className={rail ? "sr-only" : undefined}>워크스페이스 설정</span>
         </button>
-        <div className="flex items-center gap-1">
-          <NotificationPanel />
+        <div className={rail ? "flex flex-col items-center gap-1" : "flex items-center gap-1"}>
+          <NotificationPanel compact={rail} sidebarWidth={rail ? 72 : 248} />
           <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setCollapsed()}
+            title={rail ? "사이드바 펼치기 ( [ )" : "사이드바 접기 ( [ )"}
+            aria-label={rail ? "사이드바 펼치기" : "사이드바 접기"}
+            aria-keyshortcuts="["
+            className="hidden lg:inline-flex p-2 rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {rail ? <PanelLeftOpen className="w-4 h-4" aria-hidden /> : <PanelLeftClose className="w-4 h-4" aria-hidden />}
+          </button>
         </div>
       </div>
 
       {/* 하단 프로필 */}
-      <div className="px-3 pb-3 pt-2" ref={profileRef}>
+      <div className={`pb-3 pt-1 ${rail ? "px-2" : "px-3"}`} ref={profileRef}>
         <div className="relative">
+          {rail ? (
+            <button
+              onClick={() => expandThen(() => { setProfileOpen(true); setWsMenuOpen(false); setProjectMenuOpen(false); })}
+              title={displayName || "내 계정"}
+              aria-label={`내 계정: ${displayName || "이름 없음"} — 펼쳐서 메뉴 열기`}
+              className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl hover:bg-secondary transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-violet-500/20 flex items-center justify-center text-violet-500 text-xs font-bold">{initial}</span>
+            </button>
+          ) : (
           <button
             onClick={() => { setProfileOpen(!profileOpen); setWsMenuOpen(false); setProjectMenuOpen(false); }}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary transition-colors"
@@ -636,6 +702,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
               <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
             </motion.div>
           </button>
+          )}
 
           {/* 위쪽으로 열리는 드롭다운 */}
           <AnimatePresence>
@@ -703,6 +770,13 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
       <Menu className="w-4 h-4" /> 메뉴
     </button>
 
+    <CommandPalette
+      open={paletteOpen}
+      onClose={() => setPaletteOpen(false)}
+      items={visibleNavItems}
+      onToggleSidebar={() => setCollapsed()}
+      onOpenWorkspaceSettings={() => setWsSettingsOpen(true)}
+    />
     <WorkspaceSettingsModal open={wsSettingsOpen} onClose={() => setWsSettingsOpen(false)} />
     <ProfileSettingsModal open={profileSettingsOpen} onClose={() => setProfileSettingsOpen(false)} />
     {apiTokensOpen && workspace && (

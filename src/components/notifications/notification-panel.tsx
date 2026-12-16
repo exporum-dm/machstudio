@@ -7,6 +7,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
 
+import { btnCls } from "@/components/ui/primitives";
 interface NotificationData {
   invitationId?: string;
   workspaceId?: string;
@@ -94,12 +95,12 @@ function NotificationItem({ n, onAction }: { n: Notification; onAction: () => vo
               <div className="flex gap-2 mt-3">
                 <motion.button whileTap={{ scale: 0.95 }}
                   onClick={() => handleInvite("accept")} disabled={isActing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+                  className={btnCls("key", "", "sm")}>
                   <Check className="w-3 h-3" />수락
                 </motion.button>
                 <motion.button whileTap={{ scale: 0.95 }}
                   onClick={() => handleInvite("decline")} disabled={isActing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40">
+                  className={btnCls("quiet", "disabled:opacity-40", "sm")}>
                   <X className="w-3 h-3" />거절
                 </motion.button>
               </div>
@@ -235,9 +236,13 @@ function NotificationItem({ n, onAction }: { n: Notification; onAction: () => vo
   );
 }
 
-interface Props { sidebarWidth?: number; }
+interface Props {
+  sidebarWidth?: number;
+  /** 접힌 사이드바(아이콘 레일) — 글자는 화면낭독기에만 남기고 개수 배지는 아이콘 위에 얹는다. */
+  compact?: boolean;
+}
 
-export function NotificationPanel({ sidebarWidth = 248 }: Props) {
+export function NotificationPanel({ sidebarWidth = 248, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -294,14 +299,15 @@ export function NotificationPanel({ sidebarWidth = 248 }: Props) {
       {/* 종 버튼 */}
       <button
         onClick={() => setOpen(!open)}
-        className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${
+        title={compact ? "알림" : undefined}
+        className={`relative w-full flex items-center gap-3 py-2 rounded-xl text-sm transition-colors ${compact ? "justify-center px-2" : "px-3"} ${
           open ? "bg-violet-500/10 text-violet-500" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
         }`}
       >
         <Bell className="w-4 h-4 shrink-0" />
-        <span>알림</span>
+        <span className={compact ? "sr-only" : undefined}>알림</span>
         {unreadCount > 0 && (
-          <span aria-label={`새 알림 ${unreadCount}개`} className="ml-auto flex items-center justify-center w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-semibold shrink-0">
+          <span aria-label={`새 알림 ${unreadCount}개`} className={`${compact ? "absolute right-0.5 top-0.5 h-4 w-4 text-[9px]" : "ml-auto w-5 h-5 text-[10px]"} flex items-center justify-center rounded-full bg-red-500 text-white font-semibold shrink-0`}>
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

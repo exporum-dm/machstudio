@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import ModalShell from "./ModalShell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface FieldMapping {
@@ -185,7 +186,7 @@ export default function CleanupModal({ sourceId, fieldMappings, onClose, onClean
             transition={spring}
             onClick={handleAnalyze}
             disabled={analyzing || !keyField}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors disabled:opacity-40"
+            className={btnCls("quiet", "disabled:opacity-40")}
           >
             {analyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             {analyzing ? "분석 중..." : mode === "empty" ? "빈 레코드 분석" : "중복 분석"}

@@ -9,6 +9,7 @@ import { formatKstDateTime } from "@/lib/datetime";
 import { ApiTokenIcon } from "@/components/settings/settings-icons";
 import { getPublicAppOrigin } from "@/lib/app-url";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface Token {
@@ -285,7 +286,7 @@ export default function ApiTokensModal({ workspaceId, projects, onClose }: Props
               transition={spring}
               onClick={handleCreate}
               disabled={creating || !form.name.trim()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 disabled:opacity-40 transition-colors"
+              className={btnCls("key", "", "sm")}
             >
               {creating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
               토큰 발급

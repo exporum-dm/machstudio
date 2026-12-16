@@ -364,3 +364,17 @@ summary:focus-visible {
 [data-focus-shell] :is(input, textarea, select):focus-visible {
   outline: none;
 }
+
+/*
+ * 앱 셸 — 사이드바를 아이콘 레일로 접으면(<html data-sidebar="collapsed">) 메인 영역이 넓어진다.
+ * 사이드바 접힘 폭(4.5rem) + 좌우 간격(0.5rem×2). 데스크톱(lg)에서만 — 모바일은 하단 드로어다.
+ * 레이어 밖에 둬서 `lg:ml-64` 유틸리티보다 우선한다.
+ */
+.app-main {
+  transition: margin-left 300ms ease-out;
+}
+@media (min-width: 64rem) {
+  html[data-sidebar="collapsed"] .app-main {
+    margin-left: 5.5rem;
+  }
+}

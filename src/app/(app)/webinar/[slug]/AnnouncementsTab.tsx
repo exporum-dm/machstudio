@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { InlineError } from "@/components/ui/inline-error";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface Announcement {
@@ -124,7 +125,7 @@ export default function AnnouncementsTab({ webinarId, embedded = false }: { webi
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+          className={btnCls("key", "", "sm")}
         >
           <Plus className="w-3.5 h-3.5" />공지 추가
         </motion.button>
@@ -169,7 +170,7 @@ export default function AnnouncementsTab({ webinarId, embedded = false }: { webi
                 transition={spring}
                 onClick={handleCreate}
                 disabled={!form.message.trim() || isCreating}
-                className="px-4 py-2 rounded-lg bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                className={btnCls("key")}
               >
                 {isCreating ? "생성 중..." : "생성"}
               </motion.button>
@@ -178,7 +179,7 @@ export default function AnnouncementsTab({ webinarId, embedded = false }: { webi
                 whileTap={{ scale: 0.96 }}
                 transition={spring}
                 onClick={() => setShowCreate(false)}
-                className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-secondary transition-colors"
+                className={btnCls("quiet")}
               >
                 취소
               </motion.button>

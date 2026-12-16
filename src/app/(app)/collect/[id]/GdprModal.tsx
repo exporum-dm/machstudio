@@ -8,6 +8,7 @@ import { formatKstDateTime } from "@/lib/datetime";
 import ModalShell from "./ModalShell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface SampleRecord { id: string; createdAt: string; data: Record<string, unknown> }
@@ -77,7 +78,7 @@ export default function GdprModal({ sourceId, onClose, onChanged }: Props) {
               transition={spring}
               onClick={handleAnalyze}
               disabled={analyzing}
-              className="px-3 py-2 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 disabled:opacity-40 transition-colors"
+              className={btnCls("key", "", "sm")}
             >
               {analyzing ? <Loader2 className="w-3 h-3 animate-spin" /> : "검색"}
             </motion.button>

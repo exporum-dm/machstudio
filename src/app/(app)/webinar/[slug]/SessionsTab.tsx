@@ -797,7 +797,7 @@ export default function SessionsTab({
             setCreateForm({ ...emptyForm, number: String((sortedSessions.at(-1)?.number ?? 0) + 1) });
             setShowCreate(true);
           }}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors shrink-0"
+          className={btnCls("key", "shrink-0", "sm")}
         >
           <Plus className="w-3.5 h-3.5" />세션 추가
         </motion.button>
@@ -821,7 +821,7 @@ export default function SessionsTab({
                 transition={spring}
                 onClick={handleCreate}
                 disabled={isSaving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                className={btnCls("key")}
               >
                 {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 추가
@@ -873,7 +873,7 @@ export default function SessionsTab({
                       transition={spring}
                       onClick={() => handleUpdate(session.id)}
                       disabled={isSaving}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                      className={btnCls("key")}
                     >
                       {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                       저장

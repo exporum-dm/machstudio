@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, X } from "lucide-react";
 import RangeCalendar from "@/components/webinar/RangeCalendar";
 
+import { btnCls } from "@/components/ui/primitives";
 /**
  * 컴팩트 기간 필터 — 버튼을 누르면 범위 선택 달력 팝오버가 열린다.
  * 팝오버는 포털(fixed)로 렌더해 부모의 overflow-hidden(필터 아코디언 등)에 잘리지 않는다.
@@ -64,7 +65,7 @@ export default function DateRangeField({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs hover:bg-secondary transition-colors"
+        className={btnCls("quiet", "", "sm")}
       >
         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
         <span className={from ? "" : "text-muted-foreground"}>{label}</span>

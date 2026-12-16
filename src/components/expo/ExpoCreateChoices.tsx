@@ -9,6 +9,7 @@ import { useWorkspace } from "@/contexts/workspace";
 import { ExpoChecklist } from "@/components/expo/ExpoChecklist";
 import type { ChecklistItem } from "@/lib/expo/template-service";
 
+import { btnCls } from "@/components/ui/primitives";
 /**
  * 홈페이지 만들기 — **빈 사이트**와 **템플릿**을 나란히 놓는다.
  *
@@ -143,7 +144,7 @@ export function ExpoCreateChoices() {
         <button
           type="button"
           onClick={() => router.replace(`/homepage/${handoff.siteId}`)}
-          className="inline-flex min-h-9 items-center rounded-xl bg-violet-500 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-600"
+          className={btnCls("key")}
         >
           홈페이지 열기
         </button>

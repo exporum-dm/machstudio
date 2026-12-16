@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Video, Loader2, ChevronRight, Calendar, Users, Trash2 } from "lucide-react";
-import { PageHeader, ListSearch } from "@/components/ui/page-layout";
+import { Video, Loader2, ChevronRight, Calendar, Users, Trash2 } from "lucide-react";
+import { PageHeader, ListSearch, CreatePanel, NewButton } from "@/components/ui/page-layout";
 import { useQueryText } from "@/components/ui/use-query-tab";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
@@ -13,6 +13,7 @@ import { resolveWebinarStatus, WEBINAR_STATUS_META } from "@/lib/webinar-status"
 import WebinarSchedulePicker from "@/components/webinar/WebinarSchedulePicker";
 import Link from "next/link";
 
+import { btnCls } from "@/components/ui/primitives";
 interface Webinar {
   id: string;
   name: string;
@@ -156,28 +157,12 @@ export default function WebinarPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <PageHeader title="웨비나" context={currentProject.name} description="등록부터 라이브 운영과 결과 분석까지 관리합니다." />
-        <motion.button
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          웨비나 추가
-        </motion.button>
-      </div>
+      <PageHeader title="웨비나" context={currentProject.name} description="등록부터 라이브 운영과 결과 분석까지 관리합니다." actions={<NewButton label="새 웨비나" onClick={() => setShowCreate(true)} />} />
 
       {/* 생성 폼 */}
       <AnimatePresence>
         {showCreate && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="p-5 rounded-2xl border border-violet-400/30 bg-violet-500/5"
-          >
-            <h3 className="text-sm font-semibold mb-4">새 웨비나</h3>
+          <CreatePanel title="새 웨비나">
             <div className="space-y-3">
               {cloneSources.length > 0 && (
                 <div>
@@ -247,24 +232,25 @@ export default function WebinarPage() {
                   onChange={(v) => setForm((f) => ({ ...f, liveStartAt: v.liveStartAt, liveEndAt: v.liveEndAt, signupDeadline: v.signupDeadline }))}
                 />
               </div>
-              <div className="flex gap-2 pt-1">
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => { setShowCreate(false); setCloneFromId(""); setForm({ name: "", slug: "", description: "", liveStartAt: "", liveEndAt: "", signupDeadline: "" }); }}
+                  className={btnCls("ghost")}
+                >
+                  취소
+                </button>
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={handleCreate}
                   disabled={!form.name.trim() || !form.liveStartAt || !form.liveEndAt || !form.signupDeadline || isCreating}
-                  className="px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                  className={btnCls("key")}
                 >
-                  {isCreating ? "생성 중..." : "생성"}
+                  {isCreating ? "만드는 중..." : "만들기"}
                 </motion.button>
-                <button
-                  onClick={() => { setShowCreate(false); setCloneFromId(""); setForm({ name: "", slug: "", description: "", liveStartAt: "", liveEndAt: "", signupDeadline: "" }); }}
-                  className="px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
-                >
-                  취소
-                </button>
               </div>
             </div>
-          </motion.div>
+          </CreatePanel>
         )}
       </AnimatePresence>
 
@@ -356,7 +342,7 @@ export default function WebinarPage() {
                 </button>
                 <button
                   onClick={() => setDeleteId(null)}
-                  className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "flex-1")}
                 >
                   취소
                 </button>
