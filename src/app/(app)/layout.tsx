@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="print:hidden">
             <Sidebar expoHomepageEnabled={caps.admin} />
           </div>
-          <main className="flex-1 overflow-y-auto bg-background rounded-2xl shadow-sm mt-16 mb-2 mx-2 pb-24 lg:pb-0 lg:mt-2 lg:mr-2 lg:ml-64 print:m-0 print:overflow-visible print:rounded-none print:shadow-none print:pb-0">
+          <main className="app-main flex-1 overflow-y-auto bg-background rounded-2xl shadow-sm mt-16 mb-2 mx-2 pb-24 lg:pb-0 lg:mt-2 lg:mr-2 lg:ml-64 print:m-0 print:overflow-visible print:rounded-none print:shadow-none print:pb-0">
             <WorkspaceGate>{children}</WorkspaceGate>
           </main>
         </div>
