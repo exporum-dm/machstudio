@@ -224,14 +224,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   let registrationNo = approvalPending ? null : p.registrationNo;
   let recordId: string | null = null;
+  const phoneToCheck = p.phoneE164;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const record = !approvalPending && config.builderVariant === "domestic"
+      const domestic = !approvalPending && config.builderVariant === "domestic";
+      const record = domestic || phoneToCheck
         ? await prisma.$transaction(async tx => {
-            const nextNo = await nextDomesticRegistrationNo(tx, config.registrationPrefix);
+            if (phoneToCheck) {
+              // 같은 폼과 번호의 동시 제출을 직렬화한다. 기존 등록은 그대로 비교한다.
+              await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`collect-phone:${source.id}:${phoneToCheck}`}, 0)) IS NULL AS "locked"`;
+              const duplicate = await tx.collectRecord.findFirst({
+                where: { sourceId: source.id, phoneE164: phoneToCheck },
+                select: { id: true },
+              });
+              if (duplicate) return null;
+            }
+            const nextNo = domestic ? await nextDomesticRegistrationNo(tx, config.registrationPrefix) : registrationNo;
             return tx.collectRecord.create({ data: { ...base, registrationNo: nextNo, shareCode, referredById: referrer?.id ?? null } });
           })
         : await prisma.collectRecord.create({ data: { ...base, registrationNo, shareCode, referredById: referrer?.id ?? null } });
+      if (!record) {
+        return NextResponse.json(
+          { error: "이미 등록된 휴대폰 번호예요", duplicateField: "phone", duplicateKey: p.phoneKey },
+          { status: 409, headers },
+        );
+      }
       registrationNo = record.registrationNo ?? registrationNo;
       recordId = record.id;
       break;

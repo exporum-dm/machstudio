@@ -41,6 +41,7 @@ export interface PreparedSubmission {
    * **엉뚱한 칸**(첫 항목)에 붙이지 않게 하기 위해서다.
    */
   emailKey: string | null;
+  phoneKey: string | null;
   /** E.164. 파싱 실패면 null(원문은 data 에 남는다). */
   phoneE164: string | null;
   locale: string;
@@ -236,6 +237,7 @@ export function prepareBuilderSubmission(
       registrationNo: config.builderVariant === "domestic" ? domesticRegistrationNo(config.registrationPrefix,1) : generateRegistrationNo(),
       emailNormalized,
       emailKey,
+      phoneKey,
       phoneE164,
       locale,
       entryChannel: entryChannelAt(config, now),
