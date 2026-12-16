@@ -1,11 +1,11 @@
 "use client";
 
-import { WebsiteNavigation } from "@/components/ui/page-layout";
+import { WebsiteNavigation, CreatePanel, NewButton } from "@/components/ui/page-layout";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, FileText, Loader2, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence } from "framer-motion";
+import { ChevronRight, FileText, Loader2, Trash2 } from "lucide-react";
 import { PageHeader, ListSearch } from "@/components/ui/page-layout";
 import { useQueryText } from "@/components/ui/use-query-tab";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { useWorkspace } from "@/contexts/workspace";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { InlineError } from "@/components/ui/inline-error";
 
+import { btnCls } from "@/components/ui/primitives";
 interface DetailPageRow {
   id: string;
   name: string;
@@ -110,27 +111,11 @@ export default function DetailPageListPage() {
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       <WebsiteNavigation />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader title="상세페이지" context={currentProject.name} description="독립된 콘텐츠 페이지를 만들고 사이트에 연결합니다." />
-        <motion.button
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-600"
-        >
-          <Plus className="h-4 w-4" />
-          페이지 만들기
-        </motion.button>
-      </div>
+      <PageHeader title="상세페이지" context={currentProject.name} description="독립된 콘텐츠 페이지를 만들고 사이트에 연결합니다." actions={<NewButton label="새 상세페이지" onClick={() => setShowCreate(true)} />} />
 
       <AnimatePresence>
         {showCreate && (
-          <motion.div
-            initial={{ opacity: 0, y: -8, height: 0 }}
-            animate={{ opacity: 1, y: 0, height: "auto" }}
-            exit={{ opacity: 0, y: -8, height: 0 }}
-            className="overflow-hidden rounded-2xl border border-border bg-background p-5"
-          >
-            <h2 className="mb-4 text-sm font-semibold">새 상세페이지</h2>
+          <CreatePanel title="새 상세페이지">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">페이지 이름</span>
               <input
@@ -146,19 +131,19 @@ export default function DetailPageListPage() {
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => { setShowCreate(false); setName(""); }}
-                className="rounded-xl px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-secondary"
+                className={btnCls("ghost")}
               >
                 취소
               </button>
               <button
                 onClick={handleCreate}
                 disabled={isCreating}
-                className="rounded-xl bg-violet-500 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+                className={btnCls("key")}
               >
                 {isCreating ? "만드는 중..." : "만들기"}
               </button>
             </div>
-          </motion.div>
+          </CreatePanel>
         )}
       </AnimatePresence>
 

@@ -8,7 +8,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { use } from "react";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
 import {
-  ArrowLeft, Database, Globe, Copy, Check, Plus, Trash2,
+  Globe, Copy, Check, Plus, Trash2,
   GripVertical, Code2, Table2, Settings2, Loader2, RefreshCw,
   ExternalLink, Sparkles, ClipboardPaste,
   Download, Upload, ArrowUp, ArrowDown, ChevronsUpDown, Wand2,
@@ -29,7 +29,7 @@ import CheckinTab from "./CheckinTab";
 import { ReferralTab } from "./ReferralTab";
 import AnalysisTab from "./AnalysisTab";
 import SurveyTab from "./SurveyTab";
-import { PageTabs } from "@/components/ui/page-layout";
+import { PageTabs, DetailHeader } from "@/components/ui/page-layout";
 import { useQueryTab } from "@/components/ui/use-query-tab";
 import { tabsFor, type Tab } from "./tabs";
 import SourceOverviewTab from "./SourceOverviewTab";
@@ -50,6 +50,7 @@ import { formatCollectValue } from "@/lib/collect-columns";
 import { collectFormLocales, normalizeCollectForm } from "@/lib/collect-form-config";
 import { formLocaleLabel } from "@/lib/form-locale";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 const GA4_MANUAL_ENTRY = "__manual__";
@@ -170,7 +171,7 @@ function CopyCodeButton({ text, label = "코드 복사" }: { text: string; label
   return (
     <button
       onClick={handleCopy}
-      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+      className={btnCls("key", "", "sm")}
     >
       {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
       {copied ? "복사됨" : label}
@@ -1287,56 +1288,42 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* 헤더 */}
-      <div>
-        <Link href="/collect" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-3">
-          <ArrowLeft className="w-3.5 h-3.5" />등록 폼 목록
-        </Link>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-500 shrink-0">
-              <Database className="w-5 h-5" />
-            </div>
-            {editingInfo ? (
-              <div className="w-full max-w-xl">
-                <SourceInfoEditor
-                  source={source}
-                  onCancel={() => setEditingInfo(false)}
-                  onSaved={(next) => { setSource((prev) => (prev ? { ...prev, ...next } : prev)); setEditingInfo(false); }}
-                />
-              </div>
-            ) : (
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold">{source.name}</h1>
-                {/* 방식은 되돌릴 수 없는 성질이라(레코드가 쌓이면 전환 불가) 이름 옆에 상시 노출한다. */}
-                <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
-                  {collectBuilderLabel(source.mode, source.formConfig)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEditingInfo(true)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  title="이름·설명·사이트 주소 수정"
-                >
-                  <Edit3 className="h-3 w-3" aria-hidden />정보 수정
-                </button>
-              </div>
-              <div className="mt-0.5 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-3">
-                {source.description && <p className="whitespace-pre-line text-sm text-muted-foreground">{source.description}</p>}
-                {source.siteUrl && (
-                  <a href={source.siteUrl} target="_blank" rel="noopener noreferrer"
-                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 break-all">
-                    <Globe className="w-3 h-3 shrink-0" />{source.siteUrl}
-                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                  </a>
-                )}
-              </div>
-            </div>
-            )}
+      <DetailHeader
+        back={{ href: "/collect", label: "등록 폼 목록" }}
+        title={editingInfo ? (
+          <div className="w-full max-w-xl">
+            <SourceInfoEditor
+              source={source}
+              onCancel={() => setEditingInfo(false)}
+              onSaved={(next) => { setSource((prev) => (prev ? { ...prev, ...next } : prev)); setEditingInfo(false); }}
+            />
           </div>
+        ) : source.name}
+        status={editingInfo ? undefined : (
+          /* 방식은 되돌릴 수 없는 성질이라(레코드가 쌓이면 전환 불가) 이름 옆에 상시 노출한다. */
+          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
+            {collectBuilderLabel(source.mode, source.formConfig)}
+          </span>
+        )}
+        meta={editingInfo || (!source.description && !source.siteUrl) ? undefined : <>
+          {source.description && <p className="w-full whitespace-pre-line text-sm text-muted-foreground">{source.description}</p>}
+          {source.siteUrl && (
+            <a href={source.siteUrl} target="_blank" rel="noopener noreferrer"
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 break-all">
+              <Globe className="w-3 h-3 shrink-0" />{source.siteUrl}
+              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+            </a>
+          )}
+        </>}
+        actions={<>
+          {!editingInfo && (
+            <button type="button" onClick={() => setEditingInfo(true)} className={btnCls("ghost", "", "sm")} title="이름·설명·사이트 주소 수정">
+              <Edit3 className="h-3 w-3" aria-hidden />정보 수정
+            </button>
+          )}
           <ActiveToggle active={source.isActive} onChange={(next) => handleToggle(next)} size="md" />
-        </div>
-      </div>
+        </>}
+      />
 
       {/* 탭 */}
       <PageTabs label="등록 메뉴" value={tab} onChange={setTab} options={tabsFor(source.mode).map(t => ({ ...t, badge: t.id === "records" && recordsGrandTotal > 0 ? recordsGrandTotal.toLocaleString() : undefined }))} />
@@ -1405,7 +1392,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} transition={spring}
                     onClick={handleExportCsv}
                     disabled={recordsGrandTotal === 0 || isExporting}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-secondary transition-colors disabled:opacity-40"
+                    className={btnCls("quiet", "disabled:opacity-40", "sm")}
                     title={hasActiveFilter || selectedIds.size > 0 ? "필터/선택된 결과만 내보냅니다" : "전체 데이터를 내보냅니다"}
                   >
                     {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}CSV 내보내기
@@ -1415,7 +1402,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                       type="button"
                       onClick={handleExportEms}
                       disabled={isExporting}
-                      className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary disabled:opacity-40"
+                      className={btnCls("quiet", "disabled:opacity-40", "sm")}
                       title="전체 등록 응답을 EMS 키와 코드가 들어 있는 엑셀로 내려받습니다"
                     >
                       <Download className="h-3.5 w-3.5" />EMS 엑셀
@@ -1958,7 +1945,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     <motion.button
                       whileTap={{ scale: 0.95 }}
                       onClick={applyDiscoveredFields}
-                      className="px-3 py-1.5 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+                      className={btnCls("key", "", "sm")}
                     >
                       한 번에 적용
                     </motion.button>
@@ -2055,7 +2042,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     <Plus className="w-3.5 h-3.5" />필드 추가
                   </button>
                   <button onClick={handleSaveFields} disabled={isSavingFields}
-                    className="px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+                    className={btnCls("key")}>
                     {isSavingFields ? "저장 중..." : "필드 저장"}
                   </button>
                 </div>
@@ -2192,7 +2179,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     transition={spring}
                     onClick={() => void handleSaveFormPagePatterns()}
                     disabled={savingFormPagePatterns}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                    className={btnCls("key")}
                   >
                     {savingFormPagePatterns ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                     저장
@@ -2273,7 +2260,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     transition={spring}
                     onClick={() => void handleSaveDedupKeyFields()}
                     disabled={savingDedup}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                    className={btnCls("key")}
                   >
                     {savingDedup ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                     저장
@@ -2359,7 +2346,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                   />
                   <button
                     onClick={() => void handleSaveSettings()}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+                    className={btnCls("key", "", "sm")}
                   >
                     <Check className="w-3.5 h-3.5" />선택자 저장
                   </button>
@@ -2435,7 +2422,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => setShowTest(true)}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background text-xs font-medium hover:bg-secondary transition-colors"
+                          className={btnCls("quiet", "", "sm")}
                         >
                           <Activity className="w-3.5 h-3.5" />설치 테스트
                         </button>
@@ -2496,7 +2483,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     void handleSaveSecuritySettings();
                   }}
                   disabled={savingSettings}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                  className={btnCls("key")}
                 >
                   {savingSettings ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   설치 설정 저장
@@ -2621,7 +2608,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                     void handleSaveSecuritySettings();
                   }}
                   disabled={savingSettings}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                  className={btnCls("key")}
                 >
                   {savingSettings ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   설정 저장
@@ -2681,7 +2668,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                       transition={spring}
                       onClick={handleSaveGa4}
                       disabled={ga4Saving}
-                      className="px-3 py-1.5 rounded-lg bg-violet-500 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50 w-fit"
+                      className={btnCls("key", "", "sm")}
                     >
                       {ga4Saving ? "저장 중..." : "저장"}
                     </motion.button>
@@ -2807,7 +2794,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                 <button
                   onClick={() => setShowApproveSelectedModal(false)}
                   disabled={isApproving}
-                  className="flex-1 rounded-xl border border-border py-2 text-sm transition-colors hover:bg-secondary disabled:opacity-40"
+                  className={btnCls("quiet", "flex-1 disabled:opacity-40")}
                 >
                   취소
                 </button>
@@ -2838,7 +2825,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                 </button>
                 <button
                   onClick={() => setShowDeleteSelectedModal(false)}
-                  className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "flex-1")}
                 >
                   취소
                 </button>
@@ -2873,7 +2860,7 @@ export default function CollectDetailPage({ params }: { params: Promise<{ id: st
                 </button>
                 <button
                   onClick={() => setShowRegenerateKeyModal(false)}
-                  className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "flex-1")}
                 >
                   취소
                 </button>

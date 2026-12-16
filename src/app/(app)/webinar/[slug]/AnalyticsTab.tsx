@@ -22,6 +22,7 @@ import {
 } from "recharts";
 import { InlineError } from "@/components/ui/inline-error";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface Funnel {
@@ -408,7 +409,7 @@ function SurveyResponsesPanel({ webinarId, surveyId }: { webinarId: string; surv
           최근 {rows.length}건{data.total > rows.length && ` 표시 · 전체 ${n(Math.max(data.total - hiddenIds.size, rows.length))}건 (전체는 CSV 기준 최근 ${rows.length}건)`}
         </p>
         {rows.length > 0 && (
-          <button type="button" onClick={downloadCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+          <button type="button" onClick={downloadCsv} className={btnCls("quiet", "", "sm")}>
             <Download className="h-3.5 w-3.5" />CSV
           </button>
         )}
@@ -1351,11 +1352,11 @@ export default function AnalyticsTab({ webinarId }: { webinarId: string }) {
         </div>
         <div className="flex items-center gap-2">
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} transition={spring} onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs transition-colors hover:bg-secondary">
+            className={btnCls("quiet", "", "sm")}>
             <Download className="h-3.5 w-3.5" /> 등록자 명단 내보내기
           </motion.button>
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} transition={spring} onClick={refreshAll} disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs transition-colors hover:bg-secondary disabled:opacity-50">
+            className={btnCls("quiet", "disabled:opacity-50", "sm")}>
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} /> 새로고침
           </motion.button>
         </div>

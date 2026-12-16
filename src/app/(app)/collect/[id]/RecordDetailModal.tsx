@@ -15,6 +15,7 @@ import { dateTimeIn } from "@/lib/collect-checkin";
 import { formatCollectValue } from "@/lib/collect-columns";
 import { formLocaleLabel } from "@/lib/form-locale";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface FieldMapping {
@@ -236,7 +237,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
           transition={spring}
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+          className={btnCls("key", "", "sm")}
         >
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
           저장
@@ -247,7 +248,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={() => setEditing(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-secondary transition-colors"
+          className={btnCls("quiet", "", "sm")}
         >
           <Edit2 className="w-3.5 h-3.5" />편집
         </motion.button>
@@ -290,7 +291,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
             transition={spring}
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+            className={btnCls("key")}
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
             저장

@@ -34,6 +34,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { InlineError } from "@/components/ui/inline-error";
 import { ColumnPicker, ResizeHandle, useColumnPrefs, type ColumnDef } from "./registrant-columns";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 type SortKey =
@@ -1026,7 +1027,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={() => { setShowManual(true); setShowBulk(false); }}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors"
+          className={btnCls("quiet", "", "sm")}
         >
           <Database className="w-3.5 h-3.5" />등록자 직접 추가
         </motion.button>
@@ -1035,7 +1036,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={() => { setShowBulk(true); setShowManual(false); }}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors"
+          className={btnCls("quiet", "", "sm")}
         >
           <Upload className="w-3.5 h-3.5" />일괄등록
         </motion.button>
@@ -1045,7 +1046,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={handleExport}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors"
+          className={btnCls("quiet", "", "sm")}
         >
           <Download className="w-3.5 h-3.5" />CSV 내보내기
         </motion.button>
@@ -1065,7 +1066,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
           whileTap={{ scale: 0.96 }}
           transition={spring}
           onClick={() => { setSearch(searchInput); setPage(1); }}
-          className="px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors"
+          className={btnCls("quiet", "", "sm")}
         >
           검색
         </motion.button>
@@ -1075,7 +1076,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
             whileTap={{ scale: 0.96 }}
             transition={spring}
             onClick={() => { setSearch(""); setSearchInput(""); setPage(1); }}
-            className="px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors text-muted-foreground"
+            className={btnCls("quiet", "", "sm")}
           >
             초기화
           </motion.button>
@@ -1150,7 +1151,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
                   transition={spring}
                   onClick={submitManual}
                   disabled={isSaving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-50"
+                  className={btnCls("key")}
                 >
                   <Plus className="w-4 h-4" />등록
                 </motion.button>
@@ -1282,7 +1283,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
                   transition={spring}
                   onClick={submitBulk}
                   disabled={isSaving || parsedBulk.length === 0}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-50"
+                  className={btnCls("key")}
                 >
                   <Upload className="w-4 h-4" />{parsedBulk.length.toLocaleString()}명 일괄등록
                 </motion.button>
@@ -1514,7 +1515,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
                   transition={spring}
                   onClick={saveRegistrationDetail}
                   disabled={isSaving}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+                  className={btnCls("key", "flex-1")}
                 >
                   <Save className="w-4 h-4" />저장
                 </motion.button>
@@ -1550,13 +1551,13 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
           <div className="mt-4 flex items-center gap-2">
             <button
               onClick={() => { setShowManual(true); setShowBulk(false); }}
-              className="rounded-xl bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600"
+              className={btnCls("key", "", "sm")}
             >
               직접 추가
             </button>
             <button
               onClick={() => { setShowBulk(true); setShowManual(false); }}
-              className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium transition-colors hover:bg-secondary"
+              className={btnCls("quiet", "", "sm")}
             >
               CSV 불러오기
             </button>
@@ -1569,7 +1570,7 @@ export default function RegistrantsTab({ webinarId }: { webinarId: string }) {
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 px-4 py-2.5">
               <span className="text-sm font-medium">{selectedIds.size}명 선택됨</span>
               <div className="ml-auto flex items-center gap-2">
-                <button onClick={handleExportSelected} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary">선택 내보내기</button>
+                <button onClick={handleExportSelected} className={btnCls("quiet", "", "sm")}>선택 내보내기</button>
                 <button onClick={handleBulkDelete} disabled={isBulkDeleting} className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50">{isBulkDeleting ? "삭제 중..." : "선택 삭제"}</button>
                 <button onClick={() => setSelectedIds(new Set())} className="rounded-lg px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">선택 해제</button>
               </div>

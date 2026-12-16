@@ -6,6 +6,7 @@ import { Upload, FileSpreadsheet, Loader2, ArrowRight, Check } from "lucide-reac
 import { toast } from "sonner";
 import ModalShell from "./ModalShell";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface FieldMapping {
@@ -802,7 +803,7 @@ export default function ImportModal({ sourceId, fieldMappings, onClose, onImport
                 <button
                   onClick={handleImport}
                   disabled={importing}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                  className={btnCls("key")}
                 >
                   {importing || dryRunLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   {importing && importProgress

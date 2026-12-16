@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { UrlField } from "@/components/ui/primitives";
+import { UrlField, btnCls } from "@/components/ui/primitives";
 
 export interface SourceInfo {
   id: string;
@@ -88,7 +88,7 @@ export function SourceInfoEditor({ source, onSaved, onCancel }: {
         <button
           type="submit"
           disabled={nameEmpty || urlInvalid || saving}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+          className={btnCls("key", "", "sm")}
         >
           {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}저장
         </button>

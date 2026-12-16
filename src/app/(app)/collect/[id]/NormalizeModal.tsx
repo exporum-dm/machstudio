@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import ModalShell from "./ModalShell";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface FieldMapping {
@@ -92,7 +93,7 @@ export default function NormalizeModal({ sourceId, fieldMappings, onClose, onApp
           transition={spring}
           onClick={handleApply}
           disabled={applying}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+          className={btnCls("key")}
         >
           {applying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
           {applying ? "적용 중..." : `${preview.changedRows}건 정규화 적용`}
@@ -127,7 +128,7 @@ export default function NormalizeModal({ sourceId, fieldMappings, onClose, onApp
             transition={spring}
             onClick={handleAnalyze}
             disabled={analyzing || selectedOps.size === 0}
-            className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors disabled:opacity-40"
+            className={btnCls("quiet", "w-full disabled:opacity-40")}
           >
             {analyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             {analyzing ? "분석 중..." : "변경 사항 분석"}

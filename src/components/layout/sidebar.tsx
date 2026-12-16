@@ -25,6 +25,7 @@ import { CommandPalette } from "@/components/layout/command-palette";
 import { NAV_GROUPS, filterNavItems, isNavActive, navItems } from "@/components/layout/nav-items";
 import { isTypingTarget, pushRecentNav, useIsDesktop, useIsMac, useSidebarCollapsed } from "@/components/layout/shell-prefs";
 
+import { btnCls } from "@/components/ui/primitives";
 // 메뉴 정의는 명령 팔레트와 같이 쓰려고 nav-items.ts 로 옮겼다. 기존 import 경로는 그대로 둔다.
 export { filterNavItems, navItems, type NavItem } from "@/components/layout/nav-items";
 
@@ -414,11 +415,11 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                     />
                     <div className="flex gap-1.5">
                       <motion.button whileTap={{ scale: 0.95 }} onClick={handleCreateWorkspace} disabled={!newWsName.trim() || isCreatingWs}
-                        className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40">
+                        className={btnCls("key", "flex-1", "sm")}>
                         {isCreatingWs ? "생성 중..." : "생성"}
                       </motion.button>
                       <motion.button whileTap={{ scale: 0.95 }} onClick={() => { setShowNewWs(false); setNewWsName(""); }}
-                        className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors">
+                        className={btnCls("quiet", "flex-1", "sm")}>
                         취소
                       </motion.button>
                     </div>
@@ -493,14 +494,14 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                             whileTap={{ scale: 0.95 }}
                             onClick={handleRenameProject}
                             disabled={!editingProjectName.trim() || isRenamingProject}
-                            className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40"
+                            className={btnCls("key", "flex-1", "sm")}
                           >
                             {isRenamingProject ? "저장 중..." : "이름 변경"}
                           </motion.button>
                           <motion.button
                             whileTap={{ scale: 0.95 }}
                             onClick={cancelRenameProject}
-                            className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors"
+                            className={btnCls("quiet", "flex-1", "sm")}
                           >
                             취소
                           </motion.button>
@@ -550,11 +551,11 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                     />
                     <div className="flex gap-1.5">
                       <motion.button whileTap={{ scale: 0.95 }} onClick={handleCreateProject} disabled={!newProjectName.trim() || isCreatingProject}
-                        className="flex-1 rounded-lg bg-violet-500 py-1.5 text-xs font-medium text-white hover:bg-violet-600 transition-colors disabled:opacity-40">
+                        className={btnCls("key", "flex-1", "sm")}>
                         {isCreatingProject ? "생성 중..." : "생성"}
                       </motion.button>
                       <motion.button whileTap={{ scale: 0.95 }} onClick={() => { setShowNewProject(false); setNewProjectName(""); }}
-                        className="flex-1 rounded-lg border border-border py-1.5 text-xs hover:bg-secondary transition-colors">
+                        className={btnCls("quiet", "flex-1", "sm")}>
                         취소
                       </motion.button>
                     </div>

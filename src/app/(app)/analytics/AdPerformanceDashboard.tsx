@@ -55,6 +55,7 @@ import {
   summarizeRows,
 } from "@/lib/ad-parse";
 
+import { btnCls } from "@/components/ui/primitives";
 function workbookToRows(XLSX: typeof XLSXType, workbook: XLSXType.WorkBook) {
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false }) as unknown[][];
@@ -757,7 +758,7 @@ export default function AdPerformanceDashboard({
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             transition={spring}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm transition-colors hover:bg-secondary"
+            className={btnCls("quiet")}
           >
             <Share2 className="h-4 w-4" />
             공유
@@ -811,7 +812,7 @@ export default function AdPerformanceDashboard({
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             transition={spring}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-600"
+            className={btnCls("key", "mt-4")}
           >
             <Upload className="h-4 w-4" />
             첫 소스 추가
@@ -1477,7 +1478,7 @@ export default function AdPerformanceDashboard({
                       whileHover={{ y: -1 }}
                       whileTap={{ scale: 0.96 }}
                       transition={spring}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      className={btnCls("quiet", "", "sm")}
                     >
                       <Download className="h-3.5 w-3.5" />
                       CSV 내보내기
@@ -1662,7 +1663,7 @@ export default function AdPerformanceDashboard({
                     whileHover={detailPagination.page >= detailPagination.totalPages ? undefined : { y: -1 }}
                     whileTap={detailPagination.page >= detailPagination.totalPages ? undefined : { scale: 0.96 }}
                     transition={spring}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                    className={btnCls("quiet", "disabled:cursor-not-allowed disabled:opacity-40", "sm")}
                   >
                     다음
                   </motion.button>
@@ -1673,7 +1674,7 @@ export default function AdPerformanceDashboard({
                     whileHover={detailPagination.page >= detailPagination.totalPages ? undefined : { y: -1 }}
                     whileTap={detailPagination.page >= detailPagination.totalPages ? undefined : { scale: 0.96 }}
                     transition={spring}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                    className={btnCls("quiet", "disabled:cursor-not-allowed disabled:opacity-40", "sm")}
                   >
                     마지막
                   </motion.button>
@@ -1966,7 +1967,7 @@ function ImportHistoryPanel({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.95 }}
               transition={spring}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 px-3 py-2 text-sm font-medium text-white hover:bg-violet-600 transition-colors"
+              className={btnCls("key")}
             >
               <Upload className="h-3.5 w-3.5" />
               소스 추가
@@ -2065,7 +2066,7 @@ function ImportHistoryPanel({
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.97 }}
                   transition={spring}
-                  className="rounded-xl border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary"
+                  className={btnCls("quiet")}
                 >
                   취소
                 </motion.button>
@@ -2456,7 +2457,7 @@ function UploadModal({
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.97 }}
                   transition={spring}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
+                  className={btnCls("quiet", "shrink-0 disabled:opacity-50", "sm")}
                 >
                   {parsing || sheetLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                   다시 분석
@@ -2516,7 +2517,7 @@ function UploadModal({
                     whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.96 }}
                     transition={spring}
-                    className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs hover:bg-secondary"
+                    className={btnCls("quiet", "", "sm")}
                   >
                     다시 분석
                   </motion.button>

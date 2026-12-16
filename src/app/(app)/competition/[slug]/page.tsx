@@ -1,9 +1,8 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Award, BarChart3, FileText, Loader2, Scale, Send, Share2, Trophy, Users, Vote } from "lucide-react";
-import { PageTabs } from "@/components/ui/page-layout";
+import { Award, BarChart3, FileText, Loader2, Scale, Send, Share2, Trophy, Users, Vote } from "lucide-react";
+import { PageTabs, DetailHeader } from "@/components/ui/page-layout";
 import { useQueryTab } from "@/components/ui/use-query-tab";
 import { toast } from "sonner";
 import { InlineError } from "@/components/ui/inline-error";
@@ -116,23 +115,15 @@ export default function CompetitionDetailPage({ params }: { params: Promise<{ sl
 
   return (
     <div className="space-y-5 p-4 sm:p-6 lg:p-8">
-      <div>
-        <Link
-          href="/competition"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          대회 목록
-        </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold">{competition.name}</h1>
+      <DetailHeader
+        back={{ href: "/competition", label: "대회 목록" }}
+        title={competition.name}
+        status={<>
           <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.tone}`}>{meta.label}</span>
-          {status.isOverridden && (
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">수동 전환</span>
-          )}
-        </div>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">/{competition.slug}</p>
-      </div>
+          {status.isOverridden && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">수동 전환</span>}
+        </>}
+        meta={<span className="font-mono">/{competition.slug}</span>}
+      />
 
       <CompetitionLifecycle competition={{ ...competition, rounds }} patch={patch} />
 

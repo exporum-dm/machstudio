@@ -9,6 +9,7 @@ import { InlineError } from "@/components/ui/inline-error";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 /**
@@ -88,7 +89,7 @@ function QaAnswerBox({ question, onSave }: { question: QAItem; onSave: (text: st
           transition={spring}
           disabled={saving || !dirty}
           onClick={async () => { setSaving(true); try { await onSave(text); if (text.trim()) setOpen(false); } finally { setSaving(false); } }}
-          className="rounded-lg bg-violet-500 px-2.5 py-1 text-[11.5px] font-medium text-white transition hover:brightness-110 disabled:opacity-40"
+          className={btnCls("key", "", "sm")}
         >
           {saving ? "보내는 중…" : question.answer ? "답변 고치기" : "답변 보내기"}
         </motion.button>
@@ -337,7 +338,7 @@ export default function QATab({ webinarId, embedded = false, fillHeight = false,
                   {q.status === "pending" ? (
                     <>
                       <motion.button whileTap={{ scale: 0.96 }} transition={spring} onClick={() => updateStatus(q.id, "answered")}
-                        className="rounded-lg bg-violet-500 px-2.5 py-1 text-[11.5px] font-medium text-white transition hover:brightness-110">답변 완료</motion.button>
+                        className={btnCls("key", "", "sm")}>답변 완료</motion.button>
                       <motion.button whileTap={{ scale: 0.96 }} transition={spring} onClick={() => setOnScreen(q.id, !q.onScreen)}
                         className={`rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition ${q.onScreen ? "border border-green-500/30 bg-green-500/10 text-green-600 dark:text-green-400" : "border border-border hover:border-violet-500/40 hover:text-violet-500"}`}>
                         {q.onScreen ? "송출 끄기" : "화면에 띄우기"}</motion.button>

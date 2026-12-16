@@ -18,6 +18,7 @@ import { formatKst, kstDateString, kstYear } from "@/lib/datetime";
 import { normalizeUtmKey } from "@/lib/attribution-normalize";
 import UtmPresetsPanel from "./UtmPresetsPanel";
 
+import { btnCls } from "@/components/ui/primitives";
 const BASIC_SOURCES = [
   { label: "구글",       value: "google" },
   { label: "네이버",     value: "naver" },
@@ -527,7 +528,7 @@ function UTMRow({ link, onDelete, onShortUrlSaved, onEdit, onDuplicate }: {
                   </div>
                 ) : (
                   <motion.button whileTap={{ scale: 0.95 }} onClick={handleShorten} disabled={isShortening}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors disabled:opacity-40">
+                    className={btnCls("quiet", "disabled:opacity-40")}>
                     {isShortening ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5 text-violet-500" />}
                     {isShortening ? "생성 중..." : "단축 URL 생성"}
                   </motion.button>
@@ -547,19 +548,19 @@ function UTMRow({ link, onDelete, onShortUrlSaved, onEdit, onDuplicate }: {
                           const ok = await downloadQr(document.getElementById(`qr-${link.id}`), `qr-${link.utmCampaign || link.id}`, format).catch(() => false);
                           if (ok) toast.success(`QR ${format.toUpperCase()} 다운로드됨`);
                           else toast.error("QR을 내려받지 못했어요");
-                        }} className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-lg border border-border hover:bg-secondary transition-colors">
+                        }} className={btnCls("quiet", "", "sm")}>
                           {format.toUpperCase()} 다운로드
                         </button>
                       ))}
                       <button onClick={() => setShowQR(false)}
-                        className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-lg border border-border hover:bg-secondary transition-colors">
+                        className={btnCls("quiet", "", "sm")}>
                         닫기
                       </button>
                     </div>
                   </div>
                 ) : (
                   <motion.button whileTap={{ scale: 0.95 }} onClick={(e) => { e.stopPropagation(); setShowQR(true); }}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors">
+                    className={btnCls("quiet")}>
                     <QrCode className="w-3.5 h-3.5 text-violet-500" />QR 코드 생성
                   </motion.button>
                 )}
@@ -1327,7 +1328,7 @@ function CreateDrawer({ open, onClose, presets, templates, onSaved, editingLink,
             {/* 하단 버튼 */}
             <div className="px-6 py-4 border-t border-border shrink-0 flex gap-2">
               <button onClick={reset}
-                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border text-sm hover:bg-secondary transition-colors text-muted-foreground">
+                className={btnCls("quiet")}>
                 <RotateCcw className="w-3.5 h-3.5" />초기화
               </button>
               {mode === "advanced" && !isEdit && !duplicateFrom ? (
@@ -1560,7 +1561,7 @@ export default function UTMBuilderPage() {
               <p className="text-sm text-muted-foreground mt-1">UTM 생성 버튼을 눌러 첫 번째 링크를 만들어보세요</p>
             </div>
             <motion.button whileTap={{ scale: 0.95 }} onClick={() => openDrawer()}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors">
+              className={btnCls("quiet")}>
               <Plus className="w-3.5 h-3.5" />UTM 생성하기
             </motion.button>
           </motion.div>
@@ -1617,7 +1618,7 @@ export default function UTMBuilderPage() {
                 {activeFilterCount > 0 && (
                   <motion.button initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
                     onClick={() => { setFilterSource(""); setFilterMedium(""); setFilterCampaign(""); setFilterAuthor(""); }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground border border-border hover:bg-secondary transition-colors">
+                    className={btnCls("quiet", "", "sm")}>
                     <X className="w-3 h-3" />초기화 ({activeFilterCount})
                   </motion.button>
                 )}
@@ -1657,7 +1658,7 @@ export default function UTMBuilderPage() {
 
                 {/* CSV 내보내기 */}
                 <motion.button whileTap={{ scale: 0.95 }} onClick={() => exportToCSV(sorted)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors text-muted-foreground">
+                  className={btnCls("quiet", "", "sm")}>
                   <FileDown className="w-3.5 h-3.5" />내보내기
                 </motion.button>
               </div>

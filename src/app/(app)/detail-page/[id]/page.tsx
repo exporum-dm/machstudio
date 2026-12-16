@@ -1,9 +1,8 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Check, Code2, Copy, ExternalLink, FileText, Loader2 } from "lucide-react";
-import { PageTabs } from "@/components/ui/page-layout";
+import { Check, Code2, Copy, ExternalLink, FileText, Loader2 } from "lucide-react";
+import { PageTabs, DetailHeader } from "@/components/ui/page-layout";
 import { useQueryTab } from "@/components/ui/use-query-tab";
 import { toast } from "sonner";
 import { FINISH, R } from "@/components/ui/primitives";
@@ -90,25 +89,17 @@ export default function DetailPageEditorPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="space-y-5 p-4 sm:p-6 lg:p-8">
-      <div className="min-w-0">
-        <Link
-          href="/detail-page"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+      <DetailHeader
+        back={{ href: "/detail-page", label: "상세페이지 목록" }}
+        title={<PageNameField name={page.name} onSave={(name) => patch({ name }, "이름을 바꿨어요")} />}
+        status={<span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+            enabled ? "bg-emerald-500/10 text-emerald-600" : "bg-secondary text-muted-foreground"
+          }`}
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          상세페이지 목록
-        </Link>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-          <PageNameField name={page.name} onSave={(name) => patch({ name }, "이름을 바꿨어요")} />
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              enabled ? "bg-emerald-500/10 text-emerald-600" : "bg-secondary text-muted-foreground"
-            }`}
-          >
-            {enabled ? "공개" : "비공개"}
-          </span>
-        </div>
-      </div>
+          {enabled ? "공개" : "비공개"}
+        </span>}
+      />
 
       <PageTabs label="상세페이지 메뉴" value={tab} onChange={setTab} options={TABS} />
 

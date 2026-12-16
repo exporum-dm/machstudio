@@ -10,6 +10,7 @@ import type { RealtimeReportData } from "../dashboard/RealtimeReport";
 import ProjectSummaryCard from "../dashboard/ProjectSummaryCard";
 import { toast } from "sonner";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 /** 주간 보고에 붙일 캡처 대신 — 화면 그대로 인쇄해 "PDF로 저장"하면 카드마다 이미 있는 기간·프로젝트명이 그대로 문서에 남는다. */
@@ -135,7 +136,7 @@ export default function SummaryDashboardClient() {
           <motion.button
             whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} transition={spring}
             onClick={() => void copyShareLink()} disabled={sharing}
-            className="flex items-center gap-1.5 rounded-xl bg-violet-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-violet-600 disabled:opacity-40"
+            className={btnCls("key", "", "sm")}
           >
             {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : share?.shareEnabled ? <Link2 className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
             {share?.shareEnabled ? "공유 링크 복사" : "공유"}
@@ -147,7 +148,7 @@ export default function SummaryDashboardClient() {
             transition={spring}
             onClick={() => window.print()}
             disabled={!reports || reports.length === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            className={btnCls("quiet", "disabled:cursor-not-allowed disabled:opacity-40", "sm")}
             title="PDF로 내보내기 (인쇄 대화상자에서 'PDF로 저장' 선택)"
           >
             <Printer className="h-3.5 w-3.5" />
