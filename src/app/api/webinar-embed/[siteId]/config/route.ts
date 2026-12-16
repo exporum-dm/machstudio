@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
 import { endedSurveyLinks } from "@/lib/webinar-ended-surveys";
 import { buildPublicRegistrationFormPayload, publicRegistrationFormLocales } from "@/lib/webinar-public-registration-form";
-import { webinarAccentText } from "@/lib/color";
+import { webinarAccentText, webinarTextOn } from "@/lib/color";
 import { normalizeWebinarSourceEnglish } from "@/lib/webinar-source-i18n";
 import { parseLocaleSignalParam, resolveLocaleFromRawSignals } from "@/lib/form-locale";
 
@@ -163,6 +163,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ siteId: 
   const theme = (webinar.theme ?? {}) as Record<string, unknown>;
   const englishName = sourceLocale === "en" ? normalizeWebinarSourceEnglish(config.sourceEnglish, []).name : undefined;
   const accent = typeof theme.accentColor === "string" ? theme.accentColor : "#6d28d9";
+  const formSurface = typeof theme.surfaceColor === "string" && theme.surfaceColor ? theme.surfaceColor : "#ffffff";
+  const formText = typeof theme.textColor === "string" && theme.textColor ? theme.textColor : "#111111";
   const payload = {
     slug: webinar.slug,
     name: englishName ?? webinar.name,
@@ -186,6 +188,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ siteId: 
     })(),
     theme,
     resolvedAccentText: webinarAccentText(accent, theme.accentTextColor),
+    resolvedFormText: webinarTextOn(formSurface, formText),
+    resolvedFormMuted: webinarTextOn(formSurface, formText, 0.76),
+    resolvedFormAccent: webinarTextOn(formSurface, accent),
     components: webinar.components ?? {},
     registrationForm: buildPublicRegistrationFormPayload(webinar.config, viewerLocale),
     links: {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onAccentColor } from "@/lib/color";
+import { webinarAccentText, webinarTextOn } from "@/lib/color";
 import { formatSurveyOpensAt } from "@/lib/webinar-survey";
 import ViewerModal from "./ViewerModal";
 import SurveyForm, { SURVEY_FORM_CSS, clearSurveyDraft } from "./SurveyForm";
@@ -127,24 +127,24 @@ export default function EndedSurveyDialog({
           <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full" style={{ background: "color-mix(in srgb,#12B76A 14%,transparent)", color: "#12B76A" }}>✓</div>
           <p className="text-lg font-bold">{survey?.doneTitle?.trim() || "소중한 의견 감사합니다"}</p>
           {survey?.doneDescription?.trim() && (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: soft(60) }}>{survey.doneDescription}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: webinarTextOn(surface, text, 0.76) }}>{survey.doneDescription}</p>
           )}
           <button
             onClick={onClose}
             className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold"
-            style={{ background: accent, color: accentText ?? onAccentColor(accent) }}
+            style={{ background: accent, color: webinarAccentText(accent, accentText) }}
           >
             닫기
           </button>
         </div>
       ) : loadError ? (
-        <p className="py-8 text-center text-sm" style={{ color: soft(65) }} role="alert">{loadError}</p>
+        <p className="py-8 text-center text-sm" style={{ color: webinarTextOn(surface, text, 0.76) }} role="alert">{loadError}</p>
       ) : survey === null ? (
-        <p className="py-8 text-center text-sm" style={{ color: soft(50) }}>설문을 불러오는 중…</p>
+        <p className="py-8 text-center text-sm" style={{ color: webinarTextOn(surface, text, 0.76) }}>설문을 불러오는 중…</p>
       ) : closed ? (
         // 마감/시작 전 — 종료 화면 카드는 노출 조건을 서버에서 판정하지만, 페이지를 열어 둔 채
         // 예약 시각이 지나는(또는 아직 오지 않은) 경우가 있다. 빈 폼 대신 이유를 말한다.
-        <p className="py-8 text-center text-sm leading-relaxed" style={{ color: soft(65) }}>
+        <p className="py-8 text-center text-sm leading-relaxed" style={{ color: webinarTextOn(surface, text, 0.76) }}>
           {survey.state === "before" ? (
             <>
               이 설문은 아직 응답을 받기 전이에요.
@@ -165,7 +165,7 @@ export default function EndedSurveyDialog({
         <>
           <h2 className="mb-1 pr-9 text-lg font-bold leading-snug">{survey.title}</h2>
           {survey.description && (
-            <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: soft(65) }}>{survey.description}</p>
+            <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: webinarTextOn(surface, text, 0.76) }}>{survey.description}</p>
           )}
           <div className="pt-2">
             <SurveyForm questions={survey.questions} submitting={submitting} onSubmit={submit} storageKey={draftKey} />

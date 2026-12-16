@@ -1,5 +1,6 @@
 "use client";
 
+import { webinarTextOn } from "@/lib/color";
 import { useEffect, useRef, type ReactNode } from "react";
 
 const FOCUSABLE =
@@ -141,7 +142,7 @@ export default function ViewerModal({
             onClick={onClose}
             aria-label={closeLabel}
             className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-xl text-base transition-colors sm:h-8 sm:w-8"
-            style={{ color: soft(50), background: soft(6) }}
+            style={{ color: webinarTextOn(surface, text, 0.76), background: soft(6) }}
           >
             ×
           </button>

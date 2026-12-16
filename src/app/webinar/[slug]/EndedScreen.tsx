@@ -23,14 +23,14 @@ const DEFAULT_SURVEY_CTA = "설문 참여하기";
 
 const EXTRA_CSS = `
 .stk-live .en-hero { text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px; padding:8px 0 4px; }
-.stk-live .en-check { width:60px; height:60px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:#12B76A; display:grid; place-items:center; box-shadow:0 0 0 8px color-mix(in srgb,#12B76A 6%,transparent); }
+.stk-live .en-check { width:60px; height:60px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:var(--success-ink); display:grid; place-items:center; box-shadow:0 0 0 8px color-mix(in srgb,#12B76A 6%,transparent); }
 .stk-live .en-check svg { width:30px; height:30px; }
 /* 카드 수를 세지 않는다 — 설문을 여러 개 걸 수 있게 되면서 "2개면 2열" 이라는 손계산이
    3개 이상에서 무너졌다. auto-fit + minmax 는 1개면 한 줄 전폭, 2개면 반반, 3개면 3열,
    좁은 화면이면 자동으로 1열이 된다(별도 미디어쿼리 불필요). */
 .stk-live .en-actions { display:grid; gap:16px; margin:40px 0 32px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
 .stk-live .en-act { background:var(--card); border-radius:var(--radius); box-shadow:var(--card-shadow); padding:24px; display:flex; flex-direction:column; gap:6px; }
-.stk-live .en-act .ic { width:40px; height:40px; border-radius:calc(11px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key); display:grid; place-items:center; margin-bottom:8px; }
+.stk-live .en-act .ic { width:40px; height:40px; border-radius:calc(11px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key-ink); display:grid; place-items:center; margin-bottom:8px; }
 .stk-live .en-act .ic svg { width:20px; height:20px; }
 .stk-live .en-act h3 { font-size:16.5px; font-weight:780; letter-spacing:-.02em; color:var(--text); margin:0; }
 .stk-live .en-act p { font-size:13.5px; line-height:1.6; color:var(--muted); margin:0 0 8px; flex:1; word-break:keep-all; }
@@ -49,22 +49,22 @@ const EXTRA_CSS = `
 .stk-live .en-res .locked { cursor:pointer; }
 .stk-live .en-res .locked .nm { color:var(--muted); }
 .stk-live .en-res .locked .fi { background:color-mix(in srgb,var(--text) 6%,transparent); color:var(--sub); }
-.stk-live .en-res .why { display:block; margin-top:2px; font-size:11.5px; color:var(--key); font-weight:650; }
-.stk-live .en-res .fi { width:34px; height:34px; border-radius:calc(9px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key); display:grid; place-items:center; flex-shrink:0; }
+.stk-live .en-res .why { display:block; margin-top:2px; font-size:11.5px; color:var(--key-ink); font-weight:650; }
+.stk-live .en-res .fi { width:34px; height:34px; border-radius:calc(9px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key-ink); display:grid; place-items:center; flex-shrink:0; }
 .stk-live .en-res .fi svg { width:17px; height:17px; }
 .stk-live .en-res .nm { font-size:14px; font-weight:650; flex:1; }
 .stk-live .en-res .mt { font-size:12px; color:var(--sub); }
 .stk-live .en-res .dl { color:var(--sub); display:grid; place-items:center; }
 .stk-live .en-res .dl svg { width:18px; height:18px; }
-.stk-live .en-next { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:24px; margin-bottom:24px; border-radius:var(--radius); box-shadow:var(--card-shadow); background:linear-gradient(120deg, var(--key-dim), var(--card)); }
+.stk-live .en-next { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:24px; margin-bottom:24px; border-radius:var(--radius); box-shadow:var(--card-shadow); background:linear-gradient(120deg, var(--key-dim), transparent) var(--card); }
 .stk-live .en-next .tx { flex:1; min-width:220px; }
-.stk-live .en-next .eb { font-size:11.5px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--key); }
+.stk-live .en-next .eb { font-size:11.5px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--key-ink); }
 .stk-live .en-next h3 { font-size:20px; font-weight:800; letter-spacing:-.03em; color:var(--text); margin:6px 0 4px; }
 .stk-live .en-next p { font-size:13.5px; color:var(--muted); margin:0; }
 .stk-live .en-next .en-btn { width:auto; padding:0 22px; }
-.stk-live .en-share { display:flex; align-items:center; justify-content:center; gap:10px; padding:22px 0 40px; color:var(--sub); font-size:13px; }
+.stk-live .en-share { display:flex; align-items:center; justify-content:center; gap:10px; padding:22px 0 40px; color:var(--webinar-page-muted, var(--muted)); font-size:13px; }
 .stk-live .en-sbtn { width:40px; height:40px; border-radius:999px; border:0; background:var(--card); box-shadow:var(--btn-shadow); color:var(--muted); cursor:pointer; display:grid; place-items:center; transition:transform .15s ease, color .15s ease; }
-.stk-live .en-sbtn:hover { transform:translateY(-2px); color:var(--key); }
+.stk-live .en-sbtn:hover { transform:translateY(-2px); color:var(--key-ink); }
 .stk-live .en-sbtn svg { width:16px; height:16px; }
 `;
 

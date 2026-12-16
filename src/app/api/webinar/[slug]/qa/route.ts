@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { rateLimitAsync } from "@/lib/ratelimit";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
-import { normalizeQaMode } from "@/lib/webinar-config";
+import { isWebinarQaEnabled, normalizeQaMode } from "@/lib/webinar-config";
 import { maskName } from "@/lib/mask";
 import { verifyQaHistoryToken } from "@/lib/webinar-qa-history-token";
 
@@ -25,6 +25,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const webinar = await prisma.webinar.findUnique({ where: { slug }, select: { id: true, components: true } });
   if (!webinar) return NextResponse.json({ error: "없는 웨비나예요" }, { status: 404 });
+  if (!isWebinarQaEnabled(webinar.components)) {
+    return NextResponse.json({ questions: [] }, { headers: personalHistory ? historyHeaders : { "Access-Control-Allow-Origin": "*" } });
+  }
   if (personalHistory) {
     const viewer = await prisma.webinarRegistration.findFirst({
       where: { id: registrationId!, webinarId: webinar.id },
@@ -98,6 +101,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const webinar = await prisma.webinar.findUnique({ where: { slug } });
   if (!webinar) return NextResponse.json({ error: "없는 웨비나예요" }, { status: 404 });
+
+  if (!isWebinarQaEnabled(webinar.components)) {
+    return NextResponse.json({ error: "질문 접수가 꺼져 있어요." }, { status: 403, headers: { "Access-Control-Allow-Origin": "*" } });
+  }
 
   // 라이브 여부는 상태머신으로 판정 — statusOverride(운영 콘솔 수동 전환) 반영
   if (resolveWebinarStatus(webinar).status !== "live") {

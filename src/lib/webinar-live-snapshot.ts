@@ -22,7 +22,7 @@
 import { prisma } from "@/lib/prisma";
 import { surveyAcceptingWhere } from "@/lib/webinar-survey";
 import { resolveWebinarStatus } from "@/lib/webinar-status";
-import { normalizeLivePageConfig, normalizeQaMode } from "@/lib/webinar-config";
+import { isWebinarQaEnabled, normalizeLivePageConfig, normalizeQaMode } from "@/lib/webinar-config";
 
 /**
  * 신선도 한도. 폴 주기(12초)의 절반이 안 되게 잡아, 공지를 올린 운영자가 체감하는 지연이
@@ -46,6 +46,7 @@ export interface WebinarLiveSnapshot {
   } | null;
   status: ReturnType<typeof resolveWebinarStatus> | null;
   chatEnabled: boolean;
+  qaEnabled: boolean;
   qaMode: ReturnType<typeof normalizeQaMode>;
   announcements: Array<{ id: string; type: string; message: string; createdAt: Date }>;
   poll: unknown;
@@ -115,7 +116,7 @@ async function loadSnapshot(slug: string): Promise<WebinarLiveSnapshot> {
   // 없다는 사실도 캐시한다 — 없는 슬러그로 들어오는 폴(옛 링크·봇)이 매번 DB 를 때리지 않게.
   if (!row || row.project.deletedAt !== null) {
     return {
-      webinar: null, status: null, chatEnabled: false, qaMode: normalizeQaMode({}),
+      webinar: null, status: null, chatEnabled: false, qaEnabled: false, qaMode: normalizeQaMode({}),
       announcements: [], poll: null, popup: null, tally: null, survey: null,
       viewerCount: null, showViewerCount: false, waitingCount: null, registrantCount: 0,
     };
@@ -197,6 +198,7 @@ async function loadSnapshot(slug: string): Promise<WebinarLiveSnapshot> {
     },
     status,
     chatEnabled: components.chatEnabled === true,
+    qaEnabled: isWebinarQaEnabled(components),
     qaMode: normalizeQaMode(components),
     announcements,
     poll,

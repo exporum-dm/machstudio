@@ -13,7 +13,7 @@
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import SurveyIdentifyForm from "@/components/survey/SurveyIdentifyForm";
-import { onAccentColor } from "@/lib/color";
+import { webinarAccentText } from "@/lib/color";
 import { localize } from "@/lib/collect-form-config";
 import { validateSurveyAnswers, visibleSections, type SurveyAnswerMap, type SurveyConfig, type SurveyQuestion } from "@/lib/survey-config";
 
@@ -98,8 +98,8 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
   const t = UI[locale];
   const L = (v: Record<string, string> | undefined) => (config ? localize(v ?? {}, config.defaultLocale) : "");
   const accent = config?.accentColor ?? "#7C3AED";
-  // 키컬러 위 글자색 — 형광 키컬러에서는 흰 글자가 사라져 onAccentColor 가 진한 글자로 내린다.
-  const onAcc = onAccentColor(accent);
+  // 키컬러 위 글자색 — 형광 키컬러에서는 흰 글자가 사라져 webinarAccentText 가 진한 글자로 내린다.
+  const onAcc = webinarAccentText(accent);
 
   // "기타" 를 고른 문항은 직접 입력한 글이 답이 된다.
   const merged = useMemo(() => {
@@ -184,7 +184,7 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
   };
 
   return (
-    <Shell style={{ ["--acc" as string]: accent, ["--on-acc" as string]: onAcc }}>
+    <Shell style={{ ["--acc" as string]: accent, ["--on-acc" as string]: onAcc, ["--survey-identify-on-accent" as string]: onAcc }}>
       <Header title={L(config.title)} accent={accent} />
       {isPreview && <p className="bg-amber-100 px-5 py-2 text-center text-xs font-medium text-amber-800">{t.preview}</p>}
 
@@ -200,7 +200,7 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
               {t.walkIn}
             </button>
           )}
-          {L(config.privacyNote) && <p className="whitespace-pre-line text-xs leading-relaxed text-neutral-400">{L(config.privacyNote)}</p>}
+          {L(config.privacyNote) && <p className="whitespace-pre-line text-xs leading-relaxed text-neutral-600">{L(config.privacyNote)}</p>}
         </SurveyIdentifyForm>
       )}
 
@@ -251,14 +251,14 @@ export default function SurveyPageClient({ params }: { params: Promise<{ token: 
 function Shell({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <main className="min-h-screen bg-neutral-100" style={style}>
-      <div className="mx-auto min-h-screen max-w-xl bg-white shadow-sm">{children}</div>
+      <div className="mx-auto min-h-screen max-w-xl bg-white text-neutral-900 shadow-sm">{children}</div>
     </main>
   );
 }
 
 function Header({ title, accent }: { title: string; accent: string }) {
   return (
-    <header className="px-5 pb-5 pt-8" style={{ background: accent, color: onAccentColor(accent) }}>
+    <header className="px-5 pb-5 pt-8" style={{ background: accent, color: webinarAccentText(accent) }}>
       <h1 className="text-xl font-bold leading-snug">{title}</h1>
     </header>
   );
@@ -283,7 +283,7 @@ function Question({ q, L, t, value, other, invalid, onChange, onOther }: {
     }`;
   const dot = (active: boolean, square = false) => (
     <span className={`flex h-5 w-5 shrink-0 items-center justify-center border-2 ${square ? "rounded-md" : "rounded-full"} ${active ? "border-[var(--acc)] bg-[var(--acc)]" : "border-neutral-300"}`}>
-      {active && <span className={`${square ? "h-2 w-2 rounded-sm" : "h-2 w-2 rounded-full"} bg-white`} />}
+      {active && <span className={`${square ? "h-2 w-2 rounded-sm" : "h-2 w-2 rounded-full"} bg-[var(--on-acc)]`} />}
     </span>
   );
   const scaleBtn = (n: number | "na", active: boolean, onClick: () => void, label?: string) => (
@@ -358,7 +358,7 @@ function Question({ q, L, t, value, other, invalid, onChange, onOther }: {
         const setCell = (i: number, v: number | "na") => onChange({ ...obj, [String(i)]: v });
         return (
           <div className="space-y-3">
-            <div className="flex justify-between text-[11px] text-neutral-400"><span>1 = {L(q.minLabel) || "Very poor"}</span><span>5 = {L(q.maxLabel) || "Excellent"}</span></div>
+            <div className="flex justify-between text-[11px] text-neutral-600"><span>1 = {L(q.minLabel) || "Very poor"}</span><span>5 = {L(q.maxLabel) || "Excellent"}</span></div>
             {q.rows.map((row, i) => (
               <div key={i} className="space-y-1.5 rounded-xl border border-neutral-200 p-3">
                 <p className="text-sm font-medium text-neutral-800">{L(row)}</p>

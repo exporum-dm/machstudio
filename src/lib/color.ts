@@ -151,6 +151,34 @@ export function readableTextOn(bg: string, preferred: string): string {
   return contrastRatio(wanted, bg) >= READABLE_MIN_CONTRAST ? wanted : paperFor(bg);
 }
 
+export function mixHexColors(foreground: string, background: string, weight: number): string {
+  const fg = normalizeHexColor(foreground);
+  const bg = normalizeHexColor(background);
+  if (!fg || !bg) return fg ?? foreground;
+  return "#" + [1, 3, 5].map((i) => {
+    const a = parseInt(fg.slice(i, i + 2), 16);
+    const b = parseInt(bg.slice(i, i + 2), 16);
+    return Math.round(a * weight + b * (1 - weight)).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+/** 공개 웨비나 본문과 보조 문구는 실제 배경 위에서 4.5:1을 확보한다. */
+export function webinarTextOn(background: string, preferred: string, weight = 1): string {
+  const bg = normalizeHexColor(background);
+  if (!bg) return preferred;
+  const neutral = paperFor(bg);
+  const fallback = contrastRatio(neutral, bg) >= WEBINAR_ACCENT_MIN_CONTRAST
+    ? neutral
+    : contrastRatio("#ffffff", bg) >= WEBINAR_ACCENT_MIN_CONTRAST ? "#ffffff" : "#000000";
+  const candidate = mixHexColors(normalizeHexColor(preferred) ?? fallback, bg, weight);
+  if (contrastRatio(candidate, bg) >= WEBINAR_ACCENT_MIN_CONTRAST) return candidate;
+  for (const amount of [0.25, 0.5, 0.75]) {
+    const adjusted = mixHexColors(fallback, candidate, amount);
+    if (contrastRatio(adjusted, bg) >= WEBINAR_ACCENT_MIN_CONTRAST) return adjusted;
+  }
+  return fallback;
+}
+
 /**
  * 같은 색을 **흐리게** 쓴다 — 보조 문구용.
  *

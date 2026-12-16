@@ -142,10 +142,15 @@ it("saves a manual session selection and refreshes the parent webinar", async ()
   }, onSilentUpdate);
   await flush();
 
-  const selects = host!.querySelectorAll<HTMLSelectElement>("select");
-  const current = [...selects].find((select) => select.closest("label")?.textContent?.includes("현재 세션 표시"));
-  expect(current?.value).toBe("auto");
-  expect(current?.querySelector<HTMLOptionElement>("option[value='next']")?.disabled).toBe(true);
+  const mode = (label: string) => [...host!.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")]
+    .find((button) => button.textContent?.trim() === label)!;
+  expect(mode("자동").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => mode("수동").click());
+
+  const current = [...host!.querySelectorAll<HTMLSelectElement>("select")]
+    .find((select) => select.closest("label")?.textContent?.includes("현재 세션 표시"));
+  expect(current?.value).toBe("");
+  expect(fetchMock.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(false);
   await act(async () => {
     current!.value = "current";
     current!.dispatchEvent(new Event("change", { bubbles: true }));
@@ -156,4 +161,20 @@ it("saves a manual session selection and refreshes the parent webinar", async ()
   }));
   expect(current?.value).toBe("current");
   expect(onSilentUpdate).toHaveBeenCalledOnce();
+
+  await act(async () => {
+    current!.value = "next";
+    current!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(fetchMock).toHaveBeenCalledWith("/api/webinars/webinar-navigation-copy", expect.objectContaining({
+    method: "PATCH",
+    body: JSON.stringify({ components: { liveCurrentSession: "next", liveNextSession: "auto" } }),
+  }));
+
+  await act(async () => mode("자동").click());
+  expect(mode("자동").getAttribute("aria-pressed")).toBe("true");
+  expect(fetchMock).toHaveBeenCalledWith("/api/webinars/webinar-navigation-copy", expect.objectContaining({
+    method: "PATCH",
+    body: JSON.stringify({ components: { liveCurrentSession: "auto" } }),
+  }));
 });

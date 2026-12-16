@@ -1,10 +1,11 @@
 "use client";
 
-import { use, useEffect, useMemo, useState, type FormEvent } from "react";
+import { use, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { Loader2, Check } from "lucide-react";
 import SurveyIdentifyForm from "@/components/survey/SurveyIdentifyForm";
 import { isValidEmail, isValidPhone, normalizeEmail, normalizePhone } from "@/lib/webinar-config";
-import { buildStkCss } from "../../LiveContentStk";
+import { buildStkCss } from "@/lib/stk-css";
+import { webinarTextOn } from "@/lib/color";
 import SurveyForm, { SURVEY_FORM_CSS, clearSurveyDraft } from "../../SurveyForm";
 import { formatSurveyOpensAt, type SurveyAnswers, type SurveyQuestion } from "@/lib/webinar-survey";
 
@@ -14,20 +15,20 @@ import { formatSurveyOpensAt, type SurveyAnswers, type SurveyQuestion } from "@/
  */
 const PAGE_CSS = `
 .stk-live .svp-wrap { max-width:640px; margin:0 auto; padding:40px 20px 80px; }
-.stk-live .svp-kicker { font-size:12px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--key); text-align:center; margin:0 0 10px; }
-.stk-live .svp-title { font-size:26px; font-weight:820; letter-spacing:-.03em; color:var(--text); text-align:center; margin:0; word-break:keep-all; }
-.stk-live .svp-desc { font-size:14px; line-height:1.65; color:var(--muted); text-align:center; margin:10px 0 0; white-space:pre-wrap; word-break:keep-all; }
+.stk-live .svp-kicker { font-size:12px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--webinar-page-accent); text-align:center; margin:0 0 10px; }
+.stk-live .svp-title { font-size:26px; font-weight:820; letter-spacing:-.03em; color:var(--webinar-page-text); text-align:center; margin:0; word-break:keep-all; }
+.stk-live .svp-desc { font-size:14px; line-height:1.65; color:var(--webinar-page-muted); text-align:center; margin:10px 0 0; white-space:pre-wrap; word-break:keep-all; }
 .stk-live .svp-card { margin-top:28px; background:var(--card); border-radius:var(--radius-lg); box-shadow:var(--card-shadow); padding:30px 26px; }
-.stk-live .svp-identify { --acc:var(--key); --survey-identify-surface:var(--card-2); --survey-identify-text:var(--text); --survey-identify-error:var(--text); --survey-identify-border:var(--line); --survey-identify-on-accent:var(--on-key); }
+.stk-live .svp-identify { --acc:var(--key); --survey-identify-surface:var(--card-2); --survey-identify-text:var(--text); --survey-identify-error:var(--error-ink); --survey-identify-border:var(--line); --survey-identify-on-accent:var(--on-key); }
 .stk-live .svp-identify > form { padding:0; }
 .stk-live .svp-methods { margin-bottom:16px; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--radius); background:var(--card-2); }
 .stk-live .svp-methods button { min-height:44px; border:0; border-radius:var(--radius); background:transparent; color:var(--text); font:inherit; font-size:14px; font-weight:650; cursor:pointer; }
-.stk-live .svp-methods button[aria-pressed="true"] { background:var(--key-dim); box-shadow:var(--btn-shadow); }
-.stk-live .svp-methods button:focus-visible { outline:2px solid var(--key); outline-offset:1px; }
+.stk-live .svp-methods button[aria-pressed="true"] { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow); }
+.stk-live .svp-methods button:focus-visible { outline:2px solid var(--key-ink); outline-offset:1px; }
 .stk-live .svp-methods button:disabled { cursor:default; }
-.stk-live .svp-center { min-height:60vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--muted); text-align:center; padding:0 20px; }
-.stk-live .svp-check { width:58px; height:58px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:#12B76A; display:grid; place-items:center; box-shadow:0 0 0 8px color-mix(in srgb,#12B76A 6%,transparent); }
-.stk-live .svp-done-title { font-size:22px; font-weight:800; letter-spacing:-.02em; color:var(--text); margin:6px 0 0; }
+.stk-live .svp-center { min-height:60vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--webinar-page-muted); text-align:center; padding:0 20px; }
+.stk-live .svp-check { width:58px; height:58px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:var(--webinar-page-success); display:grid; place-items:center; box-shadow:0 0 0 8px color-mix(in srgb,#12B76A 6%,transparent); }
+.stk-live .svp-done-title { font-size:22px; font-weight:800; letter-spacing:-.02em; color:var(--webinar-page-text); margin:6px 0 0; }
 @media (max-width:480px){ .stk-live .svp-card { padding:22px 16px; } .stk-live .svp-title { font-size:22px; } }
 `;
 
@@ -55,7 +56,7 @@ export default function SurveyPage({ params }: { params: Promise<{ slug: string;
 function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string }) {
   const [survey, setSurvey] = useState<PublicSurvey | null>(null);
   const [webinarName, setWebinarName] = useState("");
-  const [theme, setTheme] = useState<{ accent: string; text: string; surface: string; radius?: string; accentTextColor?: string }>({ accent: "#6D28D9", text: "#141320", surface: "#FFFFFF" });
+  const [theme, setTheme] = useState<{ accent: string; text: string; surface: string; background?: string; radius?: string; accentTextColor?: string }>({ accent: "#6D28D9", text: "#141320", surface: "#FFFFFF" });
   const [state, setState] = useState<PageState>("loading");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -104,7 +105,8 @@ function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string 
             accent: t.accentColor || "#6D28D9",
             accentTextColor: t.accentTextColor,
             text: t.textColor || "#141320",
-            surface: t.surfaceColor || "#FFFFFF",
+            surface: t.surfaceColor || t.bgColor || "#FFFFFF",
+            background: t.bgColor,
             radius: t.borderRadius,
           });
         }
@@ -118,6 +120,16 @@ function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string 
   }, [slug, surveyPath, reloadKey]);
 
   const css = useMemo(() => buildStkCss(theme.accent, theme.text, theme.surface, theme.radius, theme.accentTextColor ?? "") + SURVEY_FORM_CSS + PAGE_CSS, [theme]);
+
+  const background = theme.background || theme.surface;
+  const pageStyle = {
+    minHeight: "100vh",
+    backgroundColor: background,
+    "--webinar-page-text": webinarTextOn(background, theme.text),
+    "--webinar-page-muted": webinarTextOn(background, theme.text, 0.76),
+    "--webinar-page-accent": webinarTextOn(background, theme.accent),
+    "--webinar-page-success": webinarTextOn(background, "#12b76a"),
+  } as CSSProperties;
 
   const identify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -189,7 +201,7 @@ function SurveyPageContent({ slug, surveyId }: { slug: string; surveyId: string 
   };
 
   return (
-    <div className="stk-live" style={{ minHeight: "100vh" }}>
+    <div className="stk-live" style={pageStyle}>
       <style dangerouslySetInnerHTML={{ __html: css }} />
 
       {state === "loading" && (

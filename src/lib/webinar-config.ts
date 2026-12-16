@@ -259,6 +259,11 @@ export function isValidEmail(email: string): boolean {
 //  open   = 시청자끼리 올라온 질문을 서로 보고 추천할 수 있다 (기존 동작)
 //  closed = 질문은 주최자만 본다. 시청자에겐 질문하기 입력만 남는다.
 // 기본값은 open — 기존 웨비나의 동작이 조용히 바뀌면 안 된다.
+export function isWebinarQaEnabled(components: unknown): boolean {
+  // 기존 웨비나는 설정이 없어도 질문 탭을 사용한다.
+  return (components as { qaEnabled?: boolean } | null | undefined)?.qaEnabled !== false;
+}
+
 export type QaMode = "open" | "closed";
 
 /**

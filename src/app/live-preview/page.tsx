@@ -14,7 +14,7 @@ import PreLiveWaiting from "@/app/webinar/[slug]/PreLiveWaiting";
 import EndedScreen from "@/app/webinar/[slug]/EndedScreen";
 import EndedSurveyDialog from "@/app/webinar/[slug]/EndedSurveyDialog";
 import type { EndedSurveyLink } from "@/lib/webinar-ended-surveys";
-import { normalizeLivePageConfig } from "@/lib/webinar-config";
+import { isWebinarQaEnabled, normalizeLivePageConfig } from "@/lib/webinar-config";
 
 type State = "waiting" | "entry" | "live" | "ended";
 
@@ -139,6 +139,7 @@ export default function LivePreviewPage() {
             : [],
         });
         setChatOn(comps.chatEnabled === true);
+        setQaOn(isWebinarQaEnabled(comps));
         // ?state= 로 화면을 지정하지 않았을 때만 라이브 시청 레이아웃을 기본으로
         if (!new URLSearchParams(window.location.search).get("state")) setState("live");
       } catch { /* 무시 — 목업으로 폴백 */ }
@@ -166,6 +167,7 @@ export default function LivePreviewPage() {
   const [question, setQuestion] = useState("");
   const [selectedSession, setSelectedSession] = useState<number | null>(null);
   const [chatOn, setChatOn] = useState(true);
+  const [qaOn, setQaOn] = useState(true);
   const [qaMode, setQaMode] = useState<"open" | "closed">("open");
   // 종료 화면 설문 팝업 — 카드 CTA 를 누르면 열린다(새 창이 아니라는 것을 눌러서 확인).
   const [openedSurvey, setOpenedSurvey] = useState<EndedSurveyLink | null>(null);
@@ -216,6 +218,10 @@ export default function LivePreviewPage() {
           style={{ marginLeft: "auto", padding: "5px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", fontSize: 12, fontWeight: 700, cursor: "pointer", background: chatOn ? t.accent : "transparent", color: "#fff" }}>
           채팅 {chatOn ? "ON" : "OFF"}
         </button>
+        <button onClick={() => setQaOn((v) => !v)} aria-pressed={qaOn}
+          style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", fontSize: 12, fontWeight: 700, cursor: "pointer", background: qaOn ? t.accent : "transparent", color: "#fff" }}>
+          질문 {qaOn ? "ON" : "OFF"}
+        </button>
         <button onClick={() => setQaMode((v) => (v === "open" ? "closed" : "open"))}
           style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", fontSize: 12, fontWeight: 700, cursor: "pointer", background: qaMode === "closed" ? t.accent : "transparent", color: "#fff" }}>
           Q&amp;A {qaMode === "open" ? "오픈형" : "폐쇄형"}
@@ -248,7 +254,7 @@ export default function LivePreviewPage() {
       {state === "live" && (
         <LiveContentStk
           webinar={webinarData} accent={t.accent} text={t.text} surface={t.surface} borderRadius={borderRadius} youtubeId={null}
-          serverNowMs={previewNowMs} chatEnabled={chatOn}
+          serverNowMs={previewNowMs} chatEnabled={chatOn} qaEnabled={qaOn}
           qa={{ sessions: webinarData.sessions, question, setQuestion, selectedSession, setSelectedSession, onSend: () => {}, isSending: false, sent: false, answered: ANSWERED, onVote: qaMode === "closed" ? undefined : () => {}, votedIds: [], mode: qaMode }}
           chat={chatOn ? { messages: CHAT, input: chatText, setInput: setChatText, onSend: () => setChatText(""), isSending: false } : undefined}
           notifyState={{ subscribed: false, onToggle: () => {}, error: "", pending: false }}

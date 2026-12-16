@@ -17,16 +17,16 @@ import { IMAGE_PRESETS, transformedImageUrl } from "@/lib/webinar-image";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 const EXTRA_CSS = `
-.stk-live .plw-eyebrow { font-size:11.5px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; color:var(--key); }
+.stk-live .plw-eyebrow { font-size:11.5px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; color:var(--webinar-page-accent, var(--key-ink)); }
 .stk-live .cd { display:flex; justify-content:center; align-items:center; gap:10px; margin:6px auto 0; }
 .stk-live .cd .cell { background:var(--card); box-shadow:var(--card-shadow); border-radius:var(--radius); padding:20px 14px; min-width:118px; text-align:center; }
 @media (max-width:640px){ .stk-live .cd .cell { min-width:74px; padding:16px 8px; } }
 .stk-live .cd .num { font-size:clamp(36px,6vw,58px); font-weight:840; line-height:1; letter-spacing:-.05em; color:var(--text); font-variant-numeric:tabular-nums; }
 .stk-live .cd .lab { margin-top:10px; font-size:10.5px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--sub); }
-.stk-live .cd .sep { font-size:30px; font-weight:300; color:var(--sub); }
-.stk-live .cd-live { text-align:center; font-size:22px; font-weight:850; color:var(--key); }
-.stk-live .plw-when { margin-top:20px; font-size:14px; color:var(--muted); text-align:center; }
-.stk-live .plw-when b { color:var(--text); font-weight:700; }
+.stk-live .cd .sep { font-size:30px; font-weight:300; color:var(--webinar-page-muted, var(--muted)); }
+.stk-live .cd-live { text-align:center; font-size:22px; font-weight:850; color:var(--webinar-page-accent, var(--key-ink)); }
+.stk-live .plw-when { margin-top:20px; font-size:14px; color:var(--webinar-page-muted, var(--muted)); text-align:center; }
+.stk-live .plw-when b { color:var(--webinar-page-text, var(--text)); font-weight:700; }
 .stk-live .plw-center-action { width:100%; max-width:440px; margin:6px auto 0; }
 .stk-live .plw-entry-panel { width:100%; max-width:440px; margin:26px auto 0; }
 .stk-live .plw-ctas { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:26px; }
@@ -36,7 +36,7 @@ const EXTRA_CSS = `
 .stk-live .plw-btn svg { width:17px; height:17px; }
 .stk-live .plw-btn.primary { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
 .stk-live .plw-btn.on { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
-.stk-live .plw-err { margin-top:10px; text-align:center; font-size:12.5px; color:#ef4444; }
+.stk-live .plw-err { margin-top:10px; text-align:center; font-size:12.5px; color:var(--error-ink); }
 .stk-live .plw-band { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:56px 0 40px; align-items:start; }
 .stk-live .plw-info-stack { display:flex; flex-direction:column; gap:20px; }
 .stk-live .plw-band.single { grid-template-columns:minmax(0, 1fr); max-width:680px; margin-inline:auto; }
@@ -74,13 +74,13 @@ const EXTRA_CSS = `
 /* 제목이 먼저 읽혀야 한다 — 예전엔 주황 칩(SESSION 1)이 맨 위에서 시선을 먼저 먹었다.
    칩을 제목 **아래**로 내리고 크기를 줄여 분류 라벨의 자리로 되돌린다. */
 .stk-live .plw-row h4 { font-size:14.5px; font-weight:700; letter-spacing:-.01em; line-height:1.4; color:var(--text); margin:0; word-break:keep-all; }
-.stk-live .plw-row .kd { display:inline-block; margin-top:5px; font-size:9.5px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; color:var(--key); background:var(--key-dim); padding:2px 6px; border-radius:calc(5px * var(--r-scale, 1)); }
+.stk-live .plw-row .kd { display:inline-block; margin-top:5px; font-size:9.5px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; color:var(--key-ink); background:var(--key-dim); padding:2px 6px; border-radius:calc(5px * var(--r-scale, 1)); }
 .stk-live .plw-row.brk .kd { color:var(--sub); background:color-mix(in srgb,var(--text) 6%,transparent); }
 /* 휴식은 콘텐츠가 아니다 — 한 줄로 눌러 스크롤에서 건너뛰게 한다. */
 .stk-live .plw-row.brk h4 { font-size:12.5px; font-weight:650; color:var(--sub); }
 .stk-live .plw-row.brk .kd { display:none; }
 .stk-live .plw-who { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; }
-.stk-live .plw-who .av { width:26px; height:26px; border-radius:50%; overflow:hidden; background:var(--key-dim); color:var(--key); display:grid; place-items:center; font-size:11px; font-weight:750; }
+.stk-live .plw-who .av { width:26px; height:26px; border-radius:50%; overflow:hidden; background:var(--key-dim); color:var(--key-ink); display:grid; place-items:center; font-size:11px; font-weight:750; }
 .stk-live .plw-who .av img { width:100%; height:100%; object-fit:cover; }
 /* 연사 이름 — 12.5px 은 로고 옆에서 작아 보여 위계가 뒤집혔다(로고가 이름보다 먼저 읽힘). */
 /* "이름 | 소속·직책" — 랜딩 타임테이블과 같은 위계. 이름을 더 진하게 둬서 구분자가 흐려도
@@ -109,7 +109,7 @@ const EXTRA_CSS = `
   width:30px; height:30px; border-radius:50%; margin-left:-10px;
   border:2.5px solid var(--card);
   display:grid; place-items:center;
-  background:var(--key-dim); color:var(--key);
+  background:var(--key-dim); color:var(--key-ink);
 }
 .stk-live .plw-avatars span:first-child { margin-left:0; }
 .stk-live .plw-avatars svg { width:15px; height:15px; }

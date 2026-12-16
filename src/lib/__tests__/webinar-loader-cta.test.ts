@@ -181,14 +181,14 @@ describe("임베드 등록 완료 CTA", () => {
     expect(css).not.toContain("max-height:86vh");
   });
 
-  it("wrapped multiple-choice rows keep a 44px target and first-line checkbox alignment", async () => {
+  it("wrapped multiple-choice rows keep the shared 36px target and centered checkbox", async () => {
     await boot({ enabled: false, label: "", url: "" });
     const row = document.querySelector<HTMLElement>(".mw-multi .mw-check");
     const css = document.getElementById("mw-styles")?.textContent ?? "";
 
     expect(row?.textContent).toContain("여러 줄로 감싸지는");
-    expect(css).toContain(".mw-multi .mw-check { margin-bottom:0; min-height:44px; align-items:flex-start; gap:10px; padding:12px 0; line-height:20px; }");
-    expect(css).toContain(".mw-multi .mw-check input { margin-top:1px; }");
+    expect(css).toContain(".mw-multi .mw-check { margin-bottom:0; min-height:36px; align-items:center; gap:10px; padding:8px 0; line-height:20px; }");
+    expect(css).toContain(".mw-multi .mw-check input { margin:0; }");
   });
 
   it("empty checked other immediately locks normal choices at maxSelect", async () => {
@@ -248,8 +248,8 @@ describe("임베드 등록 완료 CTA", () => {
     expect(css).toContain("--mw-on-accent:#1a1a1f");
     expect(cta.style.background).toBe("rgb(255, 224, 102)");
     expect(cta.style.color).toBe("rgb(26, 26, 31)");
-    // jsdom은 custom property를 최종 RGB로 해석하지 않지만 적용된 값이 accent 토큰인지 확인할 수 있다.
-    expect(getComputedStyle(mark).color).toBe("var(--mw-accent)");
+    // 완료 아이콘은 배경 위에서 읽히는 강조색을 사용한다.
+    expect(getComputedStyle(mark).color).toBe("var(--mw-accent-ink)");
     expect(css).toContain("color: var(--mw-on-accent)");
     expect(css).not.toContain("#12B76A");
   });

@@ -14,7 +14,7 @@ const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 const EXTRA_CSS = `
 .stk-live .ev-card { width:100%; background:var(--card); border-radius:var(--radius-lg); box-shadow:var(--card-shadow); padding:28px; text-align:center; }
-.stk-live .ev-now { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:650; color:#12B76A; background:color-mix(in srgb,#12B76A 13%,transparent); padding:6px 13px; border-radius:999px; margin-bottom:18px; }
+.stk-live .ev-now { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:650; color:var(--success-ink); background:color-mix(in srgb,#12B76A 13%,transparent); padding:6px 13px; border-radius:999px; margin-bottom:18px; }
 .stk-live .ev-now .d { width:7px; height:7px; border-radius:50%; background:currentColor; animation:evBreathe 2.2s ease-in-out infinite; }
 @keyframes evBreathe { 0%,100%{ opacity:1; } 55%{ opacity:.5; } }
 .stk-live .ev-now b { font-variant-numeric:tabular-nums; margin:0 1px; }
@@ -26,8 +26,8 @@ const EXTRA_CSS = `
 .stk-live .ev-knob { position:absolute; inset:4px auto 4px 4px; width:calc(50% - 4px); background:var(--key); border-radius:calc(9px * var(--r-scale, 1)); box-shadow:var(--btn-shadow-key); z-index:0; transition:transform .28s cubic-bezier(.32,.72,0,1); }
 .stk-live .ev-knob.email { transform:translateX(100%); }
 .stk-live .ev-input { width:100%; height:50px; padding:0 16px; border:1.5px solid var(--line-md); border-radius:var(--radius-sm); background:var(--card-2); color:var(--text); font:inherit; font-size:15px; outline:none; text-align:center; transition:border-color .18s ease, box-shadow .18s ease; }
-.stk-live .ev-input:focus { border-color:var(--key); box-shadow:0 0 0 4px var(--key-dim); }
-.stk-live .ev-err { font-size:12.5px; color:#ef4444; margin:8px 0 0; }
+.stk-live .ev-input:focus { border-color:var(--key-ink); box-shadow:0 0 0 4px var(--key-dim); }
+.stk-live .ev-err { font-size:12.5px; color:var(--error-ink); margin:8px 0 0; }
 .stk-live .ev-primary { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; margin-top:14px; border:0; border-radius:var(--radius-sm); background:var(--key); color:var(--on-key); font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .16s ease, box-shadow .16s ease; }
 .stk-live .ev-primary:hover:not(:disabled) { transform:translateY(-2px); }
 .stk-live .ev-primary:disabled { opacity:.55; cursor:not-allowed; }
@@ -35,7 +35,7 @@ const EXTRA_CSS = `
 .stk-live .ev-trust { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:18px; font-size:12px; color:var(--sub); }
 .stk-live .ev-trust svg { width:13px; height:13px; }
 .stk-live .ev-ghost { display:block; width:100%; margin-top:6px; padding:10px; border:0; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
-.stk-live .ev-ghost b { color:var(--key); }
+.stk-live .ev-ghost b { color:var(--key-ink); }
 `;
 
 interface Session {
