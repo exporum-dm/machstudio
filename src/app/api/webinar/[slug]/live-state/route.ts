@@ -66,7 +66,7 @@ async function liveState(request: Request, { params }: { params: Promise<{ slug:
   // 시청자별 조회만 병렬로. 풀(max 2)이 알아서 큐잉하므로 여기 몇 개를 늘어놓든
   // 인스턴스가 잡는 연결 수는 늘지 않는다 — src/lib/prisma.ts 참고.
   const [qaRows, chatRows, pushedRow, pinnedRow] = await Promise.all([
-    isViewer && wantQa && qaMode === "open"
+    isViewer && wantQa && snap.qaEnabled && qaMode === "open"
       ? prisma.webinarQA.findMany({
           where: { webinarId: wid, status: { not: "dismissed" } },
           orderBy: [{ voteCount: "desc" }, { createdAt: "asc" }],
@@ -135,6 +135,7 @@ async function liveState(request: Request, { params }: { params: Promise<{ slug:
       entryOpen: statusInfo.entryOpen,
       serverNow: new Date().toISOString(),
       chatEnabled,
+      qaEnabled: snap.qaEnabled,
       // 라이브 중 콘솔에서 모드를 바꿔도 이미 보고 있는 시청자가 다음 폴에서 따라오게(chatEnabled 와 동일 패턴)
       qaMode,
       youtubeId,

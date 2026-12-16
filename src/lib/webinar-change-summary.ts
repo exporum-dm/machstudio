@@ -166,6 +166,7 @@ function summarizeComponents(beforeRaw: unknown, afterRaw: unknown): string[] {
   const b = obj(afterRaw);
   return changedKeys(a, b).map((key) => {
     const v = b[key];
+    if (key === "qaEnabled") return `질문 탭 ${v === false ? "끄기" : "켜기"}`;
     if (key === "chatEnabled") return `채팅 ${v === false ? "끄기" : "켜기"}`;
     if (key === "qaMode") return `질문 받기 ${v === "closed" ? "마감" : "열기"}`;
     if (key === "allowLiveRegistration") {

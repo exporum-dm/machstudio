@@ -28,31 +28,30 @@ const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 export const SURVEY_FORM_CSS = `
 .stk-live .sv-q { margin-bottom: 22px; }
 .stk-live .sv-q-title { font-size:14.5px; font-weight:700; color:var(--text); margin:0 0 10px; word-break:keep-all; }
-.stk-live .sv-q-title .req { color:var(--key); margin-left:3px; }
+.stk-live .sv-q-title .req { color:var(--key-ink); margin-left:3px; }
 .stk-live .sv-stars { display:flex; gap:6px; }
 .stk-live .sv-star { width:44px; height:44px; border:0; border-radius:var(--radius-sm); background:var(--card-2); box-shadow:var(--btn-shadow); font-size:22px; line-height:1; color:var(--sub); cursor:pointer; transition:transform .12s ease, color .12s ease, background .12s ease; }
 .stk-live .sv-star:hover { transform:translateY(-2px); }
-.stk-live .sv-star.on { color:#F59E0B; background:color-mix(in srgb,#F59E0B 12%,transparent); }
+.stk-live .sv-star.on { color:var(--on-key); background:var(--key); }
 .stk-live .sv-opts { display:flex; flex-direction:column; gap:8px; }
 .stk-live .sv-hint { font-size:12px; color:var(--sub); margin:0 0 2px; }
 .stk-live .sv-opt.muted { opacity:.45; cursor:not-allowed; }
 .stk-live .sv-opt.muted:hover { transform:none; }
 .stk-live .sv-opt { display:flex; align-items:center; gap:10px; padding:11px 14px; border:0; border-radius:var(--radius-sm); background:var(--card-2); box-shadow:var(--btn-shadow); font:inherit; font-size:14px; color:var(--text); text-align:left; cursor:pointer; transition:transform .12s ease, background .12s ease; }
 .stk-live .sv-opt:hover { transform:translateY(-1px); }
-.stk-live .sv-opt.on { background:var(--key-dim); box-shadow:0 0 0 1.5px var(--key); }
-.stk-live .sv-opt .dot { width:16px; height:16px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--line-md); flex-shrink:0; display:grid; place-items:center; background:var(--card); }
-.stk-live .sv-opt.on .dot { box-shadow:inset 0 0 0 5px var(--key); }
+.stk-live .sv-opt.on { background:var(--card-2); box-shadow:0 0 0 1.5px var(--key-ink); }
+.stk-live .sv-opt .dot { width:16px; height:16px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--sub); flex-shrink:0; display:grid; place-items:center; background:var(--card); }
+.stk-live .sv-opt.on .dot { box-shadow:inset 0 0 0 5px var(--key-ink); }
 .stk-live .sv-opt .sq { border-radius:calc(5px * var(--r-scale, 1)); }
-.stk-live .sv-opt.on .sq { box-shadow:inset 0 0 0 5px var(--key); }
 .stk-live .sv-nps { display:grid; grid-template-columns:repeat(11, 1fr); gap:5px; }
 .stk-live .sv-nps button { height:38px; border:0; border-radius:calc(9px * var(--r-scale, 1)); background:var(--card-2); box-shadow:var(--btn-shadow); font:inherit; font-size:13px; font-weight:650; color:var(--muted); cursor:pointer; transition:transform .12s ease, background .12s ease, color .12s ease; }
 .stk-live .sv-nps button:hover { transform:translateY(-2px); }
 .stk-live .sv-nps button.on { background:var(--key); color:var(--on-key); box-shadow:var(--btn-shadow-key); }
 .stk-live .sv-nps-labels { display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:var(--sub); }
 .stk-live .sv-text { width:100%; min-height:88px; padding:12px 14px; border:1.5px solid var(--line-md); border-radius:var(--radius-sm); background:var(--card-2); color:var(--text); font:inherit; font-size:14px; resize:vertical; outline:none; transition:border-color .15s ease; }
-.stk-live .sv-text:focus { border-color:var(--key); }
-.stk-live .sv-err { font-size:13px; color:#ef4444; margin:0 0 12px; }
-.stk-live .sv-q-err { font-size:12px; color:#ef4444; margin:8px 0 0; }
+.stk-live .sv-text:focus { border-color:var(--key-ink); }
+.stk-live .sv-err { font-size:13px; color:var(--error-ink); margin:0 0 12px; }
+.stk-live .sv-q-err { font-size:12px; color:var(--error-ink); margin:8px 0 0; }
 .stk-live .sv-submit { display:flex; align-items:center; justify-content:center; width:100%; height:50px; border:0; border-radius:var(--radius-sm); background:var(--key); color:var(--on-key); font:inherit; font-size:15px; font-weight:800; cursor:pointer; box-shadow:var(--btn-shadow-key); transition:transform .15s ease; }
 .stk-live .sv-submit:hover:not(:disabled) { transform:translateY(-2px); }
 .stk-live .sv-submit:disabled { opacity:.55; cursor:not-allowed; }

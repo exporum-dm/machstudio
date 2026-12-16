@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQaHistoryToken, verifyQaHistoryToken } from "@/lib/webinar-qa-history-token";
 import { GET, POST } from "./route";
+import { POST as voteOnQuestion } from "./[qaId]/vote/route";
 
 const { findWebinar, findViewer, findQuestions, createQuestion } = vi.hoisted(() => ({
   findWebinar: vi.fn(),
@@ -87,5 +88,30 @@ describe("webinar question history", () => {
     }
     expect(createQuestion.mock.calls[0][0].data.registrationId).toBe("viewer-a");
     expect(createQuestion.mock.calls[1][0].data.registrationId).toBeUndefined();
+  });
+
+  it("hides questions and rejects submissions and votes when the question tab is disabled", async () => {
+    findWebinar.mockResolvedValue({ id: "webinar-id", statusOverride: "live", components: { qaEnabled: false } });
+
+    const board = await GET(new Request("https://example.test/qa?registrationId=viewer-a"), context);
+    expect(await board.json()).toEqual({ questions: [] });
+
+    const history = await GET(new Request("https://example.test/qa?mine=1&registrationId=viewer-a", { headers: auth() }), context);
+    expect(await history.json()).toEqual({ questions: [] });
+
+    const response = await POST(new Request("https://example.test/qa", {
+      method: "POST",
+      body: JSON.stringify({ question: receipt.question, registrationId: "viewer-a" }),
+    }), context);
+    const vote = await voteOnQuestion(new Request("https://example.test/qa/question-a/vote", {
+      method: "POST",
+      body: JSON.stringify({ registrationId: "viewer-a" }),
+    }), { params: Promise.resolve({ slug: "webinar-a", qaId: "question-a" }) });
+
+    expect(response.status).toBe(403);
+    expect(vote.status).toBe(403);
+    expect(findViewer).not.toHaveBeenCalled();
+    expect(findQuestions).not.toHaveBeenCalled();
+    expect(createQuestion).not.toHaveBeenCalled();
   });
 });

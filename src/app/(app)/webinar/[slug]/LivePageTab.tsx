@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useAutosave, useExternalSync, diffPatch } from "@/components/ui/use-autosave";
 import { EditableList, ROW_KEY, withRowKeys, stripRowKeys, type WithRowKey } from "@/components/ui/editable-list";
 import {
-  normalizeLivePageConfig, isHttpUrl, isHttpUrlOrSitePath, DEFAULT_ENDED_TITLE, DEFAULT_ENDED_DESCRIPTION,
+  isWebinarQaEnabled, normalizeLivePageConfig, isHttpUrl, isHttpUrlOrSitePath, DEFAULT_ENDED_TITLE, DEFAULT_ENDED_DESCRIPTION,
   type LivePageConfig, type LiveResource, type LiveNextWebinar,
 } from "@/lib/webinar-config";
 import { useReportAutosave } from "@/components/ui/autosave-scope";
@@ -199,6 +199,7 @@ export default function LivePageTab({ webinar, slug, state, onStateChange, onSil
     lpContact: (livePage.infoContact as string) ?? "",
     lpNotice: (livePage.notice as string) ?? "",
     chatEnabled: components.chatEnabled === true,
+    qaEnabled: isWebinarQaEnabled(components),
     qaMode: components.qaMode === "closed" ? ("closed" as const) : ("open" as const),
     notifyEnabled: notify.enabled === true,
     notifyKicker: (notify.kicker as string) ?? "",
@@ -404,9 +405,10 @@ export default function LivePageTab({ webinar, slug, state, onStateChange, onSil
       const componentsPatch = diffPatch(
         {
           chatEnabled: components.chatEnabled === true,
+          qaEnabled: isWebinarQaEnabled(components),
           qaMode: components.qaMode === "closed" ? "closed" : "open",
         },
-        { chatEnabled: form.chatEnabled, qaMode: form.qaMode },
+        { chatEnabled: form.chatEnabled, qaEnabled: form.qaEnabled, qaMode: form.qaMode },
       );
 
       const res = await fetch(`/api/webinars/${webinar.id}`, {
@@ -443,6 +445,7 @@ export default function LivePageTab({ webinar, slug, state, onStateChange, onSil
       lpContact: (livePage.infoContact as string) ?? "",
       lpNotice: (livePage.notice as string) ?? "",
       chatEnabled: components.chatEnabled === true,
+      qaEnabled: isWebinarQaEnabled(components),
       qaMode: components.qaMode === "closed" ? ("closed" as const) : ("open" as const),
       notifyEnabled: notify.enabled === true,
       notifyKicker: (notify.kicker as string) ?? "",
@@ -869,7 +872,18 @@ export default function LivePageTab({ webinar, slug, state, onStateChange, onSil
                 label="채팅 탭 사용"
                 desc="끄면 참여 박스에서 채팅 탭이 사라져요."
               />
-              <div className="border-t border-border/60 pt-4">
+              <div className="space-y-4 border-t border-border/60 pt-4">
+                <Toggle
+                  checked={form.qaEnabled}
+                  onChange={(v) => {
+                    if (v || !confirmLiveOff) { setForm((f) => ({ ...f, qaEnabled: v })); return; }
+                    void confirmLiveOff("질문 탭", "시청 화면에서 질문 탭이 사라지고 새 질문을 받을 수 없어요.").then((ok) => {
+                      if (ok) setForm((f) => ({ ...f, qaEnabled: false }));
+                    });
+                  }}
+                  label="질문 탭 사용"
+                  desc="끄면 시청 화면에서 Q&A 탭이 사라져요."
+                />
                 <ModeChoice
                   value={form.qaMode}
                   onChange={(v) => setForm((f) => ({ ...f, qaMode: v }))}

@@ -27,7 +27,7 @@
 
 import { buildLandingModel } from "./landing/build-model";
 import type { LandingSession } from "./landing/types";
-import { CHOICE_FIELD_TYPES, normalizeLandingPageConfig, normalizeLivePageConfig, normalizeRegistrationForm, safeHttpUrl } from "./webinar-config";
+import { CHOICE_FIELD_TYPES, isWebinarQaEnabled, normalizeLandingPageConfig, normalizeLivePageConfig, normalizeRegistrationForm, safeHttpUrl } from "./webinar-config";
 import { isScheduledSession } from "./webinar-sessions";
 import { getYouTubeVideoId } from "./youtube";
 
@@ -365,6 +365,7 @@ export function buildExposureReport(input: ExposureInput): ExposureReport {
       str(cfg.youtubeId)
         ? "영상 주소에서 유튜브 ID를 읽지 못했어요 — 시청자에게는 포스터만 보여요."
         : "영상이 연결되지 않아 방송이 시작돼도 화면에 아무것도 안 나와요.")), blocks: true });
+  add(W("live.qa", "질문 탭", ["live"], "live", gate(isWebinarQaEnabled(comps), true, "")));
   add(W("live.chat", "채팅 탭", ["live"], "live", gate(comps.chatEnabled === true, true, "")));
   add({ ...W("live.infoContact", "문의처", ["live"], "live", { state: "broken", why: BROKEN["live.infoContact"] }) });
   /**

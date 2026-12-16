@@ -153,18 +153,18 @@ const WATCH_CSS = `
 .stk-live .lv-top { display:flex; align-items:center; gap:14px; padding:10px 4px 18px; }
 .stk-live .lv-livepill { display:inline-flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; background:color-mix(in srgb,var(--live) 14%,transparent); color:var(--live); font-weight:800; font-size:12px; letter-spacing:0.04em; }
 .stk-live .lv-livepill i { width:7px; height:7px; border-radius:50%; background:var(--live); animation:lvPulse 1.6s infinite; }
-.stk-live .lv-viewers { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:999px; background:color-mix(in srgb,var(--sub) 13%,transparent); color:var(--sub); font-weight:750; font-size:12px; font-variant-numeric:tabular-nums; }
-.stk-live .lv-soonpill { display:inline-flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; background:var(--key-dim); color:var(--key); border:1px solid var(--key-border); font-weight:800; font-size:12px; letter-spacing:0.04em; }
+.stk-live .lv-viewers { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:999px; background:color-mix(in srgb,var(--sub) 13%,transparent); color:var(--webinar-page-muted, var(--muted)); font-weight:750; font-size:12px; font-variant-numeric:tabular-nums; }
+.stk-live .lv-soonpill { display:inline-flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; background:var(--key-dim); color:var(--webinar-page-accent, var(--key-ink)); border:1px solid var(--key-border); font-weight:800; font-size:12px; letter-spacing:0.04em; }
 @keyframes lvPulse { 0%,100%{ box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 55%,transparent);} 60%{ box-shadow:0 0 0 6px transparent; } }
-.stk-live .lv-evname { font-weight:750; font-size:15px; letter-spacing:-0.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text); }
+.stk-live .lv-evname { font-weight:750; font-size:15px; letter-spacing:-0.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--webinar-page-text, var(--text)); }
 .stk-live .lv-sp { flex:1; }
 .stk-live .lv-share { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:calc(10px * var(--r-scale, 1)); background:var(--card); color:var(--muted); font:inherit; font-size:13px; font-weight:650; cursor:pointer; box-shadow:var(--btn-shadow); transition:color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .stk-live .lv-share:hover { color:var(--text); box-shadow:var(--btn-shadow-hover); transform:translateY(-1px); }
 .stk-live .lv-share svg { width:15px; height:15px; }
 /* 재확인 — 무효 등록건(삭제됨)으로 갇힌 시청자의 탈출구. 눈에 띄되 공유 버튼보다 낮은 위계(항상
    쓰는 액션이 아니라서). 텍스트 버튼 + 밑줄로 "여기서 뭔가 바뀐다" 는 신호만 준다. */
-.stk-live .lv-reauth { display:inline-flex; align-items:center; background:none; border:0; padding:0 2px; height:34px; font:inherit; font-size:12.5px; font-weight:600; color:var(--sub); cursor:pointer; text-decoration:underline; text-underline-offset:3px; transition:color .15s ease; }
-.stk-live .lv-reauth:hover { color:var(--muted); }
+.stk-live .lv-reauth { display:inline-flex; align-items:center; background:none; border:0; padding:0 2px; height:34px; font:inherit; font-size:12.5px; font-weight:600; color:var(--webinar-page-muted, var(--muted)); cursor:pointer; text-decoration:underline; text-underline-offset:3px; transition:color .15s ease; }
+.stk-live .lv-reauth:hover { color:var(--webinar-page-muted, var(--muted)); }
 @media (max-width:720px) { .stk-live .lv-reauth { min-height:44px; } }
 /* 스테이지 — 기본 단일 컬럼(모바일), 941px↑에서만 2컬럼+배치 (경계 소수 픽셀 깨짐 방지) */
 .stk-live .lv-stage { display:grid; grid-template-columns:1fr; gap:16px; align-items:start; }
@@ -183,13 +183,13 @@ const WATCH_CSS = `
 .stk-live .lv-plive i { width:7px; height:7px; border-radius:50%; background:#fff; animation:lvPulse 1.6s infinite; }
 /* 메타 */
 .stk-live .lv-meta { margin-top:18px; }
-.stk-live .lv-kicker { font-size:12px; font-weight:750; color:var(--key); letter-spacing:0.01em; display:inline-flex; align-items:center; gap:7px; }
+.stk-live .lv-kicker { font-size:12px; font-weight:750; color:var(--webinar-page-accent, var(--key-ink)); letter-spacing:0.01em; display:inline-flex; align-items:center; gap:7px; }
 .stk-live .lv-kicker .d { width:7px; height:7px; border-radius:50%; background:var(--key); animation:lvPulse 1.9s infinite; }
-.stk-live .lv-title { font-size:clamp(23px,3.1vw,34px); font-weight:820; letter-spacing:-0.03em; line-height:1.14; margin:12px 0 0; word-break:keep-all; color:var(--text); }
-.stk-live .lv-desc { margin:14px 0 0; color:var(--muted); font-size:15px; line-height:1.65; max-width:62ch; word-break:keep-all; white-space:pre-wrap; }
+.stk-live .lv-title { font-size:clamp(23px,3.1vw,34px); font-weight:820; letter-spacing:-0.03em; line-height:1.14; margin:12px 0 0; word-break:keep-all; color:var(--webinar-page-text, var(--text)); }
+.stk-live .lv-desc { margin:14px 0 0; color:var(--webinar-page-muted, var(--muted)); font-size:15px; line-height:1.65; max-width:62ch; word-break:keep-all; white-space:pre-wrap; }
 .stk-live .lv-hosts { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
 .stk-live .lv-host { display:inline-flex; align-items:center; gap:10px; padding:6px 14px 6px 6px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-size:13px; font-weight:650; color:var(--text); }
-.stk-live .lv-host .av { width:27px; height:27px; border-radius:50%; overflow:hidden; display:grid; place-items:center; font-size:12px; font-weight:800; background:var(--key-dim); color:var(--key); }
+.stk-live .lv-host .av { width:27px; height:27px; border-radius:50%; overflow:hidden; display:grid; place-items:center; font-size:12px; font-weight:800; background:var(--key-dim); color:var(--key-ink); }
 .stk-live .lv-host .av img { width:100%; height:100%; object-fit:cover; object-position:top center; }
 .stk-live .lv-host small { color:var(--sub); font-weight:500; }
 /* 독 (높이는 JS 로 플레이어와 동기화) */
@@ -205,7 +205,7 @@ const WATCH_CSS = `
 /* Q&A */
 .stk-live .lv-ask { display:flex; gap:8px; margin-bottom:12px; flex:0 0 auto; }
 .stk-live .lv-ask input { flex:1; min-width:0; height:40px; padding:0 13px; border-radius:calc(11px * var(--r-scale, 1)); border:1px solid var(--line); background:var(--card-2); color:var(--text); font:inherit; font-size:14px; outline:none; transition:border-color .15s ease; }
-.stk-live .lv-ask input:focus { border-color:var(--key); }
+.stk-live .lv-ask input:focus { border-color:var(--key-ink); }
 .stk-live .lv-ask input:disabled, .stk-live .lv-chatbar input:disabled { opacity:0.55; cursor:not-allowed; }
 .stk-live .lv-ask button { flex-shrink:0; width:44px; border-radius:calc(11px * var(--r-scale, 1)); border:0; background:var(--key); color:var(--on-key); cursor:pointer; display:grid; place-items:center; box-shadow:var(--btn-shadow-key); }
 .stk-live .lv-ask button:disabled { opacity:0.4; cursor:not-allowed; }
@@ -221,7 +221,7 @@ const WATCH_CSS = `
 .stk-live .lv-vote span { font-size:10px; line-height:1; }
 .stk-live .lv-vote b { font-size:13px; font-variant-numeric:tabular-nums; }
 .stk-live .lv-vote:hover:not(:disabled) { box-shadow:var(--btn-shadow-hover); color:var(--text); }
-.stk-live .lv-vote.on { background:var(--key-dim); color:var(--key); box-shadow:var(--btn-shadow-key); }
+.stk-live .lv-vote.on { background:var(--key-dim); color:var(--key-ink); box-shadow:var(--btn-shadow-key); }
 .stk-live .lv-vote:disabled { cursor:default; }
 .stk-live .lv-q p { margin:0; font-size:14px; line-height:1.5; word-break:keep-all; color:var(--text); }
 .stk-live .lv-q .m { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12px; color:var(--sub); }
@@ -232,13 +232,13 @@ const WATCH_CSS = `
 .stk-live .lv-soon b { color:var(--muted); font-size:14px; font-weight:750; }
 .stk-live .lv-feed { display:flex; flex-direction:column; gap:9px; flex:1 1 auto; min-height:0; overflow-y:auto; }
 .stk-live .lv-msg { font-size:13.5px; line-height:1.45; word-break:keep-all; }
-.stk-live .lv-msg .who { font-weight:700; margin-right:6px; color:var(--key); }
+.stk-live .lv-msg .who { font-weight:700; margin-right:6px; color:var(--key-ink); }
 .stk-live .lv-msg .txt { color:var(--text); }
 .stk-live .lv-msg.host .who { color:#e5484d; }
 .stk-live .lv-msg.host .tag { font-size:10px; font-weight:700; color:#e5484d; border:1px solid color-mix(in srgb,#e5484d 40%,transparent); border-radius:calc(5px * var(--r-scale, 1)); padding:1px 5px; margin-right:6px; }
 .stk-live .lv-chatbar { display:flex; gap:8px; margin-top:12px; flex:0 0 auto; }
 .stk-live .lv-chatbar input { flex:1; min-width:0; height:38px; padding:0 13px; border-radius:calc(11px * var(--r-scale, 1)); border:1px solid var(--line); background:var(--card-2); color:var(--text); font:inherit; font-size:14px; outline:none; transition:border-color .15s ease; }
-.stk-live .lv-chatbar input:focus { border-color:var(--key); }
+.stk-live .lv-chatbar input:focus { border-color:var(--key-ink); }
 .stk-live .lv-chatbar button { flex-shrink:0; width:40px; border-radius:calc(11px * var(--r-scale, 1)); border:0; background:var(--key); color:var(--on-key); cursor:pointer; display:grid; place-items:center; box-shadow:var(--btn-shadow-key); }
 .stk-live .lv-chatbar button:disabled { opacity:0.4; cursor:not-allowed; }
 .stk-live .lv-chatbar button svg { width:17px; height:17px; }
@@ -248,9 +248,9 @@ const WATCH_CSS = `
 .stk-live .lv-ses.now { border-color:var(--key-border); background:var(--key-dim); }
 .stk-live .lv-ses.done { opacity:0.5; }
 .stk-live .lv-ses .tc { font-size:12px; color:var(--sub); padding-top:2px; white-space:nowrap; }
-.stk-live .lv-ses.now .tc { color:var(--key); font-weight:650; }
+.stk-live .lv-ses.now .tc { color:var(--key-ink); font-weight:650; }
 .stk-live .lv-ses h4 { margin:0; font-size:14px; font-weight:700; letter-spacing:-0.01em; word-break:keep-all; color:var(--text); }
-.stk-live .lv-setype { margin-left:6px; font-size:10px; font-weight:700; padding:1px 6px; border-radius:calc(6px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key); vertical-align:middle; white-space:nowrap; }
+.stk-live .lv-setype { margin-left:6px; font-size:10px; font-weight:700; padding:1px 6px; border-radius:calc(6px * var(--r-scale, 1)); background:var(--key-dim); color:var(--key-ink); vertical-align:middle; white-space:nowrap; }
 /* 휴식은 콘텐츠가 아니라 빈 시간이다 — 오프닝·Q&A·클로징과 같은 키컬러 강조를 주면 안 된다
    (어드민은 이미 휴식=회색으로 구분하고 있어 화면 간에 어긋나 있었다). */
 .stk-live .lv-setype.muted { background:color-mix(in srgb,var(--text) 8%,transparent); color:var(--sub); }
@@ -262,7 +262,7 @@ const WATCH_CSS = `
 .stk-live .lv-sewho .who b { color:var(--text); font-weight:750; }
 .stk-live .lv-sewho .who .sep { opacity:.38; font-weight:400; }
 .stk-live .lv-ses .st { margin-left:auto; align-self:center; font-size:11px; font-weight:700; color:var(--sub); white-space:nowrap; }
-.stk-live .lv-ses.now .st { color:var(--key); display:inline-flex; align-items:center; gap:5px; }
+.stk-live .lv-ses.now .st { color:var(--key-ink); display:inline-flex; align-items:center; gap:5px; }
 .stk-live .lv-ses.now .st .d { width:6px; height:6px; border-radius:50%; background:var(--key); animation:lvPulse 1.9s infinite; }
 .stk-live .lv-prog { height:4px; border-radius:calc(3px * var(--r-scale, 1)); background:var(--line); margin-top:9px; overflow:hidden; }
 .stk-live .lv-prog span { display:block; height:100%; background:var(--key); }
@@ -288,7 +288,7 @@ const WATCH_CSS = `
 .stk-live .lv-switch[aria-checked="true"] .knob { transform:translateX(19px); }
 /* 안내 문구도 어드민이 직접 쓰는 여러 줄 텍스트다 — 편집기 textarea 는 줄바꿈을 받는데
    여기서 한 줄로 흘리면 입력한 모양과 다르게 나간다. */
-.stk-live .lv-notice { margin-top:16px; padding:14px 18px; border:1px solid var(--key-border); border-radius:var(--radius-sm); background:var(--key-dim); color:var(--muted); font-size:12.5px; line-height:1.7; word-break:keep-all; white-space:pre-line; }
+.stk-live .lv-notice { margin-top:16px; padding:14px 18px; border:1px solid var(--key-border); border-radius:var(--radius-sm); background:var(--card); color:var(--muted); font-size:12.5px; line-height:1.7; word-break:keep-all; white-space:pre-line; }
 /* CTA 모달 — 폼(자체 설문)·URL 임베드 공용 */
 .stk-live .lv-ctamodal-backdrop { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,8,12,0.62); backdrop-filter:blur(4px); animation:lvFade .18s ease; }
 @keyframes lvFade { from { opacity:0; } }
@@ -297,7 +297,7 @@ const WATCH_CSS = `
 .stk-live .lv-ctamodal.frame { padding:0; overflow:hidden; width:min(720px,100%); height:min(86vh,760px); display:flex; flex-direction:column; }
 .stk-live .lv-ctamodal-hd { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); flex-shrink:0; }
 .stk-live .lv-ctamodal-hd .t { flex:1; min-width:0; font-size:14px; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.stk-live .lv-ctamodal-ext { font-size:12px; color:var(--key); font-weight:650; white-space:nowrap; text-decoration:none; }
+.stk-live .lv-ctamodal-ext { font-size:12px; color:var(--key-ink); font-weight:650; white-space:nowrap; text-decoration:none; }
 .stk-live .lv-ctamodal-ext:hover { text-decoration:underline; }
 .stk-live .lv-ctamodal-iframe { flex:1; width:100%; border:0; background:#fff; }
 .stk-live .lv-ctamodal-x { width:30px; height:30px; border:0; border-radius:calc(8px * var(--r-scale, 1)); background:color-mix(in srgb,var(--text) 7%,transparent); color:var(--muted); font-size:13px; cursor:pointer; flex-shrink:0; transition:background .15s ease; }
@@ -307,7 +307,7 @@ const WATCH_CSS = `
 .stk-live .lv-ctamodal-desc { font-size:13px; line-height:1.65; color:var(--muted); margin:0 0 18px; white-space:pre-wrap; word-break:keep-all; }
 .stk-live .lv-ctamodal-center { text-align:center; font-size:13.5px; line-height:1.7; color:var(--muted); padding:44px 8px; margin:0; }
 .stk-live .lv-ctamodal-center.done { padding:36px 8px; }
-.stk-live .lv-ctamodal-center.done .ok { display:inline-grid; place-items:center; width:52px; height:52px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:#12B76A; font-size:24px; font-weight:800; margin-bottom:12px; }
+.stk-live .lv-ctamodal-center.done .ok { display:inline-grid; place-items:center; width:52px; height:52px; border-radius:50%; background:color-mix(in srgb,#12B76A 14%,transparent); color:var(--success-ink); font-size:24px; font-weight:800; margin-bottom:12px; }
 .stk-live .lv-ctamodal-center.done .big { font-size:17px; font-weight:800; color:var(--text); margin:0 0 6px; }
 .stk-live .lv-ctamodal-center.done p { margin:0; }
 @media (max-width:560px) { .stk-live .lv-ctamodal { padding:22px 16px 20px; } .stk-live .lv-ctamodal-backdrop { padding:12px; } }
@@ -344,6 +344,7 @@ export default function LiveContentStk({
   youtubeId: youtubeIdProp,
   serverNowMs,
   chatEnabled = false,
+  qaEnabled = true,
   isLive = true,
   viewerCount,
   sessionDisplay = normalizeLiveSessionDisplay(null),
@@ -368,6 +369,7 @@ export default function LiveContentStk({
   youtubeId?: string | null;
   serverNowMs?: number;
   chatEnabled?: boolean;
+  qaEnabled?: boolean;
   isLive?: boolean;
   viewerCount?: number | null;
   sessionDisplay?: LiveSessionDisplay;
@@ -486,20 +488,20 @@ export default function LiveContentStk({
   // (긍정형)이라, Q&A 의 "전체 연사" 가 라이브에는 보이고 랜딩에서는 사라졌다.
   const focusSpeaker = focus && sessionHasSpeaker(focus.type) ? cleanSessionText(focus.speaker) : "";
 
-  // 탭 구성 — 채팅은 chatEnabled 일 때만 노출(오프하면 탭 자체가 사라짐)
+  // 세션 탭은 항상 유지하고, 참여 탭은 각각의 설정에 따라 노출한다.
   const tabs = useMemo(
     () => [
-      { key: "qa", label: "Q&A", count: answered.length || undefined },
+      ...(qaEnabled ? [{ key: "qa", label: "Q&A", count: answered.length || undefined }] : []),
       ...(chatEnabled ? [{ key: "chat", label: "채팅", count: undefined as number | undefined }] : []),
       { key: "agenda", label: "세션", count: undefined as number | undefined },
     ],
-    [chatEnabled, answered.length],
+    [chatEnabled, qaEnabled, answered.length],
   );
-  const [tab, setTab] = useState<string>("qa");
-  // 채팅이 꺼지면 채팅 탭에 머물지 않게 방어
+  const [selectedTab, setTab] = useState<string>(tabs[0].key);
+  const tab = tabs.some((item) => item.key === selectedTab) ? selectedTab : tabs[0].key;
   useEffect(() => {
-    if (!tabs.some((t) => t.key === tab)) setTab("qa");
-  }, [tabs, tab]);
+    if (selectedTab !== tab) setTab(tab);
+  }, [selectedTab, tab]);
   // 컨테이너가 활성 탭을 알도록 통지 — 채팅 폴링을 탭 활성 시에만 돌리기 위함
   useEffect(() => { onTabChange?.(tab); }, [tab, onTabChange]);
 
@@ -612,7 +614,7 @@ export default function LiveContentStk({
             )}
             {activeSession && nextSession && (
               <p className="mt-3 text-sm" style={{ color: "var(--sub)" }}>
-                <strong className="mr-2" style={{ color: "var(--key)" }}>다음</strong>
+                <strong className="mr-2" style={{ color: "var(--webinar-page-accent, var(--key-ink))" }}>다음</strong>
                 {nextSession.title}
               </p>
             )}
@@ -620,7 +622,7 @@ export default function LiveContentStk({
 
           <aside className="lv-dock">
             <div className="lv-card" ref={cardRef}>
-              <div className="lv-docktitle">실시간 참여</div>
+              <div className="lv-docktitle">{qaEnabled || chatEnabled ? "실시간 참여" : "세션 정보"}</div>
               <div className="sm:hidden" ref={onMobileInboxMount} />
               <div className="lv-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
                 {tabs.map((t) => (
@@ -715,7 +717,7 @@ export default function LiveContentStk({
                                 */}
                                 {item.answer && (
                                   <div className="mt-1 border-l-2 pl-2" style={{ borderColor: "var(--key)" }}>
-                                    <p className="text-xs font-semibold" style={{ color: "var(--key)" }}>주최자 답변</p>
+                                    <p className="text-xs font-semibold" style={{ color: "var(--key-ink)" }}>주최자 답변</p>
                                     <p className="whitespace-pre-wrap break-words text-sm">{item.answer}</p>
                                   </div>
                                 )}

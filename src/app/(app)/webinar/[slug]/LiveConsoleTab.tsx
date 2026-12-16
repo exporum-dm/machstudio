@@ -40,7 +40,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { WEBINAR_STATUS_META } from "@/lib/webinar-status";
 import { surveyOpenState, type SurveyQuestion } from "@/lib/webinar-survey";
 import { formatKst } from "@/lib/datetime";
-import { isHttpUrlOrSitePath, LIVE_SESSION_SLOTS, normalizeLiveSessionDisplay, type LiveSessionSlot } from "@/lib/webinar-config";
+import { isHttpUrlOrSitePath, normalizeLiveSessionDisplay, type LiveSessionDisplay } from "@/lib/webinar-config";
 import { UrlField } from "@/components/ui/primitives";
 import { isPauseSession, isRealSession, isScheduledSession, resolveLiveSessionHighlights, sessionTypeLabel } from "@/lib/webinar-sessions";
 
@@ -1519,21 +1519,27 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [display, setDisplay] = useState(() => normalizeLiveSessionDisplay(components));
+  const [choosingManual, setChoosingManual] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { liveCurrentSession: savedCurrent, liveNextSession: savedNext } = normalizeLiveSessionDisplay(components);
+  useEffect(() => {
+    setDisplay({ liveCurrentSession: savedCurrent, liveNextSession: savedNext });
+  }, [savedCurrent, savedNext]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const scheduled = sessions.filter(isScheduledSession);
   if (!scheduled.length) return null;
 
-  async function updateDisplay(slot: LiveSessionSlot, value: string) {
+  async function updateDisplay(patch: Partial<LiveSessionDisplay>) {
     setSaving(true);
     try {
       const res = await fetch(`/api/webinars/${webinarId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ components: { [slot]: value } }),
+        body: JSON.stringify({ components: patch }),
       });
       if (!res.ok) throw new Error();
-      setDisplay((prev) => ({ ...prev, [slot]: value }));
+      setDisplay((prev) => ({ ...prev, ...patch }));
+      if (patch.liveCurrentSession !== undefined) setChoosingManual(false);
       void onSilentUpdate?.();
       toast.success("시청 화면의 세션 표시를 바꿨어요");
     } catch {
@@ -1559,6 +1565,10 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
     return { id: s.id, s, status };
   });
   const { activeSession, nextSession } = resolveLiveSessionHighlights(ordered, display);
+  const manual = choosingManual || display.liveCurrentSession !== "auto";
+  const currentSelection = display.liveCurrentSession;
+  const nextSelection = display.liveNextSession;
+  const selectClass = "h-9 w-full min-w-0 rounded-lg bg-secondary px-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
   const nowKst = new Date(now + KST);
   const nowLabel = `${String(nowKst.getUTCHours()).padStart(2, "0")}:${String(nowKst.getUTCMinutes()).padStart(2, "0")}`;
   return (
@@ -1568,30 +1578,75 @@ function RunningOrder({ webinarId, sessions, liveStartAt, components, onSilentUp
         <h2 className="text-sm font-semibold">러닝오더</h2>
         <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">현재 {nowLabel}</span>
       </div>
-      <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 sm:px-5" aria-busy={saving}>
-        {LIVE_SESSION_SLOTS.map(({ key, label }) => {
-          const selected = display[key];
-          const otherSlot = key === "liveCurrentSession" ? "liveNextSession" : "liveCurrentSession";
-          return (
-            <label key={key} className="grid gap-1.5 text-xs font-medium">
-              {label} 표시
+      <fieldset className="space-y-3 border-b border-border p-4 sm:px-5" disabled={saving} aria-busy={saving}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold">시청 화면 세션 제목</h3>
+          <div className="inline-flex gap-1 rounded-lg bg-secondary p-1" role="group" aria-label="현재 세션 표시 방식">
+            <button
+              type="button"
+              aria-pressed={!manual}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none ${!manual ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => {
+                if (currentSelection === "auto") setChoosingManual(false);
+                else void updateDisplay({ liveCurrentSession: "auto" });
+              }}
+            >
+              자동
+            </button>
+            <button
+              type="button"
+              aria-pressed={manual}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none ${manual ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => { if (!manual) setChoosingManual(true); }}
+            >
+              수동
+            </button>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {choosingManual && currentSelection === "auto"
+            ? "세션을 선택하면 수동 표시로 전환돼요."
+            : manual
+              ? "선택한 현재 세션은 직접 바꿀 때까지 유지돼요."
+              : "시간표에 따라 현재 세션이 자동으로 바뀌어요."}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {manual && (
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+              현재 세션 표시
               <select
-                className="h-9 min-w-0 rounded-lg bg-secondary px-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
-                value={selected}
-                disabled={saving}
-                onChange={(event) => void updateDisplay(key, event.target.value)}
+                className={selectClass}
+                value={currentSelection === "auto" ? "" : currentSelection}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  void updateDisplay({
+                    liveCurrentSession: value,
+                    ...(value === nextSelection && value !== "hidden" ? { liveNextSession: "auto" } : {}),
+                  });
+                }}
               >
-                <option value="auto">일정대로 자동 표시</option>
-                <option value="hidden">숨기기</option>
-                {selected !== "auto" && selected !== "hidden" && !sessions.some((s) => s.id === selected) && (
-                  <option value={selected} disabled>삭제된 세션 · 숨김</option>
+                <option value="" disabled>현재 세션 선택</option>
+                <option value="hidden">현재 세션 숨기기</option>
+                {currentSelection !== "auto" && currentSelection !== "hidden" && !ordered.some(({ id }) => id === currentSelection) && (
+                  <option value={currentSelection} disabled>표시할 수 없는 세션</option>
                 )}
-                {ordered.map(({ s }) => <option key={s.id} value={s.id} disabled={display[otherSlot] === s.id}>{s.startTime} {s.title || sessionTypeLabel(s.type)}</option>)}
+                {ordered.map(({ s }) => <option key={s.id} value={s.id}>{s.startTime} {s.title || sessionTypeLabel(s.type)}</option>)}
               </select>
             </label>
-          );
-        })}
-      </div>
+          )}
+          <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+            다음 세션 표시
+            <select className={selectClass} value={nextSelection} onChange={(event) => void updateDisplay({ liveNextSession: event.target.value })}>
+              <option value="auto">일정대로 자동 표시</option>
+              <option value="hidden">숨기기</option>
+              {nextSelection !== "auto" && nextSelection !== "hidden" && !ordered.some(({ id }) => id === nextSelection) && (
+                <option value={nextSelection} disabled>표시할 수 없는 세션</option>
+              )}
+              {ordered.map(({ s }) => <option key={s.id} value={s.id} disabled={currentSelection === s.id}>{s.startTime} {s.title || sessionTypeLabel(s.type)}</option>)}
+            </select>
+          </label>
+        </div>
+      </fieldset>
       <div className="divide-y divide-border/60">
         {ordered.map(({ s, status }) => {
           const state = s.id === activeSession?.id ? "live" : s.id === nextSession?.id ? "next" : status === "done" ? "done" : "upcoming";

@@ -7,7 +7,7 @@ import { use } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import LivePushLayer, { type LivePopup, type LiveTallyPush, type LivePoll, type LiveSurveyPush } from "../LivePushLayer";
-import { webinarAccentText } from "@/lib/color";
+import { mixHexColors, webinarAccentText, webinarTextOn } from "@/lib/color";
 import LiveContentStk from "../LiveContentStk";
 import PreLiveWaiting from "../PreLiveWaiting";
 import EntryVerify from "../EntryVerify";
@@ -19,6 +19,7 @@ import EndedSurveyDialog from "../EndedSurveyDialog";
 import { formatKst } from "@/lib/datetime";
 import { buildIcs, icsFileName } from "@/lib/webinar-calendar";
 import {
+  isWebinarQaEnabled,
   isValidEmail,
   isValidPhone,
   normalizeLivePageConfig,
@@ -137,6 +138,7 @@ interface LiveStateResponse {
   entryOpen: boolean;
   serverNow: string;
   chatEnabled?: boolean;
+  qaEnabled?: boolean;
   qaMode?: "open" | "closed";
   youtubeId?: string | null;
   viewerCount?: number | null;
@@ -205,6 +207,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatEnabledLive, setChatEnabledLive] = useState<boolean | null>(null); // 라이브 중 /live-state 로 동기화
+  const [qaEnabledLive, setQaEnabledLive] = useState<boolean | null>(null);
   const [qaModeLive, setQaModeLive] = useState<"open" | "closed" | null>(null); // 라이브 중 Q&A 공개범위 전환 반영
   const [votedQa, setVotedQa] = useState<Set<string>>(() => new Set()); // 세션 내 추천한 질문
   const [activeTab, setActiveTab] = useState<string>("qa");
@@ -289,6 +292,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
   const [qaHistoryError, setQaHistoryError] = useState("");
   const qaIdentity = useRef(0);
 
+  const qaEnabled = qaEnabledLive ?? isWebinarQaEnabled(webinar?.components);
+
   const fetchOwnQuestions = useCallback(async (signal?: AbortSignal) => {
     if (!registrationId || !qaHistoryToken || isPreviewUrl()) return;
     const identity = qaIdentity.current;
@@ -318,11 +323,11 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
   }, [slug, registrationId, qaHistoryToken]);
 
   useEffect(() => {
-    if (view !== "live" || activeTab !== "qa" || !registrationId || !qaHistoryToken || !qaHistoryOpen) return;
+    if (view !== "live" || !qaEnabled || activeTab !== "qa" || !registrationId || !qaHistoryToken || !qaHistoryOpen) return;
     const controller = new AbortController();
     void fetchOwnQuestions(controller.signal);
     return () => controller.abort();
-  }, [view, activeTab, registrationId, qaHistoryToken, qaHistoryOpen, fetchOwnQuestions]);
+  }, [view, qaEnabled, activeTab, registrationId, qaHistoryToken, qaHistoryOpen, fetchOwnQuestions]);
 
   const pingRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -469,7 +474,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
     try {
       const useChat = chatEnabled && activeTab === "chat" && !!registrationId;
       // Q&A 탭 볼 때만 보드 100행 요청(egress 절감). 폐쇄형은 보드가 없으니 아예 요청하지 않는다.
-      const useQa = activeTab === "qa" && !!registrationId && qaMode === "open";
+      const useQa = qaEnabled && activeTab === "qa" && !!registrationId && qaMode === "open";
       const after = useChat && !fullChat ? chatCursorRef.current : null;
       const params = new URLSearchParams();
       if (registrationId) params.set("registrationId", registrationId);
@@ -492,7 +497,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       setAnnouncements(data.announcements ?? []);
       // 라이브 중 오픈형 → 폐쇄형으로 바뀌면 이미 받아 둔 목록을 지운다.
       // (폐쇄형에선 answeredQA 가 아예 안 오므로 아래 if 만으로는 옛 목록이 화면에 남는다)
-      if (data.qaMode === "closed") setAnsweredQA([]);
+      if (data.qaEnabled === false || data.qaMode === "closed") setAnsweredQA([]);
       else if (data.answeredQA) setAnsweredQA(data.answeredQA);
       setPushedQuestion(data.pushedQuestion ?? null);
       setPinnedMessage(data.pinnedMessage ?? null);
@@ -504,6 +509,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       setIsTrulyLive(data.status === "live");
       // 채팅 on/off 를 라이브 중에도 반영 — 호스트가 세션 중 토글하면 다음 폴에서 탭 노출/숨김이 갱신됨
       if (typeof data.chatEnabled === "boolean") setChatEnabledLive(data.chatEnabled);
+      if (typeof data.qaEnabled === "boolean") setQaEnabledLive(data.qaEnabled);
       if (data.qaMode === "open" || data.qaMode === "closed") setQaModeLive(data.qaMode);
       // 라이브 중 종료 전환 — 종료되면 종료 화면으로. view!=="live" 가 되어 이 폴링도 자동 중단된다.
       if (data.status === "ended") setView("ended");
@@ -532,7 +538,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
     }
     // qaMode: useQa 판단에 쓰인다. 빠뜨리면 폐쇄형→오픈형 전환 시 콜백이 옛 값을 계속 봐서
     // 보드를 영원히 요청하지 않는다(목록이 안 나옴).
-  }, [slug, registrationId, chatEnabled, activeTab, videoId, qaMode]);
+  }, [slug, registrationId, chatEnabled, qaEnabled, activeTab, videoId, qaMode]);
 
   const handleSendChat = async () => {
     if (isPreviewUrl()) return;
@@ -1079,7 +1085,10 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
   const surface = theme.surfaceColor ?? "#1a1a1a";
   const accent = theme.accentColor ?? "#6d28d9";
   const accentText = webinarAccentText(accent, theme.accentTextColor);
-  const text = theme.textColor ?? "#ffffff";
+  const preferredText = theme.textColor ?? "#ffffff";
+  const text = webinarTextOn(surface, preferredText);
+  const pageText = webinarTextOn(bg, preferredText);
+  const surfaceAccent = webinarTextOn(surface, accent);
   /** 텍스트 색에서 파생한 반투명 색 — 모달 껍데기가 테마를 따라가게(LivePushLayer 와 같은 식). */
   const soft = (pct: number) => `color-mix(in srgb, ${text} ${pct}%, transparent)`;
   const font = theme.font ?? "Pretendard";
@@ -1269,7 +1278,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               className="mw-input"
             />
             {field.system && ((field.key === "phone" && dupCheck.phone) || (field.key === "email" && dupCheck.email)) && (
-              <p className="text-[11px] mt-1.5" style={{ color: "#f59e0b" }}>
+              <p className="text-[11px] mt-1.5" style={{ color: webinarTextOn(surface, "#f59e0b") }}>
                 {field.key === "phone" ? registrationCopy.duplicatePhone : registrationCopy.duplicateEmail}
                 {entryOpenNow && !previewMode && (
                   <button
@@ -1277,7 +1286,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
                     // ?view=signup 고정을 함께 풀어야 한다 — setView 만 하면 30초 뒤 폴링이 되돌린다
                     onClick={() => { setViewParam(null); setRegModalOpen(false); setView("live"); }}
                     className="ml-1.5 underline underline-offset-2 font-medium"
-                    style={{ color: accent }}
+                    style={{ color: surfaceAccent }}
                   >
                     {registrationCopy.join}
                   </button>
@@ -1296,7 +1305,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
       data-viewer-focus-root
       tabIndex={-1}
       className="min-h-screen"
-      style={{ backgroundColor: bg, color: text, fontFamily: `${font}, sans-serif`, "--webinar-on-accent": accentText } as React.CSSProperties}
+      style={{ backgroundColor: bg, color: pageText, fontFamily: `${font}, sans-serif`, "--webinar-on-accent": accentText,
+        "--webinar-page-text": pageText, "--webinar-page-muted": webinarTextOn(bg, preferredText, 0.76), "--webinar-page-accent": webinarTextOn(bg, accent) } as React.CSSProperties}
     >
       <style dangerouslySetInnerHTML={{ __html: PUBLIC_REGISTRATION_FORM_CSS }} />
       {/* 소유자 미리보기 — 상태 전환 바(대기·입장확인·라이브·종료). 실제 부작용은 모두 정지. */}
@@ -1362,9 +1372,9 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             style={{ borderBottom: `1px solid ${accent}` }}
           >
             <div className="mx-auto max-w-3xl px-4 py-3">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: accent }}>지금 답변 중인 질문</div>
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: surfaceAccent }}>지금 답변 중인 질문</div>
               <p className="text-sm font-medium" style={{ color: text }}>{pushedQuestion.question}</p>
-              {pushedQuestion.name && <p className="mt-0.5 text-xs opacity-60" style={{ color: text }}>— {pushedQuestion.name}</p>}
+              {pushedQuestion.name && <p className="mt-0.5 text-xs" style={{ color: webinarTextOn(surface, text, 0.76) }}>— {pushedQuestion.name}</p>}
             </div>
           </motion.div>
         )}
@@ -1382,7 +1392,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             className="overflow-hidden border-b border-black/10 dark:border-white/10"
           >
             <div className="mx-auto flex max-w-3xl items-start gap-2 px-4 py-2.5">
-              <span className="mt-0.5 shrink-0 text-xs" style={{ color: accent }}>📌</span>
+              <span className="mt-0.5 shrink-0 text-xs" style={{ color: surfaceAccent }}>📌</span>
               <p className="min-w-0 text-sm" style={{ color: text }}>
                 <b className="font-semibold">{pinnedMessage.isHost ? `${pinnedMessage.name} · 진행자` : pinnedMessage.name}</b>{" "}
                 <span className="opacity-90">{pinnedMessage.message}</span>
@@ -1405,6 +1415,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
           viewerCount={viewerCount}
           sessionDisplay={sessionDisplay ?? normalizeLiveSessionDisplay(webinar.components)}
           chatEnabled={chatEnabled}
+          qaEnabled={qaEnabled}
           onTabChange={setActiveTab}
           onMobileInboxMount={setMobileInboxTarget}
           slug={slug}
@@ -1547,6 +1558,8 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
             style={{
               "--mw-accent": accent,
               "--mw-on-accent": accentText,
+              "--mw-accent-ink": surfaceAccent,
+              "--mw-muted": webinarTextOn(surface, text, 0.76),
               "--mw-radius": radius,
               "--mw-r-scale": webinarRadiusScale(radius),
               "--mw-text": text,
@@ -1761,14 +1774,14 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               className="mw-done-mark mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full text-2xl"
               style={{
                 background: `color-mix(in srgb, ${accent} 14%, ${surface})`,
-                color: accent,
+                color: webinarTextOn(mixHexColors(accent, surface, 0.14), accent),
               }}
               aria-hidden
             >
               ✓
             </div>
             <p className="text-lg font-bold">{registrationCopy.doneTitle}</p>
-            <p className="mt-2 text-sm leading-relaxed" style={{ color: soft(65) }}>
+            <p className="mt-2 text-sm leading-relaxed" style={{ color: webinarTextOn(surface, text, 0.76) }}>
               {registrationCopy.doneMessage}
             </p>
             {showCompletionCta && (
@@ -1787,7 +1800,7 @@ export default function LivePage({ params }: { params: Promise<{ slug: string }>
               onClick={confirmCompletion}
               className={`${showCompletionCta ? "mt-2 bg-transparent" : "mt-6"} inline-flex h-11 w-full items-center justify-center rounded-xl px-6 text-sm font-bold`}
               style={showCompletionCta
-                ? { color: soft(70) }
+                ? { color: webinarTextOn(surface, text, 0.76) }
                 : { background: accent, color: accentText }}
             >
               {showCompletionCta ? registrationCopy.close : registrationCopy.confirm}

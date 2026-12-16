@@ -12,7 +12,7 @@ import { ArrowRight, BarChart3, Bell, ClipboardCheck, ExternalLink, Megaphone, M
 import SurveyForm, { SURVEY_FORM_CSS, clearSurveyDraft } from "./SurveyForm";
 import ViewerModal, { viewerOverlayBottom } from "./ViewerModal";
 import type { SurveyAnswers, SurveyQuestion } from "@/lib/webinar-survey";
-import { onAccentColor } from "@/lib/color";
+import { webinarAccentText, webinarTextOn } from "@/lib/color";
 
 export interface LivePopup {
   id: string;
@@ -172,10 +172,12 @@ export default function LivePushLayer({
   const surveyFetchRef = useRef<string | null>(null); // 문항 로드 중/완료된 키 — 폴마다 재요청 방지
   const openedTallyRef = useRef<Set<string>>(new Set());
   const accent = accentColor || "#6d28d9";
-  const onAccent = accentText ?? onAccentColor(accent);
+  const onAccent = webinarAccentText(accent, accentText);
   // 팝업/투표 카드도 테마(표면·텍스트)를 따르게 — 없으면 기존 다크 폴백
   const surface = surfaceColor || "#1a1a1f";
-  const text = textColor || "#ffffff";
+  const text = webinarTextOn(surface, textColor || "#ffffff");
+  const accentInk = webinarTextOn(surface, accent);
+  const muted = (pct: number) => webinarTextOn(surface, text, pct / 100);
   const soft = (pct: number) => `color-mix(in srgb, ${text} ${pct}%, transparent)`;
 
   // 팝업 — 닫음(dismissible + updatedAt 키) 기억을 반영. 수정/재ON 시 updatedAt 이 바뀌어 다시 노출.
@@ -408,9 +410,9 @@ export default function LivePushLayer({
           className="flex min-h-12 w-full items-center gap-2.5 rounded-2xl p-3 text-left shadow-md motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 sm:w-80"
           style={{ background: surface, color: text }}
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accent }}><ClipboardCheck className="h-4 w-4" /></span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accentInk }}><ClipboardCheck className="h-4 w-4" /></span>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{incomingSurvey.title}</span>
-          <span className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold" style={{ background: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accent }}>
+          <span className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold" style={{ background: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accentInk }}>
             설문 참여하기 <ArrowRight className="h-3.5 w-3.5" />
           </span>
         </button>
@@ -423,44 +425,44 @@ export default function LivePushLayer({
           style={{ background: surface, color: text, border: `1px solid ${soft(14)}` }}
         >
           <div className="flex items-center gap-2 border-b px-4 py-3" style={{ borderColor: soft(12) }}>
-            <Bell className="h-4 w-4" style={{ color: accent }} />
+            <Bell className="h-4 w-4" style={{ color: accentInk }} />
             <h2 className="text-sm font-bold">라이브 알림</h2>
-            <span className="ml-auto text-[11px]" style={{ color: soft(55) }}>{interactionCount}개</span>
-            <button type="button" onClick={() => setInboxOpen(false)} aria-label="라이브 알림 닫기" className="grid h-7 w-7 place-items-center rounded-lg transition-colors hover:bg-white/10" style={{ color: soft(55) }}><X className="h-4 w-4" /></button>
+            <span className="ml-auto text-[11px]" style={{ color: muted(55) }}>{interactionCount}개</span>
+            <button type="button" onClick={() => setInboxOpen(false)} aria-label="라이브 알림 닫기" className="grid h-7 w-7 place-items-center rounded-lg transition-colors hover:bg-white/10" style={{ color: muted(55) }}><X className="h-4 w-4" /></button>
           </div>
           <div className="max-h-[min(60vh,420px)] space-y-1 overflow-y-auto p-2">
             {announcements.map((announcement) => (
               <div key={`announcement-${announcement.id}`} className="rounded-xl px-3 py-2.5" style={{ background: soft(5) }}>
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold" style={{ color: accent }}><Megaphone className="h-3.5 w-3.5" />공지</div>
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed" style={{ color: soft(84) }}>{announcement.message}</p>
+                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold" style={{ color: accentInk }}><Megaphone className="h-3.5 w-3.5" />공지</div>
+                <p className="whitespace-pre-wrap text-[13px] leading-relaxed" style={{ color: muted(84) }}>{announcement.message}</p>
               </div>
             ))}
             {incomingPoll && (
               <button type="button" onClick={() => reopenPoll(incomingPoll)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accent }}><BarChart3 className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accent }}>실시간 투표</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingPoll.question}</span></span>
-                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: soft(45) }} />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accentInk }}><BarChart3 className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accentInk }}>실시간 투표</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingPoll.question}</span></span>
+                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: muted(45) }} />
               </button>
             )}
             {incomingSurvey && !surveyCompleted && (
               <button type="button" onClick={() => reopenSurvey(incomingSurvey)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accent }}><ClipboardCheck className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accent }}>만족도 설문</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingSurvey.title}</span><span className="mt-0.5 block text-[11px]" style={{ color: soft(58) }}>더 나은 웨비나를 위해 의견을 들려주세요.</span></span>
-                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: soft(45) }} />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accentInk }}><ClipboardCheck className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accentInk }}>만족도 설문</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingSurvey.title}</span><span className="mt-0.5 block text-[11px]" style={{ color: muted(58) }}>더 나은 웨비나를 위해 의견을 들려주세요.</span></span>
+                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: muted(45) }} />
               </button>
             )}
             {incomingPopup && (
               <button type="button" onClick={() => reopenPopup(incomingPopup)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accent }}><MessageSquarePlus className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accent }}>팝업</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingPopup.title}</span></span>
-                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: soft(45) }} />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accentInk }}><MessageSquarePlus className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accentInk }}>팝업</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingPopup.title}</span></span>
+                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: muted(45) }} />
               </button>
             )}
             {incomingTally && (
               <button type="button" onClick={() => reopenTally(incomingTally)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accent }}><Bell className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accent }}>외부 설문</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingTally.title}</span></span>
-                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: soft(45) }} />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${accent} 18%, transparent)`, color: accentInk }}><Bell className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold" style={{ color: accentInk }}>외부 설문</span><span className="mt-0.5 block truncate text-[13px] font-medium">{incomingTally.title}</span></span>
+                <ExternalLink className="h-4 w-4 shrink-0" style={{ color: muted(45) }} />
               </button>
             )}
           </div>
@@ -496,7 +498,7 @@ export default function LivePushLayer({
         >
             <div className="absolute inset-x-[18%] top-0 z-10 h-0.5 rounded-full" style={{ background: `linear-gradient(90deg, transparent, ${accent}, transparent)` }} />
             <h2 className="mb-2 pr-9 text-lg font-bold leading-snug">{popup.title}</h2>
-            {popup.message && <p className="mb-5 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: soft(68) }}>{popup.message}</p>}
+            {popup.message && <p className="mb-5 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: muted(68) }}>{popup.message}</p>}
             <div className="space-y-2">
               {popup.buttonLabel && (primaryIsTally ? (
                 <button
@@ -532,7 +534,7 @@ export default function LivePushLayer({
               )}
             </div>
             {popup.dismissible !== false && (
-              <p className="mt-3 text-center text-[11px]" style={{ color: soft(42) }}>닫으면 이 팝업은 다시 표시되지 않아요.</p>
+              <p className="mt-3 text-center text-[11px]" style={{ color: muted(42) }}>닫으면 이 팝업은 다시 표시되지 않아요.</p>
             )}
         </ViewerModal>
       )}
@@ -548,24 +550,24 @@ export default function LivePushLayer({
                   <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full" style={{ background: "color-mix(in srgb,#12B76A 14%,transparent)", color: "#12B76A" }}>✓</div>
                   <p className="text-lg font-bold">{activeSurvey.doneTitle?.trim() || "소중한 의견 감사합니다"}</p>
                   {activeSurvey.doneDescription?.trim() && (
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: soft(60) }}>{activeSurvey.doneDescription}</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: muted(60) }}>{activeSurvey.doneDescription}</p>
                   )}
                 </div>
               ) : (
                 <>
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold" style={{ color: accent }}>
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold" style={{ color: accentInk }}>
                     <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
                     실시간 설문
                   </div>
                   <h2 className="mb-1 pr-9 text-lg font-bold leading-snug">{activeSurvey.title}</h2>
                   {activeSurvey.description && (
-                    <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: soft(65) }}>{activeSurvey.description}</p>
+                    <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: muted(65) }}>{activeSurvey.description}</p>
                   )}
                   <div className="pt-2">
                     <SurveyForm key={surveyDraftKey(activeSurvey)} questions={activeSurvey.questions} submitting={surveySubmitting} onSubmit={submitSurvey} storageKey={surveyDraftKey(activeSurvey)} />
                   </div>
                   {surveyError && <p className="mt-3 text-[13px] text-red-400" role="alert">{surveyError}</p>}
-              <p className="mt-3 text-center text-[11px]" style={{ color: soft(56) }}>닫은 뒤에도 설문을 다시 열 수 있어요.</p>
+              <p className="mt-3 text-center text-[11px]" style={{ color: muted(56) }}>닫은 뒤에도 설문을 다시 열 수 있어요.</p>
             </>
           )}
         </ViewerModal>
@@ -581,11 +583,11 @@ export default function LivePushLayer({
             onClick={dismissPoll}
             aria-label="투표 닫기"
             className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
-            style={{ color: soft(50) }}
+            style={{ color: muted(50) }}
           >
             ×
           </button>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: accent }}>
+          <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: accentInk }}>
             <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
             실시간 투표
           </div>
@@ -605,14 +607,14 @@ export default function LivePushLayer({
                   <span className="absolute inset-y-0 left-0 transition-all duration-500" style={{ width: voted ? `${pct}%` : 0, background: `color-mix(in srgb, ${accent} 26%, transparent)` }} />
                   <span className="relative flex items-center justify-between gap-2">
                     <span className="truncate">{o.label}</span>
-                    {voted && <span className="tabular-nums" style={{ color: soft(65) }}>{pct}%</span>}
+                    {voted && <span className="tabular-nums" style={{ color: muted(65) }}>{pct}%</span>}
                   </span>
                 </button>
               );
             })}
           </div>
           {pollError && <p className="mt-2 text-[13px] text-red-400" role="alert">{pollError}</p>}
-          <p className="mt-2 text-[11px]" style={{ color: soft(45) }}>{voted ? "참여해주셔서 감사합니다" : "탭해서 투표에 참여하세요"}</p>
+          <p className="mt-2 text-[11px]" style={{ color: muted(45) }}>{voted ? "참여해주셔서 감사합니다" : "탭해서 투표에 참여하세요"}</p>
         </div>
       )}
 

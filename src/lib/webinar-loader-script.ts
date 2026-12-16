@@ -309,7 +309,9 @@ ${ON_ACCENT_JS}  function theme() {
       onAccent: /^#[a-f0-9]{6}$/i.test(CFG && CFG.resolvedAccentText || "") ? CFG.resolvedAccentText : publicFormOnAccent(accent),
       radius: t.borderRadius || "12px",
       radiusScale: (function () { var m = /^(\\d+(?:\\.\\d+)?)(?:px)?$/.exec(String(t.borderRadius || "").trim()); return m ? Number(m[1]) / 16 : 1; })(),
-      text: t.textColor || "#111",
+      text: (CFG && CFG.resolvedFormText) || t.textColor || "#111",
+      muted: (CFG && CFG.resolvedFormMuted) || t.textColor || "#111",
+      accentInk: (CFG && CFG.resolvedFormAccent) || t.textColor || "#111",
       surface: t.surfaceColor || "#ffffff"
     };
   }
@@ -326,7 +328,7 @@ ${ON_ACCENT_JS}  function theme() {
   function buildCss() {
     var t = theme();
     return [
-      ".mw-reset { --mw-accent:" + t.accent + "; --mw-on-accent:" + t.onAccent + "; --mw-radius:" + t.radius + "; --mw-r-scale:" + t.radiusScale + "; --mw-text:" + t.text + "; --mw-surface:" + t.surface + "; }",
+      ".mw-reset { --mw-accent:" + t.accent + "; --mw-on-accent:" + t.onAccent + "; --mw-radius:" + t.radius + "; --mw-r-scale:" + t.radiusScale + "; --mw-text:" + t.text + "; --mw-muted:" + t.muted + "; --mw-accent-ink:" + t.accentInk + "; --mw-surface:" + t.surface + "; }",
       ".mw-reset, .mw-reset * { box-sizing: border-box; margin: 0; }",
       ".mw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 28px; border: 0; border-radius: " + t.radius + "; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer; text-decoration: none !important; white-space: nowrap; transition: transform .18s ease, opacity .18s ease, box-shadow .18s ease; }",
       ".mw-btn:hover { transform: translateY(-1px); }",
@@ -366,12 +368,12 @@ ${ON_ACCENT_JS}  function theme() {
          체크·제목·확인은 고정한다(시청자 모달 ViewerModal 과 같은 규칙).
          dvh: 모바일 주소창이 접히면 vh 는 실제보다 커서 아래가 잘린다. */
       ".mw-done-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 380px; max-height: calc(100dvh - 32px); padding: 32px 26px 26px; border-radius: " + (16 * t.radiusScale) + "px; background: var(--mw-surface); color: var(--mw-text); box-shadow: 0 24px 64px rgba(0,0,0,0.28); text-align: center; }",
-      ".mw-done-mark { flex: none; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb,var(--mw-accent) 14%,var(--mw-surface)); color: var(--mw-accent); font-size: 26px; line-height: 1; }",
+      ".mw-done-mark { flex: none; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb,var(--mw-accent) 14%,var(--mw-surface)); color: var(--mw-accent-ink); font-size: 26px; line-height: 1; }",
       ".mw-done-title { flex: none; margin: 0 0 8px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }",
-      ".mw-done-desc { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; margin: 0; font-size: 13.5px; line-height: 1.65; color: color-mix(in srgb,var(--mw-text) 68%,transparent); white-space: pre-line; word-break: keep-all; }",
+      ".mw-done-desc { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--mw-muted); white-space: pre-line; word-break: keep-all; }",
       ".mw-done-btn { flex: none; margin-top: 22px; width: 100%; height: 46px; border: 0; border-radius: " + (11 * t.radiusScale) + "px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--mw-on-accent); cursor: pointer; }",
       ".mw-done-cta { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }",
-      ".mw-done-close { flex: none; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: " + (11 * t.radiusScale) + "px; background: transparent; color: color-mix(in srgb,var(--mw-text) 68%,transparent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }",
+      ".mw-done-close { flex: none; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: " + (11 * t.radiusScale) + "px; background: transparent; color: var(--mw-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }",
       ".mw-done-close:focus-visible { outline: 2px solid " + t.accent + "; outline-offset: 2px; }",
       // 캘린더 추가는 모바일에서만 — PC 는 네이티브 캘린더 연동이 없어 실효가 낮고 배너만 붐빈다.
       "@media (min-width: 601px) { .mw-banner .mw-btn-cal { display: none !important; } }",

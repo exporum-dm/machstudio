@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { contrastRatio, mixHexColors } from "@/lib/color";
 import LivePage from "../live/page";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -358,7 +359,8 @@ describe("입장 화면 사전등록 폼", () => {
     const mark = view.querySelector<HTMLElement>(".mw-done-mark")!;
     expect(cta.style.background).toBe("rgb(255, 224, 102)");
     expect(cta.style.color).toBe("rgb(26, 26, 31)");
-    expect(mark.style.color).toBe("rgb(255, 224, 102)");
+    const markInk = "#" + mark.style.color.match(/\d+/g)!.map((channel) => Number(channel).toString(16).padStart(2, "0")).join("");
+    expect(contrastRatio(markInk, mixHexColors("#ffe066", webinar.theme.surfaceColor, 0.14))).toBeGreaterThanOrEqual(4.5);
     expect(mark.style.background).toContain("color-mix");
   });
 
