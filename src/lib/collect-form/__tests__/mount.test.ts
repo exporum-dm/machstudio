@@ -813,6 +813,26 @@ describe("제출", () => {
     expect(withErr).toEqual([[1, "This email is already registered."]]);
   });
 
+  it("휴대폰 중복 확인은 국가를 함께 보내고 해당 입력란 아래에 표시한다", async () => {
+    const config = normalizeCollectForm({
+      fields: [{ id: "f1", key: "mobile", label: { en: "Mobile phone" }, type: "tel", required: true, enabled: true }],
+      validation: { defaultCountry: "KR", onDuplicate: "block" },
+    });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ exists: true }), { status: 200 }),
+    );
+    mount({ config, preview: false });
+    fill('input[type="tel"]', "010-1234-5678");
+
+    await vi.waitFor(() => expect(host.querySelector(".msf-err")?.textContent).toBe("This phone number is already registered."), { timeout: 1500 });
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/check"), expect.objectContaining({
+      body: JSON.stringify({ phone: "01012345678", country: "KR" }),
+    }));
+    expect(submitBtn().disabled).toBe(true);
+    fill('input[type="tel"]', "");
+    expect(submitBtn().disabled).toBe(false);
+  });
+
   /**
    * 서버가 준 시각을 **단조 시계**로 이어간다(§17). 기기 벽시계를 기준으로 오프셋을 잡으면
    * 시계가 앞선 기기에서 보정이 통째로 버려져, 서버는 접수 중인데 화면만 마감이 된다.

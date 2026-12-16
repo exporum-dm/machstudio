@@ -1,17 +1,18 @@
 /**
- * 실시간 중복 확인 (설계 §6.2) — 이메일 하나가 이미 등록됐는지만 답한다.
+ * 실시간 중복 확인 (설계 §6.2) — 이메일 또는 전화번호의 등록 여부만 답한다.
  *
  * **boolean 하나만 돌려준다.** 이름·등록일 같은 걸 함께 주면 이 엔드포인트가 남의 등록
  * 정보를 캐는 창구가 된다. 제출 라우트의 409 가 이미 같은 사실을 노출하므로 새로운 정보
  * 유출은 없지만, **열거(enumeration) 남용**은 막아야 해서 레이트리밋을 건다.
  *
  * 이건 안내이지 방어선이 아니다 — 조회와 INSERT 사이에 다른 제출이 끼어들 수 있다.
- * 실제 차단은 (sourceId, emailNormalized) 부분 유니크 인덱스가 한다.
+ * 제출 시 이메일은 부분 유니크 인덱스로, 전화번호는 트랜잭션 잠금으로 보호한다.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimitAsync } from "@/lib/ratelimit";
 import { isValidCollectEmail, normalizeEmail } from "@/lib/collect-submit";
+import { toE164 } from "@/lib/collect-phone";
 
 const PREFLIGHT_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -81,17 +82,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
   }
 
-  let body: { email?: unknown };
+  let body: { email?: unknown; phone?: unknown; country?: unknown } | null;
   try {
-    body = (await request.json()) as { email?: unknown };
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "잘못된 요청" }, { status: 400, headers: PREFLIGHT_HEADERS });
   }
 
-  const email = normalizeEmail(body.email);
+  const email = normalizeEmail(body?.email);
+  const contact = email && isValidCollectEmail(email)
+    ? { emailNormalized: email }
+    : typeof body?.phone === "string" && body.phone.length <= 64
+      ? { phoneE164: toE164(body.phone, typeof body.country === "string" ? body.country : "") }
+      : null;
   // 형식이 아니면 **소스를 조회하기도 전에** 끊는다 — 무효한 값으로 DB 를 두드리게 두면
   // 그게 곧 남용 경로다.
-  if (!email || !isValidCollectEmail(email)) {
+  if (!contact || ("phoneE164" in contact && !contact.phoneE164)) {
     return NextResponse.json({ exists: false }, { headers: PREFLIGHT_HEADERS });
   }
 
@@ -118,7 +124,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const found = await prisma.collectRecord.findFirst({
-    where: { sourceId: source.id, emailNormalized: email },
+    where: { sourceId: source.id, ...contact },
     select: { id: true },
   });
 

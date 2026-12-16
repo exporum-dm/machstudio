@@ -347,8 +347,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
    * 어느 항목에서 났는지 함께 들고 있어야 **재렌더 뒤에도 안내가 남는다.** 예전에는
    * 상태만 남고 문구가 사라져 "이유 없이 잠긴 버튼" 이 됐다.
    */
-  let duplicate = false;
-  let duplicateKey: string | null = null;
+  const duplicateKeys = new Map<"email" | "phone", string>();
   /**
    * 서버가 403 으로 확정해 준 접수 상태. **로컬 config 판정을 이긴다.**
    *
@@ -374,10 +373,11 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   let donePendingApproval = false;
   let banner: { tone: "warn" | "ok"; text: string } | null = null;
   let startedTracked = false;
-  let dupTimer: ReturnType<typeof setTimeout> | null = null;
+  const dupTimers = new Map<"email" | "phone", ReturnType<typeof setTimeout>>();
+  const dupCheckKeys = new Map<"email" | "phone", string>();
   /** 완료 페이지 이동 타이머 — destroy() 때 반드시 끈다(빌더 옆칸은 재마운트가 잦다). */
   let redirectTimer: ReturnType<typeof setTimeout> | null = null;
-  let dupSeq = 0;
+  const dupSeq = new Map<"email" | "phone", number>();
   let destroyed = false;
 
   if (opts.forceType) {
@@ -430,11 +430,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       delete phoneCountries[field.key];
       clearIssue(field.key);
       if (field.key === EDUCATION_VISIT_PURPOSE) delete values[EDUCATION_VISIT_PURPOSE_OTHER];
-      if (field.type === "email") {
-        if (dupTimer) clearTimeout(dupTimer);
-        dupSeq++;
-        duplicate = false;
-        duplicateKey = null;
+      if (field.type === "email" || field.type === "tel") {
+        clearDuplicateCheck(field.type === "email" ? "email" : "phone");
       }
     }
   }
@@ -554,14 +551,14 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     );
 
     const issue = issueFor(f.key);
-    const dupHere = duplicate && duplicateKey === f.key;
+    const dupHere = duplicateKeys.get(f.type === "tel" ? "phone" : "email") === f.key;
     const errId = `${inputId}-err`;
     /**
      * role="alert" — 오류가 **소리로도** 전달돼야 한다. 빨간 글씨만으로는 스크린리더
      * 사용자가 "왜 제출이 안 되지" 를 알 수 없다(AGENTS.md 접근성 기본).
      */
     const err = h("div", { class: "msf-err", id: errId, role: "alert" },
-      issue ? ISSUE_COPY[issue.code] : dupHere ? COPY.duplicate : "");
+      issue ? ISSUE_COPY[issue.code] : dupHere ? (f.type === "tel" ? COPY.duplicatePhone : COPY.duplicate) : "");
     const invalid = issue || dupHere ? "true" : "false";
 
     const options = f.options.map((o) => t(o)).filter(Boolean);
@@ -953,6 +950,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           clearIssue(f.key);
           err.textContent = "";
           markStarted();
+          scheduleDuplicateCheck("phone", f.key, err);
           updateSubmitState();
         });
       } else if (f.type === "number") {
@@ -978,7 +976,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           clearIssue(f.key);
           err.textContent = "";
           markStarted();
-          if (f.type === "email") scheduleDuplicateCheck(f.key, input.value, err);
+          if (f.type === "email") scheduleDuplicateCheck("email", f.key, err);
           updateSubmitState();
         });
       }
@@ -1027,9 +1025,9 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         phoneCountries[f.key] = sel.value;
         sel.addEventListener("change", () => {
           phoneCountries[f.key] = sel.value;
-          // 국가를 바꾼 건 "이 번호를 다시 봐 달라" 는 뜻이다 — 옛 오류를 남겨 두지 않는다.
           clearIssue(f.key);
           err.textContent = "";
+          scheduleDuplicateCheck("phone", f.key, err);
           updateSubmitState();
         });
         wrap.appendChild(h("div", { class: "msf-tel" }, sel, input));
@@ -1097,52 +1095,59 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   }
 
   // ── 실시간 중복 확인(§6.2) ──────────────────────────────────────────
-  /**
-   * 유효한 이메일이 된 뒤 600ms 조용하면 조회한다. 조회는 **읽기 전용이라 미리보기에서도 돈다**
-   * (설계 §16.1 표: 중복 확인 조회는 허용).
-   *
-   * 타이핑하는 순간 잠금을 먼저 푼다 — 고치는 중에 버튼이 잠겨 있으면 고장으로 보인다.
-   * 그래서 이건 **안내이지 방어선이 아니다.** 진짜 방어선은 서버의 409 다(DB 유니크).
-   */
-  function scheduleDuplicateCheck(fieldKey: string, raw: string, errSlot: HTMLElement): void {
-    if (dupTimer) clearTimeout(dupTimer);
-    const mySeq = ++dupSeq;
-    if (duplicate) { duplicate = false; duplicateKey = null; updateSubmitState(); }
-    const value = raw.trim().toLowerCase();
-    if (!isValidCollectEmail(value)) return;
-    if (config.validation.onDuplicate !== "block") return;
+  function clearDuplicateCheck(kind: "email" | "phone"): number {
+    clearTimeout(dupTimers.get(kind));
+    dupCheckKeys.delete(kind);
+    const seq = (dupSeq.get(kind) ?? 0) + 1;
+    dupSeq.set(kind, seq);
+    duplicateKeys.delete(kind);
+    return seq;
+  }
 
-    dupTimer = setTimeout(() => {
+  function scheduleDuplicateCheck(kind: "email" | "phone", fieldKey: string, errSlot: HTMLElement): void {
+    // 정규화 컬럼은 유형마다 하나이므로 서버처럼 값이 채워진 첫 항목만 확인한다.
+    const primary = visibleFields(config, values).find((field) =>
+      field.type === (kind === "phone" ? "tel" : "email") && str(values[field.key]).trim() !== "",
+    );
+    const previousDuplicate = duplicateKeys.get(kind);
+    if (primary && primary.key !== fieldKey && dupCheckKeys.get(kind) !== fieldKey && previousDuplicate !== fieldKey) return;
+    const seq = clearDuplicateCheck(kind);
+    if (previousDuplicate && !issueFor(previousDuplicate)) {
+      const id = `msf-${opts.sourceId}-${previousDuplicate}`;
+      const previousError = document.getElementById(`${id}-err`);
+      if (previousError) previousError.textContent = "";
+      document.getElementById(id)?.setAttribute("aria-invalid", "false");
+    }
+    if (primary?.key !== fieldKey || (kind === "email" && config.validation.onDuplicate !== "block")) return;
+
+    const value = str(values[fieldKey]).trim();
+    if (kind === "email" ? !isValidCollectEmail(value) : value.replace(/\D/g, "").length < 6) return;
+    const body = kind === "email"
+      ? { email: value.toLowerCase() }
+      : { phone: value, country: phoneCountries[fieldKey] ?? config.validation.defaultCountry };
+    dupCheckKeys.set(kind, fieldKey);
+    dupTimers.set(kind, setTimeout(() => {
       fetch(`${opts.origin}/api/collect/${encodeURIComponent(opts.sourceId)}/check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "omit",
-        body: JSON.stringify({ email: value }),
+        body: JSON.stringify(body),
       })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { exists?: boolean } | null) => {
-          if (destroyed || mySeq !== dupSeq) return;
-          duplicate = Boolean(d && d.exists);
-          duplicateKey = duplicate ? fieldKey : null;
-          if (duplicate) {
-            /**
-             * **재렌더로 사라지지 않게 다시 그린다.**
-             *
-             * 여기 잡아 둔 `errSlot` 은 조회를 쏠 당시의 DOM 노드다. 조회가 도는 600ms+RTT
-             * 사이에 분기 select 를 건드리면 항목이 다시 그려져 그 노드가 화면에서 빠지고,
-             * 그러면 **제출 버튼만 회색으로 잠긴 채 이유가 안 보인다.** 어느 칸을 고쳐야
-             * 할지 모르니 등록을 포기한다. 상태(duplicate/duplicateKey)는 이미 세웠으므로
-             * renderFields() 가 새 노드에 같은 안내를 붙인다(409 경로가 쓰는 방식과 같다).
-             */
-            errSlot.textContent = COPY.duplicate;
-            if (!errSlot.isConnected) renderFields();
-            track(preview, "ms_form_duplicate");
+        .then((response) => response.ok ? response.json() : null)
+        .then((data: { exists?: boolean } | null) => {
+          if (destroyed || seq !== dupSeq.get(kind) || !data?.exists) return;
+          duplicateKeys.set(kind, fieldKey);
+          if (errSlot.isConnected) {
+            errSlot.textContent = kind === "phone" ? COPY.duplicatePhone : COPY.duplicate;
+            document.getElementById(`msf-${opts.sourceId}-${fieldKey}`)?.setAttribute("aria-invalid", "true");
+          } else {
+            renderFields();
           }
+          track(preview, "ms_form_duplicate");
           updateSubmitState();
         })
-        // 조회 실패는 통과시킨다(fail-open) — 네트워크가 잠깐 흔들렸다고 등록을 막을 수는 없다.
-        .catch(() => {});
-    }, 600);
+        .catch(() => {}); // 조회 오류는 서버 제출 검증에서 처리한다.
+    }, 600));
   }
 
   // ── 동의 ────────────────────────────────────────────────────────────
@@ -1216,7 +1221,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   bannerEl.style.display = "none";
 
   function updateSubmitState(): void {
-    submitBtn.disabled = submitting || duplicate;
+    submitBtn.disabled = submitting || duplicateKeys.size > 0;
     root.querySelectorAll<HTMLButtonElement>(".msf-type-tab").forEach(tab => { tab.disabled = submitting; });
     submitBtn.textContent = submitting ? COPY.submitting : t(config.submitLabel) || COPY.submit;
   }
@@ -1269,7 +1274,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
   }
 
   async function submit(): Promise<void> {
-    if (submitting || duplicate) return;
+    if (submitting || duplicateKeys.size > 0) return;
     hideBanner();
 
     // canonicalBranchValue 로 로케일 라벨을 group.value 로 접는다 — 분석 이벤트가 언어별로
@@ -1406,7 +1411,6 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         return;
       }
       if (res.status === 409) {
-        duplicate = true;
         // 서버가 알려 준 항목에 인라인으로 붙인다 — 배너만 띄우면 어느 칸을 고쳐야 할지 모른다.
         /**
          * 서버가 **판정에 쓴 항목의 key** 를 그대로 쓴다.
@@ -1416,14 +1420,13 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
          * 이메일 항목이 둘인 폼(본인/회사 대표)에서 위칸을 비우면, 안내가 방금 채운
          * 아래칸이 아니라 **빈 위칸** 밑에 붙어 멀쩡한 칸을 고치게 만든다.
          */
-        duplicateKey = typeof data?.duplicateKey === "string" && data.duplicateKey
-          ? data.duplicateKey
-          : data?.duplicateField === "email"
-            ? (visibleFields(config, values).find((x) => x.type === "email")?.key ?? null)
-            : null;
+        const kind = data?.duplicateField === "phone" ? "phone" : "email";
+        const key = data?.duplicateKey || visibleFields(config, values).find((field) => field.type === (kind === "phone" ? "tel" : "email"))?.key;
+        clearDuplicateCheck(kind);
+        if (key) duplicateKeys.set(kind, key);
         renderFields();
         track(preview, "ms_form_duplicate");
-        showBanner("warn", COPY.duplicate);
+        showBanner("warn", kind === "phone" ? COPY.duplicatePhone : COPY.duplicate);
       } else if (res.status === 403 && data?.status) {
         /**
          * 마감(또는 오픈 전)이 **서버에서 확정됐다.**
@@ -1856,7 +1859,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       // 열려 있던 전문 팝업도 닫는다 — 빌린 자리를 반납해야 포털 호스트가 정리된다.
       // (문서 경로에서도 마찬가지다: 예전에는 폼이 사라져도 팝업이 body 에 남았다.)
       closeTerms?.();
-      if (dupTimer) clearTimeout(dupTimer);
+      for (const timer of dupTimers.values()) clearTimeout(timer);
       if (boundaryTimer) clearTimeout(boundaryTimer);
       // 이동 예약을 안 끄면 빌더 옆칸을 다시 마운트한 뒤에도 1초 뒤 화면이 넘어간다.
       if (redirectTimer) clearTimeout(redirectTimer);
