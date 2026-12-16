@@ -12,9 +12,9 @@ import { useWorkspace } from "@/contexts/workspace";
 import Link from "next/link";
 import ProjectMembersModal from "@/components/settings/ProjectMembersModal";
 import ActiveToggle from "@/app/(app)/collect/_components/ActiveToggle";
-import { PageHeader } from "@/components/ui/page-layout";
+import { PageHeader, CreatePanel, NewButton } from "@/components/ui/page-layout";
 import { InlineError } from "@/components/ui/inline-error";
-import { FINISH, R, SELECTED, Field, FieldSelect } from "@/components/ui/primitives";
+import { FINISH, R, SELECTED, Field, FieldSelect, btnCls } from "@/components/ui/primitives";
 
 interface CollectSource {
   id: string;
@@ -193,17 +193,15 @@ export default function CollectPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <PageHeader title="등록" context={currentProject.name} description="신청·접수·문의 폼을 만들거나 기존 사이트의 폼을 연결해 응답을 관리합니다." />
-        <div className="flex items-center gap-2 flex-wrap">
+      <PageHeader title="등록" context={currentProject.name} description="신청·접수·문의 폼을 만들거나 기존 사이트의 폼을 연결해 응답을 관리합니다." actions={<>
           <button
             onClick={() => setShowMembers(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+            className={btnCls("ghost")}
             aria-label="프로젝트 권한"
           >
             <UserPlus className="w-3.5 h-3.5" />프로젝트 권한
           </button>
-          <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer">
+          <label className={btnCls("ghost", "cursor-pointer")}>
             <Upload className="w-3.5 h-3.5" />백업 복구
             <input
               type="file"
@@ -234,16 +232,8 @@ export default function CollectPage() {
             />
           </label>
           {restoring && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            폼 만들기
-          </motion.button>
-        </div>
-      </div>
+          <NewButton label="새 등록 폼" onClick={() => setShowCreate(true)} />
+      </>} />
 
       {showMembers && workspace && currentProject && (
         <ProjectMembersModal
@@ -257,13 +247,7 @@ export default function CollectPage() {
       {/* 생성 폼 */}
       <AnimatePresence>
         {showCreate && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="p-5 rounded-2xl border border-violet-400/30 bg-violet-500/5"
-          >
-            <h3 className="text-sm font-semibold mb-4">새 등록 폼</h3>
+          <CreatePanel title="새 등록 폼">
             <div className="space-y-3">
               {/*
                 방식 선택이 맨 위인 이유: 뒤 입력칸이 방식에 따라 달라진다(연동형만 사이트 URL 을 쓴다).
@@ -340,29 +324,30 @@ export default function CollectPage() {
                   />
                 </div>
               )}
-              <div className="flex gap-2 pt-1">
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => { setShowCreate(false); setForm({ name: "", description: "", siteUrl: "", mode: "builder" as "capture" | "builder" | "domestic" }); }}
+                  className={btnCls("ghost")}
+                >
+                  취소
+                </button>
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={handleCreate}
                   disabled={!form.name.trim() || isCreating}
-                  className="px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40"
+                  className={btnCls("key")}
                 >
-                  {isCreating ? "생성 중..." : "생성"}
+                  {isCreating ? "만드는 중..." : "만들기"}
                 </motion.button>
-                <button
-                  onClick={() => { setShowCreate(false); setForm({ name: "", description: "", siteUrl: "", mode: "builder" as "capture" | "builder" | "domestic" }); }}
-                  className="px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
-                >
-                  취소
-                </button>
               </div>
             </div>
-          </motion.div>
+          </CreatePanel>
         )}
       </AnimatePresence>
 
       {loadedScope === scope && sources.length > 0 && !loadError && <div className="flex flex-wrap items-center gap-3">
-        <label className="relative min-w-48 flex-1"><span className="sr-only">등록 폼 검색</span><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Field value={query} onChange={e => setQuery(e.target.value)} placeholder="이름·설명·주소로 검색" className="pl-9" /></label>
+        <label className="relative min-w-48 flex-1"><span className="sr-only">등록 폼 검색</span><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Field type="search" data-list-search aria-keyshortcuts="/" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }} placeholder="이름·설명·주소로 검색" className="pl-9" /></label>
         <FieldSelect aria-label="등록 폼 상태" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-auto"><option value="all">모든 상태</option><option value="active">활성</option><option value="inactive">비활성</option></FieldSelect>
         <span className="text-xs tabular-nums text-muted-foreground">{shownSources.length}개 / 전체 {sources.length}개</span>
       </div>}
@@ -379,10 +364,10 @@ export default function CollectPage() {
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors"
+            className={btnCls("key")}
           >
             <Plus className="w-4 h-4" />
-            폼 만들기
+            새 등록 폼
           </motion.button>
         </div>
       ) : shownSources.length === 0 ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">조건에 맞는 등록 폼이 없어요.</p><button type="button" onClick={() => { setQuery(""); setStatusFilter("all"); }} className="mt-3 rounded-lg px-3 py-2 text-sm hover:bg-secondary">검색·필터 초기화</button></div> : (
@@ -494,7 +479,7 @@ export default function CollectPage() {
             <button
               onClick={() => void handleDuplicate()}
               disabled={duplicating}
-              className="flex items-center gap-1.5 rounded-xl bg-violet-500 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+              className={btnCls("key", "", "sm")}
             >
               {duplicating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               복제하기
@@ -544,7 +529,7 @@ export default function CollectPage() {
                 </button>
                 <button
                   onClick={() => setDeleteId(null)}
-                  className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "flex-1")}
                 >
                   취소
                 </button>

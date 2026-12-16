@@ -6,6 +6,7 @@ import { X, Loader2, Users, Trash2, Plus } from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface Member {
@@ -214,7 +215,7 @@ export default function ProjectMembersModal({ projectId, projectName, workspaceI
                   whileTap={{ scale: 0.96 }}
                   transition={spring}
                   onClick={handleAdd}
-                  className="px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+                  className={btnCls("key", "", "sm")}
                 >
                   추가
                 </motion.button>

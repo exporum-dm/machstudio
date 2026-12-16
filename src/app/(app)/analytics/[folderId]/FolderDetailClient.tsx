@@ -1,9 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   BarChart3,
   ChevronRight,
   ImageIcon,
@@ -16,7 +14,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { PageTabs } from "@/components/ui/page-layout";
+import { PageTabs, DetailHeader } from "@/components/ui/page-layout";
+import { btnCls } from "@/components/ui/primitives";
 import { useQueryTab } from "@/components/ui/use-query-tab";
 import { toast } from "sonner";
 import AdPerformanceDashboard from "../AdPerformanceDashboard";
@@ -319,41 +318,27 @@ export default function FolderDetailClient({ folderId }: { folderId: string }) {
   return (
     <div>
       <div className="border-b border-border/70 bg-background px-4 pt-5 sm:px-6 lg:px-8">
-        <Link
-          href="/analytics"
-          className="mb-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          광고 성과 폴더
-        </Link>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {folder.name}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {kstDateOnly(folder.reportStart)} –{" "}
-              {kstDateOnly(folder.reportEnd)} · {folder.currency}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {folder.mediaAccounts?.length || 0}개 광고 계정
-            </div>
+        <DetailHeader
+          back={{ href: "/analytics", label: "광고 성과 폴더 목록" }}
+          title={folder.name}
+          meta={<>
+            <span>{kstDateOnly(folder.reportStart)} – {kstDateOnly(folder.reportEnd)} · {folder.currency}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />{folder.mediaAccounts?.length || 0}개 광고 계정</span>
+          </>}
+          actions={
             <button
               onClick={syncAll}
               disabled={syncing || !folder.mediaAccounts?.length}
-              className="flex items-center gap-1.5 rounded-xl bg-violet-500 px-3 py-2 text-xs font-medium text-white shadow-sm disabled:opacity-40"
+              className={btnCls("key")}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
               />
               전체 매체 동기화
             </button>
-          </div>
-        </div>
-        <PageTabs label="광고 성과 보기" value={tab} onChange={setTab} options={tabs} />
+          }
+        />
+        <PageTabs label="광고 성과 보기" value={tab} onChange={setTab} options={tabs} className="mt-3" />
       </div>
 
       {tab === "overview" ? (

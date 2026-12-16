@@ -13,9 +13,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List, Loader2, Plus, Search, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List, Loader2, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, PageTabs } from "@/components/ui/page-layout";
+import { PageHeader, PageTabs, NewButton } from "@/components/ui/page-layout";
 import { Btn, Field, FieldSelect, R } from "@/components/ui/primitives";
 import { InlineError } from "@/components/ui/inline-error";
 import { tabUrl, useQueryTab } from "@/components/ui/use-query-tab";
@@ -299,7 +299,7 @@ export default function ContentCalendarPage() {
         title="콘텐츠 캘린더"
         context={workspace.name}
         description="올릴 콘텐츠를 날짜에 놓고, 보드·목록으로도 봅니다."
-        actions={<Btn tone="key" onClick={() => create({})}><Plus className="h-4 w-4" aria-hidden />새 콘텐츠</Btn>}
+        actions={<NewButton label="새 콘텐츠" onClick={() => create({})} />}
       />
 
       <div className="flex flex-wrap items-center gap-2">

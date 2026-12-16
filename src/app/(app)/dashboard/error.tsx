@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import * as Sentry from "@sentry/nextjs";
 
+import { btnCls } from "@/components/ui/primitives";
 export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     Sentry.captureException(error);
@@ -25,7 +26,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
       </div>
       <button
         onClick={reset}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-600"
+        className={btnCls("key")}
       >
         <RotateCw className="h-3.5 w-3.5" />
         다시 시도

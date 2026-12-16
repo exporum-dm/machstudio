@@ -12,6 +12,7 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEn
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+import { btnCls } from "@/components/ui/primitives";
 interface Member {
   id: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
@@ -74,11 +75,11 @@ function SortablePresetRow({ p, activeField, editingPresetId, editingLabel, edit
         <div className="flex gap-1.5">
           <motion.button whileTap={{ scale: 0.95 }} onClick={onSave}
             disabled={!editingValue.trim() || isSavingPreset}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+            className={btnCls("key", "", "sm")}>
             <Check className="w-3 h-3" />저장
           </motion.button>
           <button onClick={onCancel}
-            className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors">
+            className={btnCls("quiet", "", "sm")}>
             취소
           </button>
         </div>
@@ -570,7 +571,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                               <span className="flex-1 text-sm font-medium">{wsName}</span>
                               {canManage && (
                                 <button onClick={() => { setEditingWsName(wsName); setIsEditingName(true); }}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs hover:bg-secondary transition-colors text-muted-foreground">
+                                  className={btnCls("quiet", "", "sm")}>
                                   <Edit2 className="w-3 h-3" />편집
                                 </button>
                               )}
@@ -654,7 +655,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                               />
                               <motion.button whileTap={{ scale: 0.95 }} onClick={handleInvite}
                                 disabled={!inviteEmail.trim() || isInviting}
-                                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40 shrink-0">
+                                className={btnCls("key", "shrink-0")}>
                                 <Plus className="w-3.5 h-3.5" />{isInviting ? "추가 중..." : "추가"}
                               </motion.button>
                             </div>
@@ -837,7 +838,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                           type="button"
                           onClick={handleSaveLegalProfile}
                           disabled={isSavingLegal}
-                          className="rounded-xl bg-violet-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-600 disabled:opacity-50"
+                          className={btnCls("key")}
                         >
                           {isSavingLegal ? "저장 중…" : "저장"}
                         </button>
@@ -883,7 +884,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                           type="button"
                           onClick={handleSaveTemplates}
                           disabled={isSavingTpl}
-                          className="rounded-xl bg-violet-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-600 disabled:opacity-50"
+                          className={btnCls("key")}
                         >
                           {isSavingTpl ? "저장 중…" : "저장"}
                         </button>
@@ -956,7 +957,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                           </div>
                           <motion.button whileTap={{ scale: 0.95 }} onClick={handleAddPreset}
                             disabled={!newPresetValue.trim() || isAddingPreset}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+                            className={btnCls("key")}>
                             <Plus className="w-3.5 h-3.5" />추가
                           </motion.button>
                         </div>
@@ -1045,10 +1046,10 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                               ))}
                               <div className="flex gap-2 justify-end">
                                 <button onClick={() => { setShowNewTemplate(false); setTForm({ name: "", source: "", medium: "", campaign: "", term: "", content: "" }); }}
-                                  className="px-4 py-2 rounded-xl border border-border text-sm hover:bg-secondary transition-colors">취소</button>
+                                  className={btnCls("quiet")}>취소</button>
                                 <motion.button whileTap={{ scale: 0.95 }} onClick={handleSaveTemplate}
                                   disabled={!tForm.name.trim() || !tForm.source.trim() || !tForm.medium.trim() || !tForm.campaign.trim() || isSavingTemplate}
-                                  className="px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+                                  className={btnCls("key")}>
                                   {isSavingTemplate ? "저장 중..." : "저장"}
                                 </motion.button>
                               </div>

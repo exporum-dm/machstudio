@@ -7,6 +7,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
 
+import { btnCls } from "@/components/ui/primitives";
 interface NotificationData {
   invitationId?: string;
   workspaceId?: string;
@@ -94,12 +95,12 @@ function NotificationItem({ n, onAction }: { n: Notification; onAction: () => vo
               <div className="flex gap-2 mt-3">
                 <motion.button whileTap={{ scale: 0.95 }}
                   onClick={() => handleInvite("accept")} disabled={isActing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors disabled:opacity-40">
+                  className={btnCls("key", "", "sm")}>
                   <Check className="w-3 h-3" />수락
                 </motion.button>
                 <motion.button whileTap={{ scale: 0.95 }}
                   onClick={() => handleInvite("decline")} disabled={isActing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40">
+                  className={btnCls("quiet", "disabled:opacity-40", "sm")}>
                   <X className="w-3 h-3" />거절
                 </motion.button>
               </div>

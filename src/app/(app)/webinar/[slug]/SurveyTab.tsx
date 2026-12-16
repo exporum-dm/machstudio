@@ -10,7 +10,7 @@ import { getPublicAppOrigin } from "@/lib/app-url";
 import { toast } from "sonner";
 import { useAutosave } from "@/components/ui/use-autosave";
 import { useReportAutosave } from "@/components/ui/autosave-scope";
-import { FIELD_CLS, FINISH, R, SELECTED } from "@/components/ui/primitives";
+import { FIELD_CLS, FINISH, R, SELECTED, btnCls } from "@/components/ui/primitives";
 import { OptionRows } from "@/components/ui/option-rows";
 import { EditableList } from "@/components/ui/editable-list";
 import { Switch } from "@/components/ui/switch";
@@ -942,7 +942,7 @@ export default function SurveyTab({
           transition={spring}
           onClick={create}
           disabled={creating}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-violet-500 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+          className={btnCls("key", "shrink-0", "sm")}
         >
           <Plus className="h-3.5 w-3.5" />새 설문
         </motion.button>

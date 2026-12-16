@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart3, CalendarDays, ChevronRight, FolderKanban, Loader2, Plus, Radio, X } from "lucide-react";
-import { PageHeader, ListSearch } from "@/components/ui/page-layout";
+import { BarChart3, CalendarDays, ChevronRight, FolderKanban, Loader2, Radio } from "lucide-react";
+import { PageHeader, ListSearch, CreatePanel, NewButton } from "@/components/ui/page-layout";
 import { useQueryText } from "@/components/ui/use-query-tab";
 import { InlineError } from "@/components/ui/inline-error";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
 
+import { btnCls } from "@/components/ui/primitives";
 type Folder = {
   id: string; name: string; description: string | null; reportStart: string; reportEnd: string;
   mediaAccounts: Array<{ platform: string; accountName?: string }>;
@@ -77,10 +78,14 @@ export default function AnalyticsFoldersPage() {
 
   return (
     <div className="space-y-7 p-4 sm:p-6 lg:p-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader title="광고 성과" context={currentProject?.name} description="매체별 캠페인과 광고 소재의 성과를 비교합니다." />
-        <motion.button whileTap={{ scale: .97 }} onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-xl bg-violet-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-violet-600"><Plus className="h-4 w-4" />광고 성과 폴더 만들기</motion.button>
-      </header>
+      <PageHeader title="광고 성과" context={currentProject?.name} description="매체별 캠페인과 광고 소재의 성과를 비교합니다." actions={<NewButton label="새 광고 성과 폴더" onClick={() => setOpen(true)} />} />
+
+      <AnimatePresence>{open && (
+        <CreatePanel title="새 광고 성과 폴더" description="계정 연결은 폴더를 만든 다음 추가할 수 있습니다.">
+          <div className="space-y-4"><label className="block text-xs font-medium">폴더 이름<input autoFocus value={form.name} onChange={e => setForm({...form,name:e.target.value})} placeholder="예: 2026 에듀테크 코리아 페어" className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3.5 py-2.5 text-sm outline-none ring-violet-400 focus:ring-2" /></label><label className="block text-xs font-medium">설명<textarea value={form.description} onChange={e => setForm({...form,description:e.target.value})} rows={2} className="mt-1.5 w-full resize-none rounded-xl bg-secondary/60 px-3.5 py-2.5 text-sm outline-none ring-violet-400 focus:ring-2" /></label><div className="grid grid-cols-2 gap-3"><label className="text-xs font-medium">시작일<input type="date" value={form.reportStart} onChange={e => setForm({...form,reportStart:e.target.value})} className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3 py-2.5 text-sm" /></label><label className="text-xs font-medium">종료일<input type="date" value={form.reportEnd} onChange={e => setForm({...form,reportEnd:e.target.value})} className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3 py-2.5 text-sm" /></label></div>
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setOpen(false)} className={btnCls("ghost")}>취소</button><button disabled={creating || !form.name.trim()} onClick={createFolder} className={btnCls("key")}>{creating && <Loader2 className="h-4 w-4 animate-spin" />}만들기</button></div></div>
+        </CreatePanel>
+      )}</AnimatePresence>
 
       {folders.length > 0 && <ListSearch value={query} onChange={setQuery} label="광고 폴더 검색" count={shown.length} />}
       {loading ? <div className="flex h-52 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : loadError ? <InlineError message={loadError} onRetry={load} /> : folders.length === 0 ? (
@@ -97,7 +102,6 @@ export default function AnalyticsFoldersPage() {
         ))}</div>
       )}
 
-      <AnimatePresence>{open && <><motion.button aria-label="닫기" className="fixed inset-0 z-40 bg-black/35" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setOpen(false)} /><motion.section role="dialog" aria-modal="true" initial={{opacity:0,y:12,scale:.98}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:8,scale:.98}} className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-background p-6 shadow-2xl"><div className="mb-5 flex items-start justify-between"><div><h2 className="font-semibold">광고 성과 폴더 만들기</h2><p className="mt-1 text-xs text-muted-foreground">계정 연결은 폴더를 만든 다음 추가할 수 있습니다.</p></div><button onClick={() => setOpen(false)} className="rounded-lg p-1.5 hover:bg-secondary"><X className="h-4 w-4" /></button></div><div className="space-y-4"><label className="block text-xs font-medium">폴더 이름<input autoFocus value={form.name} onChange={e => setForm({...form,name:e.target.value})} placeholder="예: 2026 에듀테크 코리아 페어" className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3.5 py-2.5 text-sm outline-none ring-violet-400 focus:ring-2" /></label><label className="block text-xs font-medium">설명<textarea value={form.description} onChange={e => setForm({...form,description:e.target.value})} rows={2} className="mt-1.5 w-full resize-none rounded-xl bg-secondary/60 px-3.5 py-2.5 text-sm outline-none ring-violet-400 focus:ring-2" /></label><div className="grid grid-cols-2 gap-3"><label className="text-xs font-medium">시작일<input type="date" value={form.reportStart} onChange={e => setForm({...form,reportStart:e.target.value})} className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3 py-2.5 text-sm" /></label><label className="text-xs font-medium">종료일<input type="date" value={form.reportEnd} onChange={e => setForm({...form,reportEnd:e.target.value})} className="mt-1.5 w-full rounded-xl bg-secondary/60 px-3 py-2.5 text-sm" /></label></div><button disabled={creating || !form.name.trim()} onClick={createFolder} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 py-2.5 text-sm font-medium text-white shadow-sm disabled:opacity-50">{creating && <Loader2 className="h-4 w-4 animate-spin" />}폴더 만들기</button></div></motion.section></>}</AnimatePresence>
     </div>
   );
 }

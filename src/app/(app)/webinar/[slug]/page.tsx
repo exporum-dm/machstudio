@@ -6,7 +6,6 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
-  ArrowLeft,
   BarChart3,
   Cable,
   Check,
@@ -24,6 +23,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { btnCls, FINISH, R, SELECTED } from "@/components/ui/primitives";
 import Link from "next/link";
+import { DetailHeader } from "@/components/ui/page-layout";
 import PageSetupTab from "./PageSetupTab";
 import { type WatchState } from "./LivePageTab";
 import AnalyticsTab from "./AnalyticsTab";
@@ -334,56 +334,35 @@ function WebinarDetail({ id }: { id: string }) {
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-0 space-y-4">
-        {/* 브레드크럼 — 목록 + 소속 프로젝트 맥락 (딥링크/복제 진입 시 어느 프로젝트인지) */}
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground flex-wrap">
-          <Link
-            href="/webinar"
-            className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            웨비나 목록
-          </Link>
-          {webinar.project && (
-            <span className="text-muted-foreground/60">
-              · {webinar.workspace ? `${webinar.workspace.name} / ` : ""}{webinar.project.name}
+        <DetailHeader
+          back={{ href: "/webinar", label: "웨비나 목록" }}
+          title={webinar.name}
+          status={(isLive || isEnded) ? (
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.tone}`}>{statusMeta.label}</span>
+          ) : undefined}
+          meta={<>
+            <span>
+              {formatKst(webinar.liveStartAt, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
+              {" ~ "}
+              {formatKst(webinar.liveEndAt, { hour: "2-digit", minute: "2-digit" })}
             </span>
-          )}
-        </div>
-
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              isLive ? "bg-red-500/10 text-red-500" : isEnded ? "bg-secondary text-muted-foreground" : "bg-violet-500/10 text-violet-500"
-            }`}>
-              <Video className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold">{webinar.name}</h1>
-                {(isLive || isEnded) && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${statusMeta.tone}`}>{statusMeta.label}</span>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {formatKst(webinar.liveStartAt, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                {" ~ "}
-                {formatKst(webinar.liveEndAt, { hour: "2-digit", minute: "2-digit" })}
-                {" · "}
-                등록자 {webinar._count.registrations.toLocaleString()}명
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-secondary/50 text-xs font-mono text-muted-foreground max-w-xs truncate">
+            <span>등록자 {webinar._count.registrations.toLocaleString()}명</span>
+            {/* 소속 프로젝트 맥락 (딥링크/복제 진입 시 어느 프로젝트인지) */}
+            {webinar.project && (
+              <span>{webinar.workspace ? `${webinar.workspace.name} / ` : ""}{webinar.project.name}</span>
+            )}
+          </>}
+          actions={<>
+            <div className="flex items-center rounded-lg bg-secondary/60 px-3 py-2 text-xs font-mono text-muted-foreground max-w-xs truncate">
               /webinar/{webinar.slug}/live
             </div>
             <motion.button
               onClick={copyLiveUrl}
               whileTap={{ scale: 0.9 }}
               transition={spring}
-              className="p-2 rounded-xl border border-border hover:bg-secondary transition-colors"
+              className={btnCls("quiet", "!px-2.5")}
               title="라이브 URL 복사"
+              aria-label="라이브 URL 복사"
             >
               {copied ? (
                 <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring} className="inline-flex">
@@ -399,8 +378,9 @@ function WebinarDetail({ id }: { id: string }) {
               rel="noopener noreferrer"
               whileTap={{ scale: 0.9 }}
               transition={spring}
-              className="p-2 rounded-xl border border-border hover:bg-secondary transition-colors"
+              className={btnCls("quiet", "!px-2.5")}
               title="라이브 페이지 열기"
+              aria-label="라이브 페이지 열기"
             >
               <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
             </motion.a>
@@ -408,20 +388,20 @@ function WebinarDetail({ id }: { id: string }) {
               href={`${liveUrl}?preview=registration`}
               target="_blank"
               rel="noopener noreferrer"
-              whileHover={{ y: -1 }}
               whileTap={{ scale: 0.95 }}
               transition={spring}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-secondary transition-colors"
+              className={btnCls("quiet")}
               title="시청 화면 미리보기 — 대기·입장확인·라이브·종료를 한 창에서 전환"
             >
               <Eye className="w-3.5 h-3.5" />
               미리보기
             </motion.a>
             <WebinarOverflowMenu webinar={{ id: webinar.id, name: webinar.name }} />
-          </div>
-        </div>
+          </>}
+        />
 
-        <div ref={tablistRef} className="flex items-center gap-1 overflow-x-auto py-2" role="tablist" aria-label="웨비나 메뉴">
+        {/* 모양은 PageTabs 와 같게 — 동작(role=tab·화살표 키)만 이 화면 것을 쓴다. */}
+        <div ref={tablistRef} className="-mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur" role="tablist" aria-label="웨비나 메뉴">
           {tabs.map(({ id: tabId, label, icon: Icon }, tabIndex) => (
             <motion.button
               key={tabId}
@@ -432,15 +412,12 @@ function WebinarDetail({ id }: { id: string }) {
               tabIndex={activeTab === tabId ? 0 : -1}
               onClick={() => navigate(tabId)}
               onKeyDown={(e) => handleTabKeyDown(e, tabIndex)}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.96 }}
-              transition={spring}
               className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === tabId ? SELECTED : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
+              <Icon className="h-4 w-4" aria-hidden />
+              <span>{label}</span>
               {tabId === "operate" && webinar._count.registrations > 0 && (
-                <span className="ml-1 text-[10px] bg-violet-500/10 text-violet-500 px-1.5 py-0.5 rounded-full font-medium">
+                <span className="rounded-full bg-secondary px-1.5 text-[11px] tabular-nums text-foreground">
                   {webinar._count.registrations}
                 </span>
               )}

@@ -7,6 +7,7 @@ import { getPublicAppOrigin } from "@/lib/app-url";
 import { formatShareRange, shareRangeFromPicker } from "@/lib/share-range";
 import { toast } from "sonner";
 
+import { btnCls } from "@/components/ui/primitives";
 interface ShareState {
   shareToken: string | null;
   shareEnabled: boolean;
@@ -308,7 +309,7 @@ export function AnalyticsShareModal({ open, onClose, projectId, projectName, cur
                         <motion.button
                           onClick={copy}
                           whileTap={{ scale: 0.94 }}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs transition-colors hover:bg-secondary"
+                          className={btnCls("quiet", "", "sm")}
                         >
                           {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                           {copied ? "복사됨" : "복사"}
@@ -368,7 +369,7 @@ export function AnalyticsShareModal({ open, onClose, projectId, projectName, cur
                                 <button
                                   onClick={setPassword}
                                   disabled={!passwordInput.trim() || busy}
-                                  className="rounded-xl bg-violet-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-600 disabled:opacity-50"
+                                  className={btnCls("key", "", "sm")}
                                 >
                                   변경
                                 </button>
@@ -386,7 +387,7 @@ export function AnalyticsShareModal({ open, onClose, projectId, projectName, cur
                               <button
                                 onClick={setPassword}
                                 disabled={!passwordInput.trim() || busy}
-                                className="rounded-xl bg-violet-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-600 disabled:opacity-50"
+                                className={btnCls("key", "", "sm")}
                               >
                                 설정
                               </button>

@@ -22,7 +22,7 @@ import { useWorkspace } from "@/contexts/workspace";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { getPublicAppOrigin } from "@/lib/app-url";
 import { isHttpUrl, normalizeLandingPageConfig } from "@/lib/webinar-config";
-import { FIELD_CLS, UrlField } from "@/components/ui/primitives";
+import { FIELD_CLS, UrlField, btnCls } from "@/components/ui/primitives";
 
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
@@ -52,7 +52,7 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
           setTimeout(() => setCopied(false), 1600);
         });
       }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs transition-colors hover:bg-secondary"
+      className={btnCls("quiet", "shrink-0", "sm")}
     >
       {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
       {label ?? "복사"}
@@ -359,7 +359,7 @@ export default function DeployTab({ webinarId, projectId, slug, webinarName }: {
             whileTap={{ scale: 0.97 }}
             transition={spring}
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-600"
+            className={btnCls("key", "", "sm")}
           >
             <Plus className="h-3.5 w-3.5" /> 새 사이트 연결
           </motion.button>
@@ -392,7 +392,7 @@ export default function DeployTab({ webinarId, projectId, slug, webinarName }: {
                   whileTap={{ scale: 0.98 }}
                   onClick={createSite}
                   disabled={!newName.trim() || creating}
-                  className="w-full rounded-xl bg-violet-500 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-600 disabled:opacity-50"
+                  className={btnCls("key", "w-full")}
                 >
                   {creating ? "연결 중…" : "이 웨비나로 연결하기"}
                 </motion.button>
@@ -481,7 +481,7 @@ export default function DeployTab({ webinarId, projectId, slug, webinarName }: {
                         const draft = (liveUrlDrafts[site.id] ?? site.livePageUrl ?? "").trim();
                         void patchSite(site.id, { livePageUrl: draft }, "라이브 페이지 URL을 저장했어요");
                       }}
-                      className="shrink-0 rounded-xl border border-border px-3 py-2 text-xs transition-colors hover:bg-secondary"
+                      className={btnCls("quiet", "shrink-0", "sm")}
                     >
                       저장
                     </motion.button>
@@ -535,7 +535,7 @@ export default function DeployTab({ webinarId, projectId, slug, webinarName }: {
                                   "배너 표시 페이지를 저장했어요",
                                 )
                               }
-                              className="shrink-0 rounded-xl border border-border px-3 py-2 text-xs transition-colors hover:bg-secondary"
+                              className={btnCls("quiet", "shrink-0", "sm")}
                             >
                               저장
                             </motion.button>

@@ -22,6 +22,7 @@ import { Building2, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring" as const, stiffness: 400, damping: 30 };
 
 export function NoWorkspace() {
@@ -93,7 +94,7 @@ export function NoWorkspace() {
                 transition={spring}
                 onClick={create}
                 disabled={!name.trim() || isCreating}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-600 disabled:opacity-50"
+                className={btnCls("key", "flex-1")}
               >
                 {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 만들기

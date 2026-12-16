@@ -6,6 +6,7 @@ import { Calendar, ChevronDown } from "lucide-react";
 import { kstDateString } from "@/lib/datetime";
 import RangeCalendar from "@/components/webinar/RangeCalendar";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 export const ALL_TIME_LABEL = "전체 기간";
@@ -84,7 +85,7 @@ export default function DateRangePicker({ value, onChange, allowAllTime = false 
         whileTap={{ scale: 0.96 }}
         transition={spring}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs hover:bg-secondary transition-colors"
+        className={btnCls("quiet", "", "sm")}
       >
         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
         <span>{value.label}</span>
@@ -132,7 +133,7 @@ export default function DateRangePicker({ value, onChange, allowAllTime = false 
               whileTap={{ scale: 0.97 }}
               transition={spring}
               onClick={applyCustom}
-              className="w-full py-1.5 rounded-lg bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors"
+              className={btnCls("key", "w-full", "sm")}
             >
               적용
             </motion.button>

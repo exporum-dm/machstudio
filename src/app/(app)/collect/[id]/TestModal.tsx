@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { formatKstDateTime } from "@/lib/datetime";
 import ModalShell from "./ModalShell";
 
+import { btnCls } from "@/components/ui/primitives";
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 interface FieldMapping {
@@ -242,7 +243,7 @@ export default function TestModal({ sourceId, siteUrl, fieldMappings, onClose, o
                   whileTap={{ scale: 0.96 }}
                   transition={spring}
                   onClick={startPolling}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 text-white text-sm font-medium hover:bg-violet-600 transition-colors"
+                  className={btnCls("key")}
                 >
                   <Activity className="w-3.5 h-3.5" />테스트 시작
                 </motion.button>
@@ -267,7 +268,7 @@ export default function TestModal({ sourceId, siteUrl, fieldMappings, onClose, o
                   whileTap={{ scale: 0.96 }}
                   transition={spring}
                   onClick={stopPolling}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "", "sm")}
                 >
                   중지
                 </motion.button>
@@ -278,7 +279,7 @@ export default function TestModal({ sourceId, siteUrl, fieldMappings, onClose, o
                   whileTap={{ scale: 0.96 }}
                   transition={spring}
                   onClick={() => { setReceived(null); setPollSince(null); setElapsedMs(0); }}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs hover:bg-secondary transition-colors"
+                  className={btnCls("quiet", "", "sm")}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />다시 테스트
                 </motion.button>

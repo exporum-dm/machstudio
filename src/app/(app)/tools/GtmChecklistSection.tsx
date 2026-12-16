@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { FIELD_CLS } from "@/components/ui/primitives";
+import { FIELD_CLS, btnCls } from "@/components/ui/primitives";
 import { eventNameFromChecklistRow } from "@/lib/registration-funnel";
 import { ColumnResizer, useColumnWidths } from "./useColumnWidths";
 import type { EventMetrics } from "./useEventMetrics";
@@ -162,7 +162,7 @@ export default function GtmChecklistSection({
         <button
           type="button"
           onClick={reset}
-          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary"
+          className={btnCls("quiet", "", "sm")}
           title="열 너비를 기본값으로 되돌립니다"
         >
           <RotateCcw className="h-3 w-3" />열 너비 초기화
@@ -209,7 +209,7 @@ export default function GtmChecklistSection({
             </table>
           )}
           <div className="flex items-center gap-2 border-t border-border p-2">
-            <button onClick={() => void addRow()} className="flex items-center gap-1 rounded-lg bg-violet-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-violet-600">
+            <button onClick={() => void addRow()} className={btnCls("key", "", "sm")}>
               <Plus className="h-3 w-3" />단계 추가
             </button>
           </div>

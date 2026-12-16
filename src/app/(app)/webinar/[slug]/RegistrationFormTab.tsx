@@ -821,7 +821,7 @@ export default function RegistrationFormTab({ webinar, onSilentUpdate, confirmLi
             whileTap={{ scale: 0.96 }}
             transition={spring}
             onClick={addCustomField}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-500 text-white text-xs font-medium hover:bg-violet-600 transition-colors shrink-0"
+            className={btnCls("key", "shrink-0", "sm")}
           >
             <Plus className="w-3.5 h-3.5" />필드 추가
           </motion.button>
