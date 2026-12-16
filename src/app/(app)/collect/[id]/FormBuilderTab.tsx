@@ -173,6 +173,28 @@ export default function FormBuilderTab({
         ) : (
         <>
         {config.builderVariant === "domestic" && <DomesticBuilderSettings config={config} patch={patch} sourceId={sourceId} />}
+        <section className="grid gap-3 rounded-xl bg-card p-4 shadow-sm">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={config.groupRegistration.enabled}
+              onChange={(event) => patch({ groupRegistration: { ...config.groupRegistration, enabled: event.target.checked } })} />
+            단체 참관등록 받기
+          </label>
+          {config.groupRegistration.enabled && (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              대표자 포함 최소 인원
+              <input type="number" min={2} max={100} step={1} key={config.groupRegistration.minimum}
+                defaultValue={config.groupRegistration.minimum} className="w-20 rounded-lg bg-secondary px-2 py-1.5 shadow-sm"
+                onBlur={(event) => {
+                  const value = event.target.valueAsNumber;
+                  if (!Number.isInteger(value)) { event.target.value = String(config.groupRegistration.minimum); return; }
+                  const minimum = Math.max(2, Math.min(100, value));
+                  event.target.value = String(minimum);
+                  patch({ groupRegistration: { ...config.groupRegistration, minimum } });
+                }} />
+              명
+            </label>
+          )}
+        </section>
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold">등록 항목</h2>

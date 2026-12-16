@@ -15,6 +15,7 @@ import { h, clearNode } from "@/lib/dom/h";
 import { safeRichTextFragment } from "@/lib/dom/safe-rich-text";
 import { onAccentColor } from "@/lib/competition-render";
 import { ensureFormStyles } from "./css";
+import { createGroupPanel } from "./group";
 import {
   DEFAULT_LOCALE,
   REGISTRATION_STATUSES,
@@ -1638,6 +1639,8 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
     }
   }
 
+  let groupSelected = false;
+  let groupPanel: ReturnType<typeof createGroupPanel> | undefined;
   function render(): void {
     clearNode(stack);
 
@@ -1730,15 +1733,16 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       return;
     }
 
-    if (typeOptions.length) {
+    if (typeOptions.length || config.groupRegistration.enabled) {
       fieldsHost.id = `msf-fields-${opts.sourceId}`;
       const tabs = h("div", {class:"msf-type-tabs",role:"tablist","aria-label":t(typeField?.label) || "등록 유형"});
       typeOptions.forEach((option,index) => {
-        const selected = canonicalBranchValue(config,str(values[config.branch.fieldKey])) === option.value;
+        const selected = !groupSelected && canonicalBranchValue(config,str(values[config.branch.fieldKey])) === option.value;
         const button = h("button", {type:"button",class:"msf-type-tab",role:"tab","aria-selected":String(selected),"aria-controls":fieldsHost.id,tabindex:selected?"0":"-1"}, option.label);
         (button as HTMLButtonElement).disabled = submitting;
         const choose = () => {
           if (submitting) return;
+          groupSelected = false;
           changeRegistrationType(option.value);
           issues = []; markStarted();
           track(preview,"ms_visitor_type_selected",{visitor_type:option.value});
@@ -1748,15 +1752,40 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
           render(); root.querySelectorAll<HTMLButtonElement>(".msf-type-tab")[index]?.focus();
         };
         button.addEventListener("click",choose);
-        button.addEventListener("keydown",event => {
-          if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? 0 : event.key === "End" ? typeOptions.length-1 : (index+(event.key==="ArrowRight"?1:-1)+typeOptions.length)%typeOptions.length;
-          (tabs.children[next] as HTMLButtonElement)?.click();
-        });
         tabs.appendChild(button);
       });
+      if (config.groupRegistration.enabled) {
+        if (!typeOptions.length) tabs.appendChild(h("button", {
+          type: "button", class: "msf-type-tab", role: "tab", "aria-selected": String(!groupSelected), disabled: submitting,
+          onclick: () => { groupSelected = false; render(); root.querySelector<HTMLButtonElement>(".msf-type-tab")?.focus(); },
+        }, lang === "ko" ? "개인 등록" : "Individual"));
+        tabs.appendChild(h("button", {
+          type: "button", class: "msf-type-tab", role: "tab", "aria-selected": String(groupSelected), disabled: submitting,
+          onclick: () => {
+            groupSelected = true;
+            render();
+            root.querySelector<HTMLButtonElement>('.msf-type-tab[aria-selected="true"]')?.focus();
+          },
+        }, lang === "ko" ? "단체 참관등록" : "Group registration"));
+      }
+      const tabButtons = [...tabs.querySelectorAll<HTMLButtonElement>("button")];
+      tabButtons.forEach((button, index) => {
+        button.tabIndex = button.getAttribute("aria-selected") === "true" ? 0 : -1;
+        button.addEventListener("keydown", event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const length = tabButtons.length;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? length - 1
+            : (index + (event.key === "ArrowRight" ? 1 : -1) + length) % length;
+          tabButtons[next].click();
+        });
+      });
       stack.appendChild(tabs);
+      if (groupSelected) {
+        groupPanel ??= createGroupPanel({ config, sourceId: opts.sourceId, origin: opts.origin, locale: lang, preview });
+        stack.appendChild(groupPanel.panel);
+        return;
+      }
       /*
        * 폼 제목 — 행사명 + 지금 고른 유형. 둘 다 번역 표를 거쳐야 영문 페이지에서
        * "2027 대한민국 교육박람회 Buyer" 처럼 반쪽만 번역돼 나오지 않는다(2026-12-04).
@@ -1860,6 +1889,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       // (문서 경로에서도 마찬가지다: 예전에는 폼이 사라져도 팝업이 body 에 남았다.)
       closeTerms?.();
       for (const timer of dupTimers.values()) clearTimeout(timer);
+      groupPanel?.destroy();
       if (boundaryTimer) clearTimeout(boundaryTimer);
       // 이동 예약을 안 끄면 빌더 옆칸을 다시 마운트한 뒤에도 1초 뒤 화면이 넘어간다.
       if (redirectTimer) clearTimeout(redirectTimer);

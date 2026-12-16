@@ -215,12 +215,4 @@ export function buildRegistrantCsvTable(input: RegistrantCsvInput): string[][] {
  * CSV 수식 인젝션 방어 — 셀 첫 문자가 = + - @ 또는 선행 TAB/CR 이면 작은따옴표로 무력화한 뒤
  * 인용/이스케이프. 등록자가 적은 값(이름·문의 본문)이 엑셀에서 수식으로 실행되면 안 된다.
  */
-export function csvCell(cell: unknown): string {
-  const s = String(cell);
-  const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${neutralized.replace(/"/g, '""')}"`;
-}
-
-export function serializeCsv(table: string[][]): string {
-  return table.map((row) => row.map(csvCell).join(",")).join("\n");
-}
+export { csvCell, serializeCsv } from "@/lib/csv";

@@ -82,6 +82,7 @@ export async function sendEmail({ to, subject, html, from, replyTo, idempotencyK
 // 각 메시지는 to:[단일주소] 라 수신자끼리 노출되지 않는다. 키 미설정 시 전부 skip.
 export async function sendEmailBatch(
   messages: SendArgs[],
+  options?: { idempotencyKey: string },
 ): Promise<{ sent: number; skipped: number; failed: number }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { sent: 0, skipped: messages.length, failed: 0 };
@@ -93,7 +94,10 @@ export async function sendEmailBatch(
     try {
       const res = await resendFetch("https://api.resend.com/emails/batch", {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+          ...(options ? { "Idempotency-Key": `${options.idempotencyKey}/${i / 100}` } : {}),
+        },
         body: JSON.stringify(chunk.map((m) => ({ from: m.from || defaultSender, to: [m.to], subject: m.subject, html: m.html }))),
       });
       if (res.ok) sent += chunk.length;
