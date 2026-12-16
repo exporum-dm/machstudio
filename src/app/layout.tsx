@@ -30,10 +30,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ko" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        {/* 프리-페인트 테마 적용 — 저장된 선택(mach_theme)을 렌더 전에 반영해 깜빡임(FOUC) 방지 */}
+        {/* 프리-페인트 — 저장된 테마(mach_theme)·사이드바 접힘(mach_sidebar)을 렌더 전에 반영해 깜빡임(FOUC) 방지 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('mach_theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`,
+            __html: `try{if(localStorage.getItem('mach_theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('mach_sidebar')==='collapsed')document.documentElement.dataset.sidebar='collapsed'}catch(e){}`,
           }}
         />
         <MotionProvider>{children}</MotionProvider>

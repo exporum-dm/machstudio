@@ -49,7 +49,7 @@ function AreaLinks({ label, links }: { label: string; links: { href: string; lab
 
 export function ListSearch({ value, onChange, label, count }: { value: string; onChange: (value: string) => void; label: string; count: number }) {
   return <div className="flex flex-wrap items-center gap-3">
-    <label className="relative min-w-48 flex-1"><span className="sr-only">{label}</span><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Field type="search" value={value} onChange={e => onChange(e.target.value)} placeholder="이름으로 검색" className="pl-9" /></label>
+    <label className="relative min-w-48 flex-1"><span className="sr-only">{label}</span><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Field type="search" data-list-search aria-keyshortcuts="/" value={value} onChange={e => onChange(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && value) { e.preventDefault(); onChange(""); } }} placeholder="이름으로 검색" className="pl-9 pr-9" /><kbd aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:block">/</kbd></label>
     <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">{count.toLocaleString()}개</span>
   </div>;
 }

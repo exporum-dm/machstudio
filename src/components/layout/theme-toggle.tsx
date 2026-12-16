@@ -1,35 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { Sun, Moon } from "lucide-react";
+import { toggleTheme } from "@/components/layout/shell-prefs";
 
 const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
-const STORAGE_KEY = "mach_theme"; // "dark" | "light"
 
 // 다크/라이트 전환 토글. 앱은 <html>.dark 클래스 기반이며, 선택은 localStorage 에 영속.
 // 깜빡임(FOUC) 방지는 루트 레이아웃의 프리-페인트 스크립트가 담당(클래스를 렌더 전에 적용).
+/** `<html>` 의 dark 클래스를 구독 — 명령 팔레트(⌘K)에서 바꿔도 아이콘이 따라온다. */
+function subscribeTheme(cb: () => void) {
+  const observer = new MutationObserver(cb);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 export default function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    setDark(document.documentElement.classList.contains("dark"));
-  }, []);
-
-  const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
-    } catch {
-      /* private mode — 세션 한정 전환 */
-    }
-  };
-
-  const isDark = mounted && dark;
+  // 서버 렌더에서는 false — 마운트 뒤 실제 값으로 맞춘다(기존 mounted 가드와 같은 결과).
+  const isDark = useSyncExternalStore(subscribeTheme, () => document.documentElement.classList.contains("dark"), () => false);
+  const toggle = () => toggleTheme();
 
   return (
     <motion.button
