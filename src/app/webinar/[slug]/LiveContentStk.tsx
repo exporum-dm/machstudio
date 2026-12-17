@@ -183,6 +183,8 @@ const WATCH_CSS = `
 .stk-live .lv-plive i { width:7px; height:7px; border-radius:50%; background:#fff; animation:lvPulse 1.6s infinite; }
 /* 메타 */
 .stk-live .lv-meta { margin-top:18px; }
+.stk-live .lv-youtube-link { display:inline-flex; align-items:center; min-height:32px; margin:0 0 8px; color:var(--webinar-page-muted, var(--muted)); font-size:13px; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.stk-live .lv-youtube-link:focus-visible { outline-color:var(--webinar-page-accent, var(--key-ink)); }
 .stk-live .lv-kicker { font-size:12px; font-weight:750; color:var(--webinar-page-accent, var(--key-ink)); letter-spacing:0.01em; display:inline-flex; align-items:center; gap:7px; }
 .stk-live .lv-kicker .d { width:7px; height:7px; border-radius:50%; background:var(--key); animation:lvPulse 1.9s infinite; }
 .stk-live .lv-title { font-size:clamp(23px,3.1vw,34px); font-weight:820; letter-spacing:-0.03em; line-height:1.14; margin:12px 0 0; word-break:keep-all; color:var(--webinar-page-text, var(--text)); }
@@ -590,6 +592,7 @@ export default function LiveContentStk({
               <iframe
                 src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=0&rel=0&modestbranding=1&playsinline=1`}
                 title="Live"
+                referrerPolicy="strict-origin-when-cross-origin"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
               />
@@ -599,6 +602,13 @@ export default function LiveContentStk({
           </div>
 
           <div className="lv-meta">
+            {youtubeId && (
+              <div>
+                <a className="lv-youtube-link" href={`https://www.youtube.com/watch?v=${youtubeId}`} target="_blank" rel="noopener noreferrer">
+                  YouTube에서 시청 <span aria-hidden="true">&nbsp;↗</span>
+                </a>
+              </div>
+            )}
             {metaKicker && <span className="lv-kicker"><span className="d" />{metaKicker}</span>}
             <h1 className="lv-title">{metaTitle}</h1>
             {metaDesc && <p className="lv-desc">{metaDesc}</p>}
