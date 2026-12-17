@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileText, X, Edit2, Check, Plus, Trash2, Crown, ShieldCheck, User as UserIcon, GripVertical, Tag, AlertTriangle, Loader2 } from "lucide-react";
+import { Building2, FileText, X, Edit2, Check, Plus, Trash2, Crown, ShieldCheck, User as UserIcon, GripVertical, Tag, AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/workspace";
 import { Select } from "@/components/ui/select";
@@ -13,13 +13,15 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from "@dnd-kit/utilities";
 
 import { btnCls } from "@/components/ui/primitives";
+import { PageTabs } from "@/components/ui/page-layout";
+import { WorkspaceDivisions } from "@/components/workspace/workspace-divisions";
 interface Member {
   id: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
   user: { id: string; name: string | null; email: string; avatarUrl: string | null };
 }
 
-type ModalTab = "general" | "utm" | "consent";
+type ModalTab = "general" | "organization" | "utm" | "consent";
 
 const ROLE_LABEL: Record<string, string> = { OWNER: "소유자", ADMIN: "편집자", MEMBER: "뷰어" };
 const ROLE_ICON: Record<string, React.ElementType> = { OWNER: Crown, ADMIN: ShieldCheck, MEMBER: UserIcon };
@@ -482,12 +484,13 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
     }
   };
 
-  const tabs: { key: ModalTab; label: string; icon: React.ElementType }[] = [
-    { key: "general", label: "일반", icon: UserIcon },
-    ...(canManage ? [{ key: "utm" as ModalTab, label: "UTM 규칙", icon: Tag }] : []),
+  const tabs: { id: ModalTab; label: string; icon: LucideIcon }[] = [
+    { id: "general", label: "일반", icon: UserIcon },
+    ...(canManage ? [{ id: "organization" as const, label: "조직", icon: Building2 }, { id: "utm" as const, label: "UTM 규칙", icon: Tag }] : []),
     // 약관 전문은 조직 자산이라 워크스페이스에 둔다 — 웨비나마다 다시 붙여넣을 값이 아니다(IA 8단계).
-    ...(canManage ? [{ key: "consent" as ModalTab, label: "약관", icon: FileText }] : []),
+    ...(canManage ? [{ id: "consent" as const, label: "약관", icon: FileText }] : []),
   ];
+  const tab = tabs.some(({ id }) => id === activeTab) ? activeTab : "general";
 
   return (
     <AnimatePresence>
@@ -507,7 +510,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
           >
-            <div className="w-full max-w-lg bg-background rounded-2xl shadow-xl pointer-events-auto flex flex-col max-h-[85vh]">
+            <div className={`w-full min-w-0 ${tab === "organization" ? "max-w-5xl" : "max-w-lg"} bg-background rounded-2xl shadow-xl pointer-events-auto flex flex-col max-h-[85dvh]`}>
 
               {/* 헤더 */}
               <div className="flex items-center justify-between px-6 pt-5 pb-4 shrink-0">
@@ -523,19 +526,8 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
 
               {/* 탭 */}
               {tabs.length > 1 && (
-                <div className="flex gap-0.5 px-6 border-b border-border shrink-0">
-                  {tabs.map(({ key, label, icon: Icon }) => (
-                    <button key={key} onClick={() => setActiveTab(key)}
-                      className={`relative flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium transition-colors ${
-                        activeTab === key ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                      }`}>
-                      <Icon className="w-3.5 h-3.5" />{label}
-                      {activeTab === key && (
-                        <motion.div layoutId="ws-tab-indicator"
-                          className="absolute bottom-0 left-0 right-0 h-0.5 bg-violet-500 rounded-full" />
-                      )}
-                    </button>
-                  ))}
+                <div className="min-w-0 shrink-0 border-b border-border px-6">
+                  <PageTabs label="워크스페이스 설정" value={tab} onChange={setActiveTab} options={tabs} sticky={false} />
                 </div>
               )}
               {tabs.length === 1 && <div className="mx-6 h-px bg-border shrink-0" />}
@@ -544,7 +536,10 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
               <div className="overflow-y-auto flex-1 px-6 py-5">
                 <AnimatePresence mode="wait">
 
-                  {activeTab === "general" && (
+                  {tab === "organization" && workspace && (
+                    <WorkspaceDivisions key={workspace.id} workspaceId={workspace.id} />
+                  )}
+                  {tab === "general" && (
                     <motion.div key="general" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-6">
                       {/* 워크스페이스 이름 */}
                       <div className="space-y-2">
@@ -734,7 +729,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                     </motion.div>
                   )}
 
-                  {activeTab === "consent" && (
+                  {tab === "consent" && (
                     <motion.div key="consent" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-5">
                       <div>
                         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">조직 정보 (법률 문구 생성기)</p>
@@ -893,7 +888,7 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
                     </motion.div>
                   )}
 
-                  {activeTab === "utm" && (
+                  {tab === "utm" && (
                     <motion.div key="utm" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-6">
 
                       {/* UTM 허용값 */}

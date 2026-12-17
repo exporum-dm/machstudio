@@ -85,7 +85,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const userId = searchParams.get("userId");
   if (!userId) return NextResponse.json({ error: "userId 필요" }, { status: 400 });
 
-  await prisma.projectMember.delete({ where: { userId_projectId: { userId, projectId: id } } }).catch(() => {});
+  const removed = await prisma.projectMember.deleteMany({ where: { userId, projectId: id } });
+  if (!removed.count) return NextResponse.json({ ok: true });
 
   await logActivity({
     workspaceId: auth.project.workspaceId,

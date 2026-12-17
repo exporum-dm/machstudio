@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LogOut, ChevronDown, Plus, FolderOpen, Check, Loader2, Settings2, Settings, Pencil, Trash2, ShieldCheck, Menu, Search,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/contexts/workspace";
@@ -17,6 +17,7 @@ import { ProfileSettingsModal } from "@/components/user/profile-settings-modal";
 import { NotificationPanel } from "@/components/notifications/notification-panel";
 import ThemeToggle from "@/components/layout/theme-toggle";
 import ApiTokensModal from "@/components/settings/ApiTokensModal";
+import ProjectMembersModal from "@/components/settings/ProjectMembersModal";
 import NotificationPrefsModal from "@/components/settings/NotificationPrefsModal";
 import { ApiTokenIcon, NotificationSettingsIcon } from "@/components/settings/settings-icons";
 import { isSuperAdminEmail } from "@/lib/super-admin";
@@ -81,6 +82,24 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
     () => filterNavItems(navItems, { expoHomepageEnabled }),
     [expoHomepageEnabled],
   );
+  const projectRows = useMemo(() => {
+    const groups = new Map<string, { name: string; projects: typeof projects }>();
+    for (const project of projects) {
+      const key = project.division?.id ?? "";
+      const group = groups.get(key) ?? { name: project.division?.name ?? "미배정", projects: [] };
+      group.projects.push(project);
+      groups.set(key, group);
+    }
+    const sorted = [...groups.entries()].sort(([leftId, left], [rightId, right]) => {
+      if (!leftId) return 1;
+      if (!rightId) return -1;
+      return left.name.localeCompare(right.name, "ko");
+    });
+    return sorted.flatMap(([id, group]) => group.projects.map((project, index) => ({
+      project,
+      heading: index === 0 && (id || sorted.length > 1) ? group.name : null,
+    })));
+  }, [projects]);
 
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
   const [wsSettingsOpen, setWsSettingsOpen] = useState(false);
@@ -88,6 +107,8 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
   const [apiTokensOpen, setApiTokensOpen] = useState(false);
   const [notifPrefsOpen, setNotifPrefsOpen] = useState(false);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [memberProject, setMemberProject] = useState<{ id: string; name: string; workspaceId: string } | null>(null);
+  const canManageProjectMembers = workspace?.role === "OWNER" || workspace?.role === "ADMIN";
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -173,6 +194,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
    */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
@@ -469,13 +491,14 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
           )}
 
           <Dropdown open={projectMenuOpen} onClose={() => { setProjectMenuOpen(false); setShowNewProject(false); setNewProjectName(""); cancelRenameProject(); }}>
-            <div className="p-1">
+            <div className="max-h-[50dvh] overflow-y-auto p-1">
               <p className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">프로젝트</p>
               {projects.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-3">프로젝트가 없어요</p>
               ) : (
-                projects.map((project) => (
+                projectRows.map(({ project, heading }) => (
                   <div key={project.id}>
+                    {heading && <p title={heading} className="truncate px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{heading}</p>}
                     {editingProjectId === project.id ? (
                       <div className="px-2 py-1.5 space-y-2">
                         <input
@@ -516,6 +539,19 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                           <span className="truncate">{project.name}</span>
                           {currentProject?.id === project.id && <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />}
                         </button>
+                        {canManageProjectMembers && workspace && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMemberProject({ id: project.id, name: project.name, workspaceId: workspace.id });
+                              setProjectMenuOpen(false);
+                            }}
+                            className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                            aria-label={`${project.name} 멤버 관리`}
+                          >
+                            <Users className="size-3.5" /> 멤버
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => startRenameProject(project)}
@@ -778,6 +814,10 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
       onOpenWorkspaceSettings={() => setWsSettingsOpen(true)}
     />
     <WorkspaceSettingsModal open={wsSettingsOpen} onClose={() => setWsSettingsOpen(false)} />
+    {memberProject && canManageProjectMembers && memberProject.workspaceId === workspace?.id && (
+      <ProjectMembersModal projectId={memberProject.id} projectName={memberProject.name} workspaceId={memberProject.workspaceId}
+        onClose={() => setMemberProject(null)} />
+    )}
     <ProfileSettingsModal open={profileSettingsOpen} onClose={() => setProfileSettingsOpen(false)} />
     {apiTokensOpen && workspace && (
       <ApiTokensModal workspaceId={workspace.id} projects={projects} onClose={() => setApiTokensOpen(false)} />
