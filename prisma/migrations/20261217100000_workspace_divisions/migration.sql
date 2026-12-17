@@ -15,3 +15,5 @@ CREATE INDEX "Project_divisionId_idx" ON "Project"("divisionId");
 ALTER TABLE "WorkspaceDivision" ADD CONSTRAINT "WorkspaceDivision_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "WorkspaceMember" ADD CONSTRAINT "WorkspaceMember_divisionId_fkey" FOREIGN KEY ("divisionId") REFERENCES "WorkspaceDivision"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "Project" ADD CONSTRAINT "Project_divisionId_fkey" FOREIGN KEY ("divisionId") REFERENCES "WorkspaceDivision"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "WorkspaceDivision" ENABLE ROW LEVEL SECURITY;
