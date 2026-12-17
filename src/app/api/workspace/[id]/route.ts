@@ -13,7 +13,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
   const membership = await prisma.workspaceMember.findUnique({
     where: { userId_workspaceId: { userId: user.id, workspaceId: id } },
-    include: { workspace: { include: { projects: { where: { deletedAt: null }, orderBy: { createdAt: "asc" } } } } },
+    include: { workspace: { include: { projects: {
+      where: { deletedAt: null },
+      orderBy: { createdAt: "asc" },
+      include: { division: { select: { id: true, name: true } } },
+    } } } },
   });
 
   if (!membership) return NextResponse.json({ error: "권한 없음" }, { status: 403 });
@@ -24,6 +28,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       id: membership.workspace.id,
       name: membership.workspace.name,
       slug: membership.workspace.slug,
+      role: membership.role,
       // 약관 전문 템플릿 — 워크스페이스 설정에서 편집하고 등록 폼이 상속한다.
       privacyBodyTemplate: membership.workspace.privacyBodyTemplate,
       marketingBodyTemplate: membership.workspace.marketingBodyTemplate,

@@ -1,253 +1,259 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, Loader2, Users, Trash2, Plus } from "lucide-react";
-import { useConfirm } from "@/components/ui/confirm-dialog";
-import { toast } from "sonner";
-
+import { useEffect, useRef, useState } from "react";
+import { FolderOpen, Loader2, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ListSearch } from "@/components/ui/page-layout";
 import { btnCls } from "@/components/ui/primitives";
-const spring = { type: "spring", stiffness: 420, damping: 30 } as const;
 
-interface Member {
-  id: string;
-  userId: string;
-  role: "VIEWER" | "EDITOR" | "ADMIN";
-  user: { id: string; name: string | null; email: string };
+const roleLabels = { VIEWER: "보기", EDITOR: "편집", ADMIN: "관리" };
+type Role = keyof typeof roleLabels;
+type Person = { userId: string; user: { name: string | null; email: string } };
+type Member = Person & { id: string; role: Role };
+type Props = { projectId: string; projectName: string; workspaceId: string; onClose: () => void; canManage?: boolean };
+
+function PersonLabel({ user }: { user: Person["user"] }) {
+  const name = user.name || user.email;
+  return (
+    <>
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-500/10 text-xs font-semibold text-violet-600 dark:text-violet-300">
+        {name[0]?.toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{name}</span>
+        {user.name && <span className="block truncate text-xs text-muted-foreground">{user.email}</span>}
+      </span>
+    </>
+  );
 }
 
-interface WsMember {
-  id: string;
-  userId: string;
-  user: { id: string; name: string | null; email: string };
+function RoleSelect({ label, value, onChange, disabled }: {
+  label: string; value: Role; onChange: (role: Role) => void; disabled: boolean;
+}) {
+  return (
+    <select aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as Role)}
+      className="h-8 rounded-lg bg-background px-2 text-sm shadow-sm ring-1 ring-border focus-visible:outline-2 focus-visible:outline-violet-500">
+      {Object.entries(roleLabels).map(([role, name]) => <option key={role} value={role}>{name}</option>)}
+    </select>
+  );
 }
 
-interface Props {
-  projectId: string;
-  projectName: string;
-  workspaceId: string;
-  onClose: () => void;
+export default function ProjectMembersModal(props: Props) {
+  return <ProjectMembersDialog key={`${props.workspaceId}:${props.projectId}`} {...props} />;
 }
 
-export default function ProjectMembersModal({ projectId, projectName, workspaceId, onClose }: Props) {
-  const confirm = useConfirm();
+function ProjectMembersDialog({ projectId, projectName, workspaceId, onClose, canManage = true }: Props) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [members, setMembers] = useState<Member[]>([]);
-  const [wsMembers, setWsMembers] = useState<WsMember[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [addForm, setAddForm] = useState({ userId: "", role: "VIEWER" as "VIEWER" | "EDITOR" | "ADMIN" });
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [role, setRole] = useState<Role>("VIEWER");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const endpoint = `/api/projects/${projectId}/members`;
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const [projectResponse, workspaceResponse] = await Promise.all([
+          fetch(endpoint, { signal: controller.signal }),
+          canManage ? fetch(`/api/workspace/${workspaceId}/members`, { signal: controller.signal }) : null,
+        ]);
+        if (!projectResponse.ok || (workspaceResponse && !workspaceResponse.ok)) throw new Error();
+        const [projectData, workspaceData] = await Promise.all([projectResponse.json(), workspaceResponse?.json()]);
+        if (controller.signal.aborted) return;
+        setMembers(projectData.members);
+        setPeople(workspaceData?.members ?? []);
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [endpoint, workspaceId, retry, canManage]);
+
+  const assigned = new Set(members.map((member) => member.userId));
+  const available = people.filter((person) => !assigned.has(person.userId));
+  const search = query.trim().toLowerCase();
+  const candidates = available.filter(({ user }) =>
+    user.name?.toLowerCase().includes(search) || user.email.toLowerCase().includes(search));
+
+  async function saveRole(person: Person, nextRole: Role): Promise<Member> {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: person.userId, role: nextRole }),
+    });
+    if (!response.ok) throw new Error();
+    const { member } = await response.json();
+    return { ...member, user: person.user };
+  }
+
+  async function addMembers() {
+    setSaving(true);
+    setFeedback(null);
+    const pending = available.filter((person) => selected.includes(person.userId));
+    const added: Member[] = [];
     try {
-      const [mRes, wRes] = await Promise.all([
-        fetch(`/api/projects/${projectId}/members`),
-        fetch(`/api/workspace/${workspaceId}/members`),
-      ]);
-      const m = await mRes.json();
-      const w = await wRes.json();
-      setMembers(m.members ?? []);
-      setWsMembers(w.members ?? []);
+      for (const person of pending) {
+        try {
+          added.push(await saveRole(person, role));
+        } catch {
+          // Keep unsuccessful selections available for retry.
+        }
+      }
+      const addedIds = new Set(added.map((member) => member.userId));
+      setMembers((previous) => [...previous, ...added]);
+      setSelected((previous) => previous.filter((id) => !addedIds.has(id)));
+      const failed = pending.length - added.length;
+      const success = added.length ? `${added.length}명에게 프로젝트 역할을 부여했어요. ` : "";
+      setFeedback({
+        text: failed ? `${success}${failed}명은 저장에 실패했어요. 다시 시도해 주세요.` : success.trim(),
+        error: failed > 0,
+      });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
-  }, [projectId, workspaceId]);
+  }
 
-  useEffect(() => { void Promise.resolve().then(fetchData); }, [fetchData]);
-
-  const handleAdd = async () => {
-    if (!addForm.userId) { toast.error("사용자를 선택해주세요"); return; }
-    const res = await fetch(`/api/projects/${projectId}/members`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(addForm),
-    });
-    if (!res.ok) {
-      const d = await res.json();
-      toast.error(d.error ?? "추가 실패");
-      return;
+  async function changeRole(member: Member, nextRole: Role) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const updated = await saveRole(member, nextRole);
+      setMembers((previous) => previous.map((item) => item.userId === member.userId ? updated : item));
+      setFeedback({ text: "변경한 역할을 저장했어요." });
+    } catch {
+      setFeedback({ text: "역할을 저장하지 못했어요. 다시 시도해 주세요.", error: true });
+    } finally {
+      setSaving(false);
     }
-    toast.success("권한이 추가됐어요");
-    setAddForm({ userId: "", role: "VIEWER" });
-    setAdding(false);
-    fetchData();
-  };
+  }
 
-  const handleRemove = async (m: Member) => {
-    if (!(await confirm({ title: "프로젝트 권한을 제거할까요?", description: `"${m.user.name ?? m.user.email}" · 워크스페이스 권한은 유지돼요.`, confirmLabel: "제거", tone: "danger" }))) return;
-    const res = await fetch(`/api/projects/${projectId}/members?userId=${m.userId}`, { method: "DELETE" });
-    if (!res.ok) { toast.error("제거 실패"); return; }
-    fetchData();
-  };
-
-  const handleChangeRole = async (m: Member, role: Member["role"]) => {
-    await fetch(`/api/projects/${projectId}/members`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: m.userId, role }),
-    });
-    fetchData();
-  };
-
-  const candidates = wsMembers.filter((w) => !members.find((m) => m.userId === w.userId));
+  async function removeMember(member: Member) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`${endpoint}?userId=${encodeURIComponent(member.userId)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      setMembers((previous) => previous.filter((item) => item.userId !== member.userId));
+      setRemoving(null);
+      setFeedback({ text: "프로젝트 역할을 해제했어요." });
+    } catch {
+      setFeedback({ text: "역할을 해제하지 못했어요. 다시 시도해 주세요.", error: true });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 8, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.97 }}
-        transition={spring}
-        className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="프로젝트 멤버"
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-violet-500" />
-            <h2 className="text-sm font-semibold">프로젝트 권한 — {projectName}</h2>
+    <dialog ref={dialogRef} aria-labelledby="project-members-title"
+      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement) return;
+        const search = dialogRef.current?.querySelector<HTMLInputElement>("[data-list-search]");
+        if (search) { event.preventDefault(); search.focus(); search.select(); }
+      }}
+      className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-auto rounded-2xl bg-background text-foreground shadow-2xl backdrop:bg-black/50">
+      <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-border bg-background px-5 py-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-300"><FolderOpen size={19} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">프로젝트 멤버</p>
+          <h2 id="project-members-title" className="break-words font-semibold">{projectName}</h2>
+        </div>
+        <button type="button" aria-label="닫기" disabled={saving} onClick={onClose}
+          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-50"><X size={16} /></button>
+      </header>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-muted-foreground">프로젝트 역할을 따로 지정하지 않은 멤버는 워크스페이스 기본 권한을 사용해요.</p>
+        {loading ? (
+          <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 size={16} className="motion-safe:animate-spin" />멤버 불러오는 중</div>
+        ) : loadError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm">
+            멤버를 불러오지 못했어요.
+            <button type="button" className={btnCls("quiet", "", "sm")}
+              onClick={() => { setLoading(true); setLoadError(false); setRetry((value) => value + 1); }}>다시 시도</button>
           </div>
-          <motion.button
-            whileHover={{ rotate: 90 }}
-            whileTap={{ scale: 0.9 }}
-            transition={spring}
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors"
-            aria-label="닫기"
-          >
-            <X className="w-4 h-4" />
-          </motion.button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-5 space-y-3">
-          <p className="text-xs text-muted-foreground">
-            프로젝트 단위 권한입니다. 워크스페이스 권한 위에 좁은 권한을 덮어쓸 수 있어요.
-            <br /><b>VIEWER</b>: 읽기만 / <b>EDITOR</b>: 데이터·보고서 편집 / <b>ADMIN</b>: 권한 관리까지.
-          </p>
-
-          {loading ? (
-            <div className="flex items-center justify-center h-20"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
-          ) : members.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-6">프로젝트 단위 권한이 없어요. 모든 워크스페이스 멤버가 기본 권한대로 접근합니다.</p>
-          ) : (
-            <div className="space-y-1.5">
-              <AnimatePresence initial={false}>
-              {members.map((m) => (
-                <motion.div
-                  key={m.id}
-                  layout
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -8 }}
-                  whileHover={{ borderColor: "rgba(139, 92, 246, 0.18)" }}
-                  transition={spring}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-border bg-background"
-                >
-                  <div className="w-8 h-8 rounded-full bg-violet-500/20 flex items-center justify-center text-violet-500 text-xs font-bold shrink-0">
-                    {(m.user.name ?? m.user.email)[0]?.toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{m.user.name ?? m.user.email}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{m.user.email}</p>
-                  </div>
-                  <select
-                    value={m.role}
-                    onChange={(e) => handleChangeRole(m, e.target.value as Member["role"])}
-                    className="px-2 py-1 rounded-lg border border-border bg-background text-xs transition-colors focus:border-violet-400 focus:outline-none"
-                  >
-                    <option value="VIEWER">VIEWER</option>
-                    <option value="EDITOR">EDITOR</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
-                  <motion.button
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.92 }}
-                    transition={spring}
-                    onClick={() => handleRemove(m)}
-                    className="p-1.5 rounded hover:bg-red-500/10 hover:text-red-500 text-muted-foreground transition-colors"
-                    aria-label="제거"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </motion.button>
-                </motion.div>
-              ))}
-              </AnimatePresence>
-            </div>
-          )}
-
-          <AnimatePresence mode="wait" initial={false}>
-          {adding ? (
-            <motion.div
-              key="add-form"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={spring}
-              className="p-3 rounded-xl border border-violet-400/30 bg-violet-500/5 space-y-2"
-            >
-              <select
-                value={addForm.userId}
-                onChange={(e) => setAddForm((f) => ({ ...f, userId: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm transition-colors focus:border-violet-400 focus:outline-none"
-              >
-                <option value="">— 워크스페이스 멤버 선택 —</option>
-                {candidates.map((c) => (
-                  <option key={c.userId} value={c.userId}>{c.user.name ?? c.user.email}</option>
+        ) : (
+          <div className={`grid items-start gap-4 ${canManage ? "md:grid-cols-2" : ""}`}>
+            <section className="min-w-0 space-y-3 rounded-xl bg-secondary/40 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><Users size={16} />역할이 지정된 멤버 <span className="text-xs text-muted-foreground">{members.length}명</span></h3>
+              {members.length === 0 && <p className="py-3 text-sm text-muted-foreground">프로젝트 역할을 지정한 멤버가 없어요.</p>}
+              <ul className="max-h-80 space-y-2 overflow-y-auto">
+                {members.map((member) => (
+                  <li key={member.userId} className="rounded-lg bg-background p-2 shadow-sm">
+                    <div className="flex items-center gap-2">
+                      <PersonLabel user={member.user} />
+                      {canManage ? (
+                        <>
+                          <RoleSelect label={`${member.user.name || member.user.email} 역할`} value={member.role} disabled={saving}
+                            onChange={(nextRole) => void changeRole(member, nextRole)} />
+                          <button type="button" aria-label={`${member.user.name || member.user.email} 역할 해제`} disabled={saving}
+                            onClick={() => setRemoving(member.userId)}
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50">
+                            <Trash2 size={15} />
+                          </button>
+                        </>
+                      ) : <span className="text-sm text-muted-foreground">{roleLabels[member.role]}</span>}
+                    </div>
+                    {canManage && removing === member.userId && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="flex-1 text-muted-foreground">워크스페이스 기본 권한으로 돌아가요.</span>
+                        <button type="button" disabled={saving} onClick={() => setRemoving(null)} className={btnCls("quiet", "", "sm")}>취소</button>
+                        <button type="button" disabled={saving} onClick={() => void removeMember(member)} className="rounded-lg bg-red-500/10 px-2 py-1 font-medium text-red-700 hover:bg-red-500/20 disabled:opacity-50 dark:text-red-300">역할 해제</button>
+                      </div>
+                    )}
+                  </li>
                 ))}
-              </select>
-              <select
-                value={addForm.role}
-                onChange={(e) => setAddForm((f) => ({ ...f, role: e.target.value as Member["role"] }))}
-                className="px-3 py-2 rounded-lg border border-border bg-background text-sm transition-colors focus:border-violet-400 focus:outline-none"
-              >
-                <option value="VIEWER">VIEWER</option>
-                <option value="EDITOR">EDITOR</option>
-                <option value="ADMIN">ADMIN</option>
-              </select>
-              <div className="flex gap-2">
-                <motion.button
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.96 }}
-                  transition={spring}
-                  onClick={handleAdd}
-                  className={btnCls("key", "", "sm")}
-                >
-                  추가
-                </motion.button>
-                <motion.button
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.96 }}
-                  transition={spring}
-                  onClick={() => setAdding(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  취소
-                </motion.button>
-              </div>
-            </motion.div>
-          ) : candidates.length > 0 && (
-            <motion.button
-              key="add-btn"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              transition={spring}
-              onClick={() => setAdding(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-border text-xs text-muted-foreground hover:border-violet-400 hover:text-violet-500 transition-colors w-full justify-center"
-            >
-              <Plus className="w-3.5 h-3.5" />멤버 추가
-            </motion.button>
-          )}
-          </AnimatePresence>
-        </div>
-      </motion.div>
-    </motion.div>
+              </ul>
+            </section>
+            {canManage && <section className="min-w-0 space-y-3 rounded-xl bg-secondary/40 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus size={16} />워크스페이스에서 추가</h3>
+              {available.length ? (
+                <>
+                  <ListSearch value={query} onChange={setQuery} label="이름 또는 이메일로 멤버 검색" count={candidates.length} />
+                  <ul className="max-h-56 space-y-1.5 overflow-y-auto">
+                    {candidates.map((person) => (
+                      <li key={person.userId}>
+                        <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-background p-2 shadow-sm transition-colors hover:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-violet-500">
+                          <input type="checkbox" className="size-4 shrink-0 accent-violet-600" checked={selected.includes(person.userId)} disabled={saving}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setSelected((previous) => checked ? [...previous, person.userId] : previous.filter((id) => id !== person.userId));
+                            }} />
+                          <PersonLabel user={person.user} />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {candidates.length === 0 && <p className="text-sm text-muted-foreground">검색 결과가 없어요.</p>}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <RoleSelect label="추가할 멤버의 역할" value={role} onChange={setRole} disabled={saving} />
+                    <button type="button" className={btnCls("key", "", "sm")} disabled={!selected.length || saving} onClick={() => void addMembers()}>
+                      {selected.length ? `${selected.length}명 추가` : "멤버 추가"}
+                    </button>
+                  </div>
+                </>
+              ) : <p className="py-3 text-sm text-muted-foreground">추가할 수 있는 워크스페이스 멤버가 없어요.</p>}
+            </section>}
+          </div>
+        )}
+        {saving && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 size={14} className="motion-safe:animate-spin" />변경 사항 저장 중</p>}
+        {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-sm text-red-700 dark:text-red-300" : "text-sm text-muted-foreground"}>{feedback.text}</p>}
+      </div>
+    </dialog>
   );
 }

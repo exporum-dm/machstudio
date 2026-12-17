@@ -17,7 +17,11 @@ export async function GET() {
      쿼리 수는 그대로다. 왜 로그인 시점에 만들어야 하는지는 ensureAppUser 주석 참고. */
   const loadMemberships = () => prisma.workspaceMember.findMany({
     where: { userId: user.id, workspace: { deletedAt: null } },
-    include: { workspace: { include: { projects: { where: { deletedAt: null }, orderBy: { createdAt: "asc" } } } } },
+    include: { workspace: { include: { projects: {
+      where: { deletedAt: null },
+      orderBy: { createdAt: "asc" },
+      include: { division: { select: { id: true, name: true } } },
+    } } } },
     orderBy: { joinedAt: "asc" },
   });
   const [initialMemberships, dbUser] = await Promise.all([loadMemberships(), ensureAppUser(user)]);

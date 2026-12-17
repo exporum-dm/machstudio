@@ -69,6 +69,7 @@ model Workspace {
   summaryShareEnabled   Boolean  @default(false)
 
   members              WorkspaceMember[]
+  divisions            WorkspaceDivision[]
   projects             Project[]
   utmLinks             UTMLink[]
   shortLinks           ShortLink[]
@@ -102,17 +103,32 @@ model Workspace {
   reminders            Reminder[]
 }
 
+model WorkspaceDivision {
+  id          String @id @default(cuid())
+  name        String
+  workspaceId String
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members   WorkspaceMember[]
+  projects  Project[]
+
+  @@unique([workspaceId, name])
+}
+
 model WorkspaceMember {
   id          String   @id @default(cuid())
   role        Role     @default(MEMBER)
   userId      String
   workspaceId String
+  divisionId  String?
   joinedAt    DateTime @default(now())
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  division  WorkspaceDivision? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
 
   @@unique([userId, workspaceId])
+  @@index([divisionId])
 }
 
 enum Role {
@@ -156,6 +172,7 @@ model Project {
   name                       String
   description                String?
   workspaceId                String
+  divisionId                 String?
   deletedAt                  DateTime?
   analyticsShareToken        String?   @unique
   analyticsShareEnabled      Boolean   @default(false)
@@ -178,6 +195,7 @@ model Project {
   updatedAt                  DateTime  @updatedAt
 
   workspace            Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  division             WorkspaceDivision?         @relation(fields: [divisionId], references: [id], onDelete: SetNull)
   utmLinks             UTMLink[]
   collectSources       CollectSource[]
   collectRecords       CollectRecord[]
@@ -202,6 +220,8 @@ model Project {
   contentItems         ContentItem[]
   eventTaxonomies      EventTaxonomy[]
   creatorPrograms      CreatorProgram[]
+
+  @@index([divisionId])
 }
 
 model AdPerformanceImportBatch {

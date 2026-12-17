@@ -240,6 +240,7 @@ export default function CollectPage() {
           projectId={currentProject.id}
           projectName={currentProject.name}
           workspaceId={workspace.id}
+          canManage={workspace.role === "OWNER" || workspace.role === "ADMIN"}
           onClose={() => setShowMembers(false)}
         />
       )}
