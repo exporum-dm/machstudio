@@ -39,7 +39,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const auth = await authorize(id);
   if ("error" in auth) return auth.error;
-  if (auth.ws.role === "MEMBER") return NextResponse.json({ error: "ADMIN 이상 필요" }, { status: 403 });
+  // 프로젝트 멤버를 넣고 빼는 건 소유자만 — 조직을 정하는 일이다(2026-12-18).
+  if (auth.ws.role !== "OWNER") return NextResponse.json({ error: "프로젝트 멤버는 워크스페이스 소유자만 바꿀 수 있어요." }, { status: 403 });
 
   const body = await request.json();
   const { userId, role } = body as { userId?: string; role?: string };
@@ -79,7 +80,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const { id } = await params;
   const auth = await authorize(id);
   if ("error" in auth) return auth.error;
-  if (auth.ws.role === "MEMBER") return NextResponse.json({ error: "ADMIN 이상 필요" }, { status: 403 });
+  // 프로젝트 멤버를 넣고 빼는 건 소유자만 — 조직을 정하는 일이다(2026-12-18).
+  if (auth.ws.role !== "OWNER") return NextResponse.json({ error: "프로젝트 멤버는 워크스페이스 소유자만 바꿀 수 있어요." }, { status: 403 });
 
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId");

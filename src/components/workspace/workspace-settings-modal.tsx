@@ -486,7 +486,9 @@ export function WorkspaceSettingsModal({ open, onClose }: Props) {
 
   const tabs: { id: ModalTab; label: string; icon: LucideIcon }[] = [
     { id: "general", label: "일반", icon: UserIcon },
-    ...(canManage ? [{ id: "organization" as const, label: "조직", icon: Building2 }, { id: "utm" as const, label: "UTM 규칙", icon: Tag }] : []),
+    // 조직(본부·본부별 프로젝트)은 소유자만 정한다(2026-12-18). 서버도 OWNER 만 받는다.
+    ...(isOwner ? [{ id: "organization" as const, label: "조직", icon: Building2 }] : []),
+    ...(canManage ? [{ id: "utm" as const, label: "UTM 규칙", icon: Tag }] : []),
     // 약관 전문은 조직 자산이라 워크스페이스에 둔다 — 웨비나마다 다시 붙여넣을 값이 아니다(IA 8단계).
     ...(canManage ? [{ id: "consent" as const, label: "약관", icon: FileText }] : []),
   ];

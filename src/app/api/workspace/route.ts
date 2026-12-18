@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/activity";
 import { ensureAppUser } from "@/lib/app-user";
 import { isSuperAdminEmail } from "@/lib/super-admin";
 import { autoJoinCompanyWorkspace, ensureSuperAdminEverywhere } from "@/lib/auto-join";
+import { PROJECT_LIST_INCLUDE, visibleProjectsWhere } from "@/lib/project-visibility";
 
 // 현재 워크스페이스 + 프로젝트 목록
 export async function GET() {
@@ -17,11 +18,7 @@ export async function GET() {
      쿼리 수는 그대로다. 왜 로그인 시점에 만들어야 하는지는 ensureAppUser 주석 참고. */
   const loadMemberships = () => prisma.workspaceMember.findMany({
     where: { userId: user.id, workspace: { deletedAt: null } },
-    include: { workspace: { include: { projects: {
-      where: { deletedAt: null },
-      orderBy: { createdAt: "asc" },
-      include: { divisionAssignments: { select: { division: { select: { id: true, name: true } } } } },
-    } } } },
+    include: { workspace: { select: { id: true, name: true, slug: true } } },
     orderBy: { joinedAt: "asc" },
   });
   const [initialMemberships, dbUser] = await Promise.all([loadMemberships(), ensureAppUser(user)]);
@@ -49,10 +46,20 @@ export async function GET() {
     role: m.role,
   }));
 
+  // 선택기에는 내 본부의 프로젝트만 — 규칙은 project-visibility.ts.
+  const projects = await prisma.project.findMany({
+    where: {
+      workspaceId: memberships[0].workspace.id,
+      ...visibleProjectsWhere({ userId: user.id, divisionId: memberships[0].divisionId, isSuperAdmin }),
+    },
+    orderBy: { createdAt: "asc" },
+    include: PROJECT_LIST_INCLUDE,
+  });
+
   return NextResponse.json({
     workspace: all[0],
     workspaces: all,
-    projects: memberships[0].workspace.projects,
+    projects,
     isSuperAdmin,
   });
 }

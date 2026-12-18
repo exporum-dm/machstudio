@@ -28,10 +28,11 @@ async function authorize(workspaceId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
   const membership = await prisma.workspaceMember.findFirst({
-    where: { userId: user.id, workspaceId, workspace: { deletedAt: null }, role: { in: ["OWNER", "ADMIN"] } },
+    // 조직(본부 · 본부별 프로젝트)은 소유자만 정한다 — 2026-12-18 요청. ADMIN 도 못 바꾼다.
+    where: { userId: user.id, workspaceId, workspace: { deletedAt: null }, role: "OWNER" },
     select: { id: true },
   });
-  if (!membership) return NextResponse.json({ error: "본부를 관리할 권한이 없어요." }, { status: 403 });
+  if (!membership) return NextResponse.json({ error: "본부는 워크스페이스 소유자만 정할 수 있어요." }, { status: 403 });
 }
 
 async function readOrganization(workspaceId: string) {
