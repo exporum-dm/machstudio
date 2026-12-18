@@ -3,6 +3,8 @@ import { Prisma } from "@/generated/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
+import { checkSuperAdminAccess } from "@/lib/super-admin-server";
+import { PROJECT_LIST_INCLUDE, visibleProjectsWhere } from "@/lib/project-visibility";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -13,15 +15,21 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
   const membership = await prisma.workspaceMember.findUnique({
     where: { userId_workspaceId: { userId: user.id, workspaceId: id } },
-    include: { workspace: { include: { projects: {
-      where: { deletedAt: null },
-      orderBy: { createdAt: "asc" },
-      include: { divisionAssignments: { select: { division: { select: { id: true, name: true } } } } },
-    } } } },
+    include: { workspace: true },
   });
 
   if (!membership) return NextResponse.json({ error: "권한 없음" }, { status: 403 });
   if (membership.workspace.deletedAt) return NextResponse.json({ error: "삭제된 워크스페이스" }, { status: 404 });
+
+  // 선택기에는 내 본부의 프로젝트만 — 규칙은 project-visibility.ts.
+  const projects = await prisma.project.findMany({
+    where: {
+      workspaceId: id,
+      ...visibleProjectsWhere({ userId: user.id, divisionId: membership.divisionId, isSuperAdmin: await checkSuperAdminAccess(user) }),
+    },
+    orderBy: { createdAt: "asc" },
+    include: PROJECT_LIST_INCLUDE,
+  });
 
   return NextResponse.json({
     workspace: {
@@ -37,7 +45,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       // 유입경로 도넛 차트 채널별 사용자 지정 색 — { "네이버": "#hex", ... }.
       channelColors: membership.workspace.channelColors,
     },
-    projects: membership.workspace.projects,
+    projects,
   });
 }
 

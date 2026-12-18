@@ -55,11 +55,11 @@ beforeEach(() => {
   mocks.read.mockResolvedValue([]);
 });
 
-it("requires an owner or admin of the active workspace", async () => {
+it("requires the owner of the active workspace", async () => {
   mocks.membership.mockResolvedValue(null);
   expect((await assign("members", "division", ["member"])).status).toBe(403);
   expect(mocks.membership).toHaveBeenCalledWith(expect.objectContaining({
-    where: { userId: "manager", workspaceId: "workspace", workspace: { deletedAt: null }, role: { in: ["OWNER", "ADMIN"] } },
+    where: { userId: "manager", workspaceId: "workspace", workspace: { deletedAt: null }, role: "OWNER" },
   }));
   expect(mocks.moveMembers).not.toHaveBeenCalled();
 });
