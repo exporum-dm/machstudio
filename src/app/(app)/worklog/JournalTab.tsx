@@ -191,7 +191,7 @@ const useIsMobile = () => useSyncExternalStore(subscribeMobile, () => window.mat
 let seq = 0;
 const tmpKey = () => `tmp-${Date.now().toString(36)}-${++seq}`;
 
-export default function JournalTab({ workspaceId, groups, onGoGroups }: { workspaceId: string; groups: WorkGroupDto[]; onGoGroups: () => void }) {
+export default function JournalTab({ workspaceId, divisionId, groups, onGoGroups }: { workspaceId: string; divisionId: string; groups: WorkGroupDto[]; onGoGroups: () => void }) {
   const today = kstToday();
   const isMobile = useIsMobile();
   const [range, setRange] = useState(() => ({ from: shiftDay(weekOf(today).start, -7), to: shiftDay(weekOf(today).end, 14) }));
@@ -200,7 +200,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
   const [isAdmin, setIsAdmin] = useState(false);
   const [showWeekend, setShowWeekend] = useState(false);
   // 보는 사람(열) — null 이면 전체. 사람마다 브라우저에 기억한다.
-  const viewKey = `worklog-cols:${workspaceId}`;
+  const viewKey = `worklog-cols:${workspaceId}:${divisionId}`;
   const [visible, setVisibleState] = useState<string[] | null>(() => {
     if (typeof window === "undefined") return null;
     try { const v = JSON.parse(window.localStorage.getItem(viewKey) ?? "null"); return Array.isArray(v) ? v : null; } catch { return null; }
@@ -257,14 +257,14 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
   const myName = members.find((m) => m.id === me)?.name ?? "나";
 
   const fetchRange = useCallback(async (from: string, to: string, someday: boolean) => {
-    const res = await fetch(`/api/worklog/entries?workspaceId=${workspaceId}&from=${from}&to=${to}${someday ? "&someday=1" : ""}`);
+    const res = await fetch(`/api/worklog/entries?workspaceId=${workspaceId}&divisionId=${divisionId}&from=${from}&to=${to}${someday ? "&someday=1" : ""}`);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { toast.error(data.error ?? "일지를 불러오지 못했어요"); return null; }
     setMe(data.me);
     setIsAdmin(!!data.isAdmin);
     setMembers(data.members ?? []);
     return (data.entries ?? []) as WorkEntryDto[];
-  }, [workspaceId]);
+  }, [workspaceId, divisionId]);
 
   // 늘릴 땐 늘어난 만큼만 따로 읽어 합친다(적고 있던 줄을 덮지 않게). 다시 읽기는 지금까지 늘린 범위 전체.
   const rangeRef = useRef(range);
@@ -377,7 +377,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
         headers: { "Content-Type": "application/json" },
         keepalive: true,
         body: JSON.stringify({
-          workspaceId, date: line.date, common: line.common, sortOrder: line.sortOrder, groupId: line.groupId,
+          workspaceId, divisionId, date: line.date, common: line.common, sortOrder: line.sortOrder, groupId: line.groupId,
           category: line.category, content: line.content, status: line.status, result: line.result, note: line.note,
           authorId: line.common ? undefined : line.authorId,
         }),
@@ -657,6 +657,7 @@ export default function JournalTab({ workspaceId, groups, onGoGroups }: { worksp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workspaceId,
+          divisionId,
           items: drafts.map((d) => ({ date: d.date, common: d.common, sortOrder: d.sortOrder, groupId: d.groupId, category: d.category, content: d.content, status: d.status, authorId: d.common ? undefined : d.authorId })),
         }),
       });

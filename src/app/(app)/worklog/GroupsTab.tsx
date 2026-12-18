@@ -14,7 +14,7 @@ import { FIELD_CLS, FINISH, R } from "@/components/ui/primitives";
 import { defaultReportDate, kstToday, orderGroupsForReport } from "@/lib/worklog";
 import type { WorkGroupDto } from "./types";
 
-export default function GroupsTab({ workspaceId, groups, onChange }: { workspaceId: string; groups: WorkGroupDto[]; onChange: (groups: WorkGroupDto[]) => void }) {
+export default function GroupsTab({ workspaceId, divisionId, groups, onChange }: { workspaceId: string; divisionId: string; groups: WorkGroupDto[]; onChange: (groups: WorkGroupDto[]) => void }) {
   const { projects } = useWorkspace();
   const confirm = useConfirm();
   const [name, setName] = useState("");
@@ -39,7 +39,7 @@ export default function GroupsTab({ workspaceId, groups, onChange }: { workspace
     if (seeding) return;
     setSeeding(true);
     try {
-      const data = await call("POST", { workspaceId, seed: true });
+      const data = await call("POST", { workspaceId, divisionId, seed: true });
       if (data) { onChange(data.groups); toast.success("주간업무보고 양식의 행사를 불러왔어요 — 날짜·프로젝트를 확인해 주세요"); }
     } finally {
       setSeeding(false);
@@ -47,7 +47,7 @@ export default function GroupsTab({ workspaceId, groups, onChange }: { workspace
   };
   const add = async () => {
     if (!name.trim()) return;
-    const data = await call("POST", { workspaceId, name });
+    const data = await call("POST", { workspaceId, divisionId, name });
     if (data) { onChange([...groups, data.group]); setName(""); }
   };
   const patch = async (group: WorkGroupDto, body: Partial<WorkGroupDto>) => {

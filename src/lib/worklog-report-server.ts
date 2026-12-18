@@ -2,7 +2,9 @@ import { projectAdCampaignScope } from "@/lib/ad-campaign-scope";
 import "server-only";
 /**
  * 주간 보고 초안 — 업무일지 줄 + 행사 + (선택) 지표. GET 보고서·AI 다듬기·엑셀이 같이 쓴다.
+ * 본부마다 따로다(2026-12-18) — 줄·행사·저장본 모두 divisionId 로 거른다.
  */
+type Scope = { workspaceId: string; divisionId: string };
 import { prisma } from "@/lib/prisma";
 import {
   buildWeeklyReport, effectiveStatus, normalizeReportRows, reportWindows, shiftDay,
@@ -54,8 +56,8 @@ async function weeklyMetrics(projectIds: string[], week: { start: string; end: s
   return out;
 }
 
-export async function loadGroups(workspaceId: string) {
-  const groups = await prisma.workGroup.findMany({ where: { workspaceId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+export async function loadGroups({ workspaceId, divisionId }: Scope) {
+  const groups = await prisma.workGroup.findMany({ where: { workspaceId, divisionId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   return groups;
 }
 
@@ -64,10 +66,10 @@ export function toGroupInputs(groups: Awaited<ReturnType<typeof loadGroups>>): W
 }
 
 /** 보고 기간(전주 달성 · 금주 목표) 의 일지 줄. */
-export async function loadReportEntries(workspaceId: string, reportDate: string) {
+export async function loadReportEntries({ workspaceId, divisionId }: Scope, reportDate: string) {
   const { last, next } = reportWindows(reportDate);
   const entries = await prisma.workEntry.findMany({
-    where: { workspaceId, date: { gte: new Date(`${last.start}T00:00:00Z`), lte: new Date(`${next.end}T00:00:00Z`) } },
+    where: { workspaceId, divisionId, date: { gte: new Date(`${last.start}T00:00:00Z`), lte: new Date(`${next.end}T00:00:00Z`) } },
     orderBy: [{ date: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
   });
   // 지금 이름이 우선, 계정이 지워졌으면 줄에 적어 둔 이름(퇴사자 줄도 보고서에 남는다).
@@ -86,12 +88,12 @@ export async function loadReportEntries(workspaceId: string, reportDate: string)
 }
 
 export async function buildDraftReport(
-  workspaceId: string,
+  scope: Scope,
   reportDate: string,
   opts: { metrics: boolean },
 ): Promise<WeeklyReport> {
   const [groups, { entries, authorName }, [prev]] = await Promise.all([
-    loadGroups(workspaceId), loadReportEntries(workspaceId, reportDate), loadPreviousReports(workspaceId, reportDate, 1),
+    loadGroups(scope), loadReportEntries(scope, reportDate), loadPreviousReports(scope, reportDate, 1),
   ]);
   // 바로 앞 주(2주 안) 보고서만 잇는다 — 한참 전 보고서의 목표를 끌어오지 않게.
   const previous = prev && prev.reportDate >= shiftDay(reportDate, -13) ? prev.rows : undefined;
@@ -123,8 +125,8 @@ export async function buildDraftReport(
 }
 
 /** 저장된 보고서(있으면). */
-export async function loadSavedReport(workspaceId: string, reportDate: string) {
-  const saved = await prisma.weeklyReport.findUnique({ where: { workspaceId_reportDate: { workspaceId, reportDate: new Date(`${reportDate}T00:00:00Z`) } } });
+export async function loadSavedReport({ workspaceId, divisionId }: Scope, reportDate: string) {
+  const saved = await prisma.weeklyReport.findFirst({ where: { workspaceId, divisionId, reportDate: new Date(`${reportDate}T00:00:00Z`) } });
   if (!saved) return null;
   const { last, next } = reportWindows(reportDate);
   return {
@@ -136,9 +138,9 @@ export async function loadSavedReport(workspaceId: string, reportDate: string) {
 }
 
 /** 보고일 이전에 저장된 보고서 n 개(최근 순) — 지난 보고의 흐름·문체를 잇는 데 쓴다. */
-export async function loadPreviousReports(workspaceId: string, reportDate: string, take: number) {
+export async function loadPreviousReports({ workspaceId, divisionId }: Scope, reportDate: string, take: number) {
   const rows = await prisma.weeklyReport.findMany({
-    where: { workspaceId, reportDate: { lt: new Date(`${reportDate}T00:00:00Z`) } },
+    where: { workspaceId, divisionId, reportDate: { lt: new Date(`${reportDate}T00:00:00Z`) } },
     orderBy: { reportDate: "desc" },
     take,
   });

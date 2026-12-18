@@ -26,7 +26,7 @@ const SOURCE_LABEL: Record<string, string> = { edited: "저장됨", imported: "�
 type Side = "last" | "next";
 type Saved = { source: string; updatedAt: string } | null;
 
-export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: string; hasGroups: boolean }) {
+export default function ReportTab({ workspaceId, divisionId, hasGroups }: { workspaceId: string; divisionId: string; hasGroups: boolean }) {
   const confirm = useConfirm();
   const [date, setDate] = useState(() => defaultReportDate(kstToday()));
   const [hideOwners, setHideOwners] = useState(true);
@@ -61,7 +61,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
     loadingRef.current = true;
     setLoading(true);
     try {
-      const res = await fetch(`/api/worklog/report?workspaceId=${workspaceId}&date=${date}${metrics ? "&metrics=1" : ""}${fresh ? "&fresh=1" : ""}`);
+      const res = await fetch(`/api/worklog/report?workspaceId=${workspaceId}&divisionId=${divisionId}&date=${date}${metrics ? "&metrics=1" : ""}${fresh ? "&fresh=1" : ""}`);
       const json = await res.json().catch(() => null);
       if (seq !== loadSeq.current) return;
       if (!res.ok) { toast.error(json?.error ?? "보고서를 만들지 못했어요"); return; }
@@ -76,7 +76,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
         setLoading(false);
       }
     }
-  }, [workspaceId, date, metrics, applyRows]);
+  }, [workspaceId, divisionId, date, metrics, applyRows]);
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
   const drainSaveQueue = useCallback(async () => {
@@ -92,7 +92,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
           const res = await fetch("/api/worklog/report", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(job),
+            body: JSON.stringify({ ...job, divisionId }),
           });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) toast.error(json.error ?? "저장하지 못했어요");
@@ -109,7 +109,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
       pending.current = null;
       resolve?.();
     }
-  }, []);
+  }, [divisionId]);
 
   const save = useCallback((source: "edited" | "ai" = "edited", scope = { workspaceId, date }): Promise<void> => {
     // 날짜가 바뀐 뒤 실행돼도 고치던 보고일로 가도록 예약 순간의 범위를 담는다.
@@ -214,7 +214,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
       timerJob.current = null;
       setSaveScheduled(false);
       if (pending.current) await pending.current;
-      await fetch(`/api/worklog/report?workspaceId=${workspaceId}&date=${date}`, { method: "DELETE" });
+      await fetch(`/api/worklog/report?workspaceId=${workspaceId}&divisionId=${divisionId}&date=${date}`, { method: "DELETE" });
     }
     await load(true);
   };
@@ -233,7 +233,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
       const res = await fetch("/api/worklog/report/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, date, metrics }),
+        body: JSON.stringify({ workspaceId, divisionId, date, metrics }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(json.error ?? "AI 가 보고서를 쓰지 못했어요"); return; }
@@ -271,7 +271,7 @@ export default function ReportTab({ workspaceId, hasGroups }: { workspaceId: str
   };
   const download = async () => {
     await flush();
-    window.location.href = `/api/worklog/report?workspaceId=${workspaceId}&date=${date}&format=xlsx${hideOwners ? "&hideOwners=1" : ""}${metrics ? "&metrics=1" : ""}`;
+    window.location.href = `/api/worklog/report?workspaceId=${workspaceId}&divisionId=${divisionId}&date=${date}&format=xlsx${hideOwners ? "&hideOwners=1" : ""}${metrics ? "&metrics=1" : ""}`;
   };
 
   const changeDate = async (next: string) => {

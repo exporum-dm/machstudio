@@ -74,7 +74,7 @@ const flush = async () => {
 
 async function renderTab(entries: WorkEntryDto[], me = "u1", onWrite?: (body: Body) => void) {
   mockApi(entries, me, onWrite);
-  act(() => { root.render(<JournalTab workspaceId="ws" groups={groups} onGoGroups={() => {}} />); });
+  act(() => { root.render(<JournalTab workspaceId="ws" divisionId="d1" groups={groups} onGoGroups={() => {}} />); });
   await flush();
 }
 

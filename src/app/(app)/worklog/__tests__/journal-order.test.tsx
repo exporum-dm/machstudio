@@ -65,7 +65,7 @@ const flush = async () => {
 };
 
 async function renderTab() {
-  act(() => { root.render(<JournalTab workspaceId="ws" groups={groups} onGoGroups={() => {}} />); });
+  act(() => { root.render(<JournalTab workspaceId="ws" divisionId="d1" groups={groups} onGoGroups={() => {}} />); });
   await flush();
 }
 
