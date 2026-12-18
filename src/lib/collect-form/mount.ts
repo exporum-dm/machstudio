@@ -39,8 +39,8 @@ import {
 } from "@/lib/collect-form-config";
 import { fill, formCopy, type FormCopy } from "./copy";
 import { isValidCollectEmail } from "@/lib/collect-email";
-import { COUNTRY_DIALS, flagEmoji, isKnownCountry } from "@/lib/collect-country";
-import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries } from "@/lib/collect-residence";
+import { COUNTRY_DIALS, countryForInternationalInput, flagEmoji, isKnownCountry } from "@/lib/collect-country";
+import { KOREA_RESIDENCE, RESIDENCE_COUNTRIES, RESIDENCE_REGIONS, RESIDENCE_SEPARATOR, englishResidenceArea, englishResidenceCountries, residenceCountryCode } from "@/lib/collect-residence";
 import {
   educationFieldVisible, EDUCATION_INTERESTS, EDUCATION_INTEREST_SEPARATOR, EDUCATION_KOREA_2027_SOURCE,
   EDUCATION_OTHER_LABEL, EDUCATION_VISIT_PURPOSE, EDUCATION_VISIT_PURPOSE_OTHER,
@@ -362,6 +362,48 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
    * "기본 국가를 박아두고 아닌 사람만 바꾼다" 가 설계가 정한 동작이다.
    */
   const phoneCountries: Record<string, string> = {};
+  /** 방문자가 국가 칸을 **직접** 고른 전화 항목 — 거주지를 바꿔도 그 선택은 덮어쓰지 않는다. */
+  const phoneCountryPicked = new Set<string>();
+
+  /**
+   * 전화 국가 칸의 첫 값: 이미 고른 거주국 → 설정의 기본 국가.
+   *
+   * 2026-12 해외 참관객 문의: 기본값 KR 에 일본 휴대폰 `090…` 을 쳐서 막혔다(국가 칸을
+   * 못 봤다). 거주국을 이미 알려 준 사람에게까지 한국을 들이밀 이유는 없다.
+   * 브라우저 언어로 추정하지는 않는다 — 영문 폼을 보는 국내 참관객의 KR 을 US 로 바꿔
+   * 오히려 막는다. 방문자가 직접 준 신호(거주국·`+국가번호`)만 따른다.
+   */
+  function initialPhoneCountry(): string {
+    const residence = visibleFields(config, values).find((field) => field.type === "residence");
+    const fromResidence = residence ? residenceCountryCode(values[residence.key]) : undefined;
+    return fromResidence && isKnownCountry(fromResidence) ? fromResidence : config.validation.defaultCountry;
+  }
+
+  /** 전화 국가를 코드에서 바꾼다(거주지·`+국가번호` 입력을 따라갈 때) — 화면의 국가 칸도 같이. */
+  function setPhoneCountry(key: string, code: string): void {
+    if (phoneCountries[key] === code || !isKnownCountry(code)) return;
+    phoneCountries[key] = code;
+    for (const sel of fieldsHost.querySelectorAll<HTMLSelectElement>("select[data-msf-cc]")) {
+      if (sel.dataset.msfCc === key) sel.value = code;
+    }
+    clearIssue(key);
+    const err = document.getElementById(`msf-${opts.sourceId}-${key}-err`);
+    if (err) {
+      err.textContent = "";
+      scheduleDuplicateCheck("phone", key, err);
+    }
+  }
+
+  /** 거주국을 고르면 전화 국가도 따라간다 — 직접 고른 항목과 `+국가번호` 로 친 항목은 빼고. */
+  function followResidence(residence: string): void {
+    const code = residenceCountryCode(residence);
+    if (!code) return;
+    for (const field of visibleFields(config, values)) {
+      if (field.type !== "tel" || phoneCountryPicked.has(field.key)) continue;
+      if (str(values[field.key]).trim().startsWith("+")) continue;
+      setPhoneCountry(field.key, code);
+    }
+  }
 
   /**
    * 접수 상태의 단일 판정. 우선순위: **미리보기 강제 → 서버 확정 → 로컬 시각 계산.**
@@ -429,6 +471,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
       otherOpen.delete(field.key);
       otherText.delete(field.key);
       delete phoneCountries[field.key];
+      phoneCountryPicked.delete(field.key);
       clearIssue(field.key);
       if (field.key === EDUCATION_VISIT_PURPOSE) delete values[EDUCATION_VISIT_PURPOSE_OTHER];
       if (field.type === "email" || field.type === "tel") {
@@ -632,6 +675,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         updateRegionVisibility();
         save();
         updateEducationFields();
+        followResidence(country.value);
       });
       region.addEventListener("change", () => { updateDistrict(); save(); });
       district.addEventListener("change", save);
@@ -948,6 +992,12 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
             if (atEnd) input.setSelectionRange(digits.length, digits.length);
           }
           values[f.key] = input.value;
+          /*
+           * `+81…` 처럼 국가번호를 직접 치면 국가 칸도 그 나라로 맞춘다. 서버는 원래 `+` 가
+           * 이기지만(collect-phone.ts), 화면에 🇰🇷 +82 가 남아 있으면 안 될 것 같아 보인다.
+           */
+          const typedCountry = countryForInternationalInput(input.value, phoneCountries[f.key]);
+          if (typedCountry) setPhoneCountry(f.key, typedCountry);
           clearIssue(f.key);
           err.textContent = "";
           markStarted();
@@ -993,7 +1043,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
          * 값은 국가번호를 붙여 보내지 않고 **고른 국가를 그대로 보낸다** — 앞 0 처리
          * 규칙이 나라마다 달라서(한국은 떼고 이탈리아는 안 뗀다) 붙이면 틀린다.
          */
-        const current = phoneCountries[f.key] ?? config.validation.defaultCountry;
+        const current = phoneCountries[f.key] ?? initialPhoneCountry();
         const sel = h("select", {
           // data-msf-cc — 항목 select(data-msf-key)와 구분되는 표시. 없으면 폼 안의
           // `querySelector("select")` 가 전부 이 국가 칸을 먼저 잡는다.
@@ -1025,6 +1075,7 @@ export function mountCollectForm(opts: MountCollectFormOptions): CollectFormHand
         if (isKnownCountry(current)) sel.value = current.toUpperCase();
         phoneCountries[f.key] = sel.value;
         sel.addEventListener("change", () => {
+          phoneCountryPicked.add(f.key);
           phoneCountries[f.key] = sel.value;
           clearIssue(f.key);
           err.textContent = "";

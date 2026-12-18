@@ -30,6 +30,29 @@ export const COUNTRY_DIALS: readonly CountryDial[] = PACKED.split("|").map((row)
 
 const BY_CODE = new Map(COUNTRY_DIALS.map((c) => [c.code, c]));
 
+/** 여러 나라가 같이 쓰는 국가번호의 대표 국가 — libphonenumber 메타데이터 기준. */
+const MAIN_BY_DIAL: Readonly<Record<string, string>> = {"1":"US","7":"RU","39":"IT","44":"GB","47":"NO","61":"AU","212":"MA","262":"RE","290":"SH","358":"FI","590":"GP","599":"CW"};
+
+/**
+ * `+` 로 시작하는 입력에서 국가를 찾는다 — 국가번호를 직접 친 사람의 국가 칸을 맞춰 주려고.
+ *
+ * 국가번호끼리는 접두어가 겹치지 않는다(E.164) — 앞 1~3자리 중 맞는 길이는 하나뿐이다.
+ * 여러 나라가 같이 쓰는 번호(+1·+7…)는 **이미 고른 나라가 그 번호면 그대로** 두고,
+ * 아니면 대표 국가로 맞춘다. 국가번호를 아직 덜 쳤으면 null.
+ */
+export function countryForInternationalInput(value: string, current?: string): string | null {
+  const digits = /^\s*\+(\d{1,3})/.exec(value)?.[1];
+  if (!digits) return null;
+  for (let len = 1; len <= digits.length; len++) {
+    const dial = digits.slice(0, len);
+    const matches = COUNTRY_DIALS.filter((c) => c.dial === dial);
+    if (!matches.length) continue;
+    const kept = current ? matches.find((c) => c.code === current.toUpperCase()) : undefined;
+    return kept?.code ?? MAIN_BY_DIAL[dial] ?? matches[0].code;
+  }
+  return null;
+}
+
 /** 아는 국가 코드인가 — 제출로 들어온 값을 그대로 믿지 않기 위한 판정. */
 export function isKnownCountry(code: unknown): boolean {
   return typeof code === "string" && BY_CODE.has(code.toUpperCase());

@@ -1210,3 +1210,67 @@ describe("전화 국가 목록 언어", () => {
     expect(list).toEqual(sorted);
   });
 });
+
+/**
+ * 전화 국가를 방문자가 준 신호에 맞춘다 — 2026-12 해외 참관객이 기본값 KR 에 일본 번호를
+ * 쳐서 막힌 문의에서. 국가 칸을 못 보는 사람이 있다.
+ */
+describe("전화 국가 자동 맞춤", () => {
+  const form = () => normalizeCollectForm({
+    defaultLocale: "ko",
+    fields: [
+      { key: "residence", type: "residence", label: { ko: "국가·거주지" }, required: true, enabled: true },
+      { key: "phone", type: "tel", label: { ko: "휴대전화" }, required: true, enabled: true },
+    ],
+    validation: { defaultCountry: "KR" },
+    consent: { privacy: { enabled: false } },
+  });
+  const cc = () => host.querySelector<HTMLSelectElement>("select.msf-tel-cc")!;
+  const residence = () => host.querySelector<HTMLSelectElement>("select.msf-select")!;
+  const typePhone = (v: string) => {
+    const el = host.querySelector<HTMLInputElement>('input[type="tel"]')!;
+    el.value = v;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const pick = (sel: HTMLSelectElement, value: string) => {
+    sel.value = value;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  it("+국가번호를 치면 국가 칸이 그 나라로 바뀐다", () => {
+    mount({ config: form(), preview: false, forceStatus: "open" });
+    expect(cc().value).toBe("KR");
+    typePhone("+8");
+    expect(cc().value).toBe("KR");  // 아직 국가번호가 덜 쳐졌다
+    typePhone("+819012345678");
+    expect(cc().value).toBe("JP");
+  });
+
+  it("여러 나라가 쓰는 번호는 이미 고른 나라를 지킨다", () => {
+    mount({ config: form(), preview: false, forceStatus: "open" });
+    pick(cc(), "CA");
+    typePhone("+14165550123");
+    expect(cc().value).toBe("CA");
+    pick(cc(), "KR");
+    typePhone("+14165550124");
+    expect(cc().value).toBe("US");
+  });
+
+  it("거주국을 고르면 전화 국가가 따라간다", () => {
+    mount({ config: form(), preview: false, forceStatus: "open" });
+    pick(residence(), "일본 +81");
+    expect(cc().value).toBe("JP");
+  });
+
+  it("전화 국가를 직접 고른 뒤엔 거주국을 바꿔도 덮지 않는다", () => {
+    mount({ config: form(), preview: false, forceStatus: "open" });
+    pick(cc(), "VN");
+    pick(residence(), "일본 +81");
+    expect(cc().value).toBe("VN");
+  });
+
+  it("오류 문구가 해외 번호 해결 방법을 알려 준다", () => {
+    expect(formCopy("ko").invalidPhone).toContain("+국가번호");
+    expect(formCopy("en").invalidPhone).toContain("country code");
+  });
+});
