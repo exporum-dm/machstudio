@@ -4,7 +4,9 @@ const mocks = vi.hoisted(() => ({
   membership: vi.fn(),
   findDivision: vi.fn(),
   moveMembers: vi.fn(),
-  moveProjects: vi.fn(),
+  countProjects: vi.fn(),
+  addProjects: vi.fn(),
+  removeProjects: vi.fn(),
   read: vi.fn(),
 }));
 
@@ -15,7 +17,8 @@ vi.mock("@/lib/prisma", () => {
   const client = {
     workspaceDivision: { findFirst: mocks.findDivision, findMany: mocks.read },
     workspaceMember: { findFirst: mocks.membership, findMany: mocks.read, updateMany: mocks.moveMembers },
-    project: { findMany: mocks.read, updateMany: mocks.moveProjects },
+    project: { findMany: mocks.read, count: mocks.countProjects },
+    projectDivision: { createMany: mocks.addProjects, deleteMany: mocks.removeProjects },
   };
   return {
     prisma: {
@@ -36,12 +39,19 @@ function assign(kind: string, divisionId: string | null, ids: string[]) {
   }), context);
 }
 
+function assignProjects(divisionId: string, ids: string[], assigned = true) {
+  return POST(new Request("https://example.test", {
+    method: "POST",
+    body: JSON.stringify({ action: "project-assignment", divisionId, ids, assigned }),
+  }), context);
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.membership.mockResolvedValue({ id: "membership" });
   mocks.findDivision.mockResolvedValue({ id: "division" });
   mocks.moveMembers.mockResolvedValue({ count: 1 });
-  mocks.moveProjects.mockResolvedValue({ count: 1 });
+  mocks.countProjects.mockResolvedValue(1);
   mocks.read.mockResolvedValue([]);
 });
 
@@ -56,19 +66,32 @@ it("requires an owner or admin of the active workspace", async () => {
 
 it("rejects a division outside the active workspace before moving any projects", async () => {
   mocks.findDivision.mockResolvedValue(null);
-  expect((await assign("projects", "other-division", ["project"])).status).toBe(404);
+  expect((await assignProjects("other-division", ["project"])).status).toBe(404);
   expect(mocks.findDivision).toHaveBeenCalledWith(expect.objectContaining({
     where: { id: "other-division", workspaceId: "workspace" },
   }));
-  expect(mocks.moveProjects).not.toHaveBeenCalled();
+  expect(mocks.addProjects).not.toHaveBeenCalled();
 });
 
 it("scopes project assignments to active projects in the workspace", async () => {
-  expect((await assign("projects", "division", ["project", "project"])).status).toBe(200);
-  expect(mocks.moveProjects).toHaveBeenCalledWith({
+  expect((await assignProjects("division", ["project", "project"])).status).toBe(200);
+  expect(mocks.countProjects).toHaveBeenCalledWith({
     where: { workspaceId: "workspace", deletedAt: null, id: { in: ["project"] } },
-    data: { divisionId: "division" },
   });
+  expect(mocks.addProjects).toHaveBeenCalledWith({
+    data: [{ projectId: "project", divisionId: "division" }], skipDuplicates: true,
+  });
+  expect(mocks.removeProjects).not.toHaveBeenCalled();
+});
+
+it("removes only the selected division from a shared project", async () => {
+  expect((await assignProjects("division", ["project"], false)).status).toBe(200);
+  expect(mocks.removeProjects).toHaveBeenCalledWith({ where: { divisionId: "division", projectId: { in: ["project"] } } });
+});
+
+it("rejects project batches containing an inaccessible project", async () => {
+  expect((await assignProjects("division", ["project", "other-project"])).status).toBe(404);
+  expect(mocks.addProjects).not.toHaveBeenCalled();
 });
 
 it("clears a division without removing the workspace member", async () => {

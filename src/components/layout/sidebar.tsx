@@ -85,10 +85,12 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
   const projectRows = useMemo(() => {
     const groups = new Map<string, { name: string; projects: typeof projects }>();
     for (const project of projects) {
-      const key = project.division?.id ?? "";
-      const group = groups.get(key) ?? { name: project.division?.name ?? "미배정", projects: [] };
-      group.projects.push(project);
-      groups.set(key, group);
+      const divisions = project.divisionAssignments?.map(({ division }) => division) ?? [];
+      for (const { id, name } of divisions.length ? divisions : [{ id: "", name: "미배정" }]) {
+        const group = groups.get(id) ?? { name, projects: [] };
+        group.projects.push(project);
+        groups.set(id, group);
+      }
     }
     const sorted = [...groups.entries()].sort(([leftId, left], [rightId, right]) => {
       if (!leftId) return 1;
@@ -97,6 +99,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
     });
     return sorted.flatMap(([id, group]) => group.projects.map((project, index) => ({
       project,
+      key: `${id}:${project.id}`,
       heading: index === 0 && (id || sorted.length > 1) ? group.name : null,
     })));
   }, [projects]);
@@ -130,6 +133,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
   const [newProjectName, setNewProjectName] = useState("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [editingProjectRow, setEditingProjectRow] = useState<string | null>(null);
   const [editingProjectName, setEditingProjectName] = useState("");
   const [isRenamingProject, setIsRenamingProject] = useState(false);
 
@@ -262,7 +266,8 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
     } finally { setIsCreatingProject(false); }
   };
 
-  const startRenameProject = (project: { id: string; name: string }) => {
+  const startRenameProject = (project: { id: string; name: string }, row: string) => {
+    setEditingProjectRow(row);
     setShowNewProject(false);
     setEditingProjectId(project.id);
     setEditingProjectName(project.name);
@@ -270,6 +275,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
 
   const cancelRenameProject = () => {
     setEditingProjectId(null);
+    setEditingProjectRow(null);
     setEditingProjectName("");
   };
 
@@ -496,10 +502,10 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
               {projects.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-3">프로젝트가 없어요</p>
               ) : (
-                projectRows.map(({ project, heading }) => (
-                  <div key={project.id}>
+                projectRows.map(({ project, heading, key }) => (
+                  <div key={key}>
                     {heading && <p title={heading} className="truncate px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{heading}</p>}
-                    {editingProjectId === project.id ? (
+                    {editingProjectRow === key ? (
                       <div className="px-2 py-1.5 space-y-2">
                         <input
                           autoFocus
@@ -554,7 +560,7 @@ export function Sidebar({ expoHomepageEnabled = false }: SidebarProps = {}) {
                         )}
                         <button
                           type="button"
-                          onClick={() => startRenameProject(project)}
+                          onClick={() => startRenameProject(project, key)}
                           className="rounded-lg p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-background hover:text-foreground group-hover:opacity-100 focus:opacity-100"
                           aria-label={`${project.name} 이름 변경`}
                           title="프로젝트 이름 변경"
