@@ -33,6 +33,38 @@ function toGa4Date(date: Date) {
   return kst.toISOString().slice(0, 10);
 }
 
+export async function getGa4SessionsByCampaignId(options: {
+  propertyId: string;
+  campaignIds: string[];
+  from: Date;
+  to: Date;
+}): Promise<Record<string, number> | null> {
+  if (!options.campaignIds.length) return {};
+  const client = getClient();
+  if (!client) return null;
+
+  try {
+    const [response] = await client.runReport({
+      property: `properties/${options.propertyId}`,
+      dateRanges: [{ startDate: toGa4Date(options.from), endDate: toGa4Date(options.to) }],
+      dimensions: [{ name: "sessionCampaignId" }],
+      metrics: [{ name: "sessions" }],
+      dimensionFilter: { filter: {
+        fieldName: "sessionCampaignId",
+        inListFilter: { values: options.campaignIds, caseSensitive: true },
+      } },
+      limit: options.campaignIds.length,
+    }, { timeout: 12000 });
+    return Object.fromEntries((response.rows ?? []).flatMap((row) => {
+      const id = row.dimensionValues?.[0]?.value;
+      return id ? [[id, Number(row.metricValues?.[0]?.value) || 0]] : [];
+    }));
+  } catch (error) {
+    console.error("[ga4] creator campaign sessions unavailable", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
+}
+
 export async function getGa4ActiveUsers(options: {
   propertyId: string;
   pagePathPrefix?: string | null;

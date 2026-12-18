@@ -20,7 +20,7 @@ export async function GET() {
     include: { workspace: { include: { projects: {
       where: { deletedAt: null },
       orderBy: { createdAt: "asc" },
-      include: { division: { select: { id: true, name: true } } },
+      include: { divisionAssignments: { select: { division: { select: { id: true, name: true } } } } },
     } } } },
     orderBy: { joinedAt: "asc" },
   });

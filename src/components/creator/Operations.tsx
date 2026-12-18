@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { creatorEntryPath } from "@/lib/creator/entry";
-import { assignmentStageKey, assignmentStages, creatorUtmDestination, latestSubmission, webUrl, platforms, missionSchema, workQueue, type AssignmentStage, type CreatorAction } from "@/lib/creator/model";
+import { assignmentStageKey, assignmentStages, latestSubmission, webUrl, platforms, missionSchema, workQueue, type AssignmentStage, type CreatorAction } from "@/lib/creator/model";
 import { kstDateString, kstDateTimeLocalInput, kstDateTimeLocalToIso } from "@/lib/datetime";
 import type { CreatorContact, CreatorMissionView, CreatorPerson, CreatorProgramView, CreatorView } from "@/lib/creator/types";
 import { History } from "./CreatorPortal";
@@ -243,44 +243,79 @@ function MissionStatus({ missions, work }: { missions: CreatorMissionView[]; wor
   </section>;
 }
 
+type Traffic = { status: "ready"; sessions: Record<string, number> } | { status: "unconfigured" | "unavailable" };
+
 function ConversionMetrics({ program, registrations }: { program: CreatorProgramView; registrations: CreatorView["registrations"] }) {
   const [range, setRange] = useState(14);
   const [now] = useState(() => Date.now());
-  const usesDirectLinks = Boolean(creatorUtmDestination(program.utm));
+  const [result, setResult] = useState<{ url: string; data: Traffic } | null>(null);
+  const trafficUrl = `/api/creators/${program.id}/traffic?days=${range}`;
+  const traffic = result?.url === trafficUrl ? result.data : null;
   const links = program.participants.flatMap((person) => person.links.map((link) => ({ ...link, person: person.name })));
+  const hasLinks = links.length > 0;
+
+  useEffect(() => {
+    if (!hasLinks) return;
+    const controller = new AbortController();
+    void fetch(trafficUrl, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const data: Traffic = await response.json();
+        if (!controller.signal.aborted) setResult({ url: trafficUrl, data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ url: trafficUrl, data: { status: "unavailable" } });
+      });
+    return () => controller.abort();
+  }, [hasLinks, trafficUrl]);
+
+  const days = Array.from({ length: range }, (_, index) => ({
+    day: kstDateString(now - (range - 1 - index) * 86400000),
+    value: 0,
+  }));
   const totals = new Map<string, number>();
   const daily = new Map<string, number>();
+  let registered = 0;
   registrations.forEach(({ utmId, day, count }) => {
+    if (day < days[0].day || day > days[days.length - 1].day) return;
     totals.set(utmId, (totals.get(utmId) ?? 0) + count);
     daily.set(day, (daily.get(day) ?? 0) + count);
+    registered += count;
   });
-  const registered = registrations.reduce((sum, item) => sum + item.count, 0);
-  const days = Array.from({ length: range }, (_, index) => {
-    const day = kstDateString(now - (range - 1 - index) * 86400000);
-    return { day, value: daily.get(day) ?? 0 };
-  });
+  for (const item of days) item.value = daily.get(item.day) ?? 0;
+  const sessions = traffic?.status === "ready" ? traffic.sessions : null;
+  const totalSessions = links.reduce((sum, link) => sum + (sessions?.[link.code] ?? 0), 0);
   const max = Math.max(1, ...days.map(({ value }) => value));
   return <section className={panel + " grid gap-4"}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-xl font-semibold">방문객 등록 성과</h2>
-        {program.registrationSourceId && <p className="mt-1 text-sm text-muted-foreground">등록 {registered.toLocaleString()}건 · {usesDirectLinks ? "기존 링크 클릭" : "링크 클릭"} {links.reduce((sum, link) => sum + link.clicks, 0).toLocaleString()}회</p>}
+        <p className="mt-1 text-sm text-muted-foreground">
+          {program.registrationSourceId && `등록 ${registered.toLocaleString()}건`}
+          {sessions && `${program.registrationSourceId ? " · " : ""}UTM 유입 ${totalSessions.toLocaleString()}세션`}
+        </p>
       </div>
-      {program.registrationSourceId && <select aria-label="일별 등록 기간" className={input} value={range} onChange={(event) => setRange(Number(event.target.value))}>{[7, 14, 30, 60].map((days) => <option key={days} value={days}>최근 {days}일</option>)}</select>}
+      {(program.registrationSourceId || hasLinks) && <select aria-label="성과 조회 기간" className={input} value={range} onChange={(event) => setRange(Number(event.target.value))}>{[7, 14, 30, 60].map((days) => <option key={days} value={days}>최근 {days}일</option>)}</select>}
     </div>
-    {program.registrationSourceId ? <>
+    {program.registrationSourceId && <>
       <ol aria-label="일별 등록 건수" className="flex h-28 items-end gap-1 rounded-xl bg-muted/25 px-3 pb-1 pt-4 sm:gap-2">
         {days.map(({ day, value }) => <li key={day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={day + " · " + value + "건"}>
           <span className="sr-only">{day} {value}건</span><div aria-hidden="true" className="min-h-px w-full max-w-8 rounded-t bg-primary/70" style={{ height: (value / max * 100) + "%" }} />
         </li>)}
       </ol>
       <div className="-mt-3 flex justify-between text-xs text-muted-foreground"><span>{days[0]?.day}</span><span>{days.at(-1)?.day}</span></div>
-      {links.length ? <div className="overflow-x-auto"><table className="w-full min-w-72 text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">크리에이터</th><th>채널</th><th className="text-right">{usesDirectLinks ? "기존 링크 클릭" : "클릭"}</th><th className="text-right">등록</th></tr></thead>
-        <tbody>{links.sort((a, b) => (totals.get(b.code) ?? 0) - (totals.get(a.code) ?? 0)).map((link) => <tr key={link.code} className="border-t border-border/50">
-          <td className="py-2">{link.person}</td><td>{link.platform}</td><td className="text-right tabular-nums">{link.clicks}</td><td className="text-right font-semibold tabular-nums">{totals.get(link.code) ?? 0}</td>
+    </>}
+      {hasLinks ? <div className="overflow-x-auto"><table className="w-full min-w-72 text-sm">
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">크리에이터</th><th>채널</th><th className="text-right">UTM 유입 세션</th><th className="text-right">등록</th></tr></thead>
+        <tbody>{links.sort((a, b) => (sessions?.[b.code] ?? 0) - (sessions?.[a.code] ?? 0) || (totals.get(b.code) ?? 0) - (totals.get(a.code) ?? 0)).map((link) => <tr key={link.code} className="border-t border-border/50">
+          <td className="py-2">{link.person}</td><td>{link.platform}</td><td className="text-right tabular-nums">{sessions ? (sessions[link.code] ?? 0).toLocaleString() : "—"}</td><td className="text-right font-semibold tabular-nums">{program.registrationSourceId ? (totals.get(link.code) ?? 0).toLocaleString() : "—"}</td>
         </tr>)}</tbody>
       </table></div> : <Empty>선발자에게 홍보 계정을 추가하면 채널별 성과가 표시돼요.</Empty>}
-    </> : <Empty>설정에서 방문객 등록 폼을 연결하면 홍보 링크로 유입된 등록을 집계해요.</Empty>}
+    {hasLinks && !sessions && <p role="status" className="text-xs text-muted-foreground">
+      {traffic?.status === "unconfigured" ? "프로젝트에 GA4 속성을 연결하면 UTM 유입 세션이 표시돼요."
+        : traffic?.status === "unavailable" ? "GA4 유입 데이터를 불러오지 못했어요."
+        : "GA4 유입 데이터를 불러오는 중이에요."}
+    </p>}
+    {!program.registrationSourceId && <p className="text-xs text-muted-foreground">방문객 등록 폼을 연결하면 홍보 링크로 유입된 등록을 집계해요.</p>}
   </section>;
 }
 

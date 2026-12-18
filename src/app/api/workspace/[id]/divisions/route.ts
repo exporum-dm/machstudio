@@ -12,8 +12,14 @@ const change = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("assign"),
     divisionId: identifier.nullable(),
-    kind: z.enum(["members", "projects"]),
+    kind: z.literal("members"),
     ids: z.array(identifier).min(1).max(100),
+  }),
+  z.object({
+    action: z.literal("project-assignment"),
+    divisionId: identifier,
+    ids: z.array(identifier).min(1).max(100),
+    assigned: z.boolean(),
   }),
 ]);
 
@@ -38,11 +44,13 @@ async function readOrganization(workspaceId: string) {
     }),
     prisma.project.findMany({
       where: { workspaceId, deletedAt: null },
-      select: { id: true, name: true, divisionId: true },
+      select: { id: true, name: true, divisionAssignments: { select: { divisionId: true } } },
       orderBy: { name: "asc" },
     }),
   ]);
-  return { divisions, members, projects };
+  return { divisions, members, projects: projects.map(({ divisionAssignments, ...project }) => ({
+    ...project, divisionIds: divisionAssignments.map(({ divisionId }) => divisionId),
+  })) };
 }
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -80,7 +88,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         break;
       }
       case "assign": {
-        const { divisionId, kind } = data;
+        const { divisionId } = data;
         const ids = [...new Set(data.ids)];
         await prisma.$transaction(async (tx) => {
           if (divisionId && !await tx.workspaceDivision.findFirst({
@@ -88,11 +96,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             select: { id: true },
           })) throw new InvalidAssignment();
 
-          const where = { workspaceId, id: { in: ids } };
-          const updated = kind === "members"
-            ? await tx.workspaceMember.updateMany({ where, data: { divisionId } })
-            : await tx.project.updateMany({ where: { ...where, deletedAt: null }, data: { divisionId } });
+          const updated = await tx.workspaceMember.updateMany({
+            where: { workspaceId, id: { in: ids } },
+            data: { divisionId },
+          });
           if (updated.count !== ids.length) throw new InvalidAssignment();
+        });
+        selectedDivisionId = divisionId;
+        break;
+      }
+      case "project-assignment": {
+        const { divisionId, assigned } = data;
+        const ids = [...new Set(data.ids)];
+        await prisma.$transaction(async (tx) => {
+          const division = await tx.workspaceDivision.findFirst({ where: { id: divisionId, workspaceId }, select: { id: true } });
+          if (!division) throw new InvalidAssignment();
+          const count = await tx.project.count({ where: { workspaceId, deletedAt: null, id: { in: ids } } });
+          if (count !== ids.length) throw new InvalidAssignment();
+          if (assigned) {
+            await tx.projectDivision.createMany({ data: ids.map((projectId) => ({ projectId, divisionId })), skipDuplicates: true });
+          } else {
+            await tx.projectDivision.deleteMany({ where: { divisionId, projectId: { in: ids } } });
+          }
         });
         selectedDivisionId = divisionId;
         break;

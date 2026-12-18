@@ -6,7 +6,7 @@ interface Project {
   id: string;
   name: string;
   description: string | null;
-  division?: { id: string; name: string } | null;
+  divisionAssignments?: { division: { id: string; name: string } }[];
 }
 
 interface Workspace {

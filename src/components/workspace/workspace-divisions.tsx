@@ -7,7 +7,7 @@ import { btnCls } from "@/components/ui/primitives";
 import { useWorkspace } from "@/contexts/workspace";
 
 type Division = { id: string; name: string };
-type Entry = { id: string; name: string; detail?: string; divisionId: string | null };
+type Entry = { id: string; name: string; detail?: string; divisionIds: string[] };
 type Organization = {
   divisions: Division[];
   members: { id: string; divisionId: string | null; user: { name: string | null; email: string } }[];
@@ -16,7 +16,8 @@ type Organization = {
 type Kind = "members" | "projects";
 type Change = { action: "create"; name: string }
   | { action: "rename"; divisionId: string; name: string }
-  | { action: "assign"; divisionId: string | null; kind: Kind; ids: string[] };
+  | { action: "assign"; divisionId: string | null; kind: "members"; ids: string[] }
+  | { action: "project-assignment"; divisionId: string; ids: string[]; assigned: boolean };
 
 const inputClass = "min-w-0 rounded-lg bg-background px-3 py-2 text-sm shadow-sm ring-1 ring-border focus-visible:outline-2 focus-visible:outline-violet-500";
 
@@ -67,7 +68,7 @@ export function WorkspaceDivisions({ workspaceId }: { workspaceId: string }) {
         setEditedName(change.name);
         if (change.action === "create") setNewName("");
       }
-      if (change.action === "rename" || (change.action === "assign" && change.kind === "projects")) void refreshProjects();
+      if (change.action === "rename" || change.action === "project-assignment") void refreshProjects();
       setFeedback({ error: false, text: "변경 사항을 저장했어요." });
       return true;
     } catch {
@@ -85,12 +86,12 @@ export function WorkspaceDivisions({ workspaceId }: { workspaceId: string }) {
   if (!organization) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={16} className="motion-safe:animate-spin" />본부 불러오는 중</p>;
 
   const members = organization.members.map(({ id, divisionId, user }) => ({
-    id, divisionId, name: user.name || user.email, detail: user.name ? user.email : undefined,
+    id, divisionIds: divisionId ? [divisionId] : [], name: user.name || user.email, detail: user.name ? user.email : undefined,
   }));
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">본부별로 담당 멤버와 프로젝트를 배정하세요. 워크스페이스 멤버는 다른 본부의 프로젝트도 볼 수 있어요.</p>
+      <p className="text-sm text-muted-foreground">프로젝트는 여러 본부에 함께 배정할 수 있어요. 워크스페이스 멤버는 다른 본부의 프로젝트도 볼 수 있어요.</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         if (!saving && newName.trim()) void save({ action: "create", name: newName.trim() });
@@ -145,10 +146,13 @@ function AssignmentList({ kind, division, divisions, entries, saving, save }: {
   const [selected, setSelected] = useState<string[]>([]);
   const label = kind === "members" ? "멤버" : "프로젝트";
   const Icon = kind === "members" ? Users : FolderOpen;
-  const assigned = entries.filter((entry) => entry.divisionId === division.id);
-  const available = entries.filter((entry) => entry.divisionId !== division.id);
+  const assigned = entries.filter((entry) => entry.divisionIds.includes(division.id));
+  const available = entries.filter((entry) => !entry.divisionIds.includes(division.id));
   const search = query.trim().toLowerCase();
   const candidates = available.filter(({ name, detail }) => name.toLowerCase().includes(search) || detail?.toLowerCase().includes(search));
+  const changeAssignment = (ids: string[], assigned: boolean) => save(kind === "projects"
+    ? { action: "project-assignment", divisionId: division.id, ids, assigned }
+    : { action: "assign", kind, divisionId: assigned ? division.id : null, ids });
 
   return (
     <section className="min-w-0 space-y-3 rounded-xl bg-secondary/40 p-3">
@@ -163,7 +167,7 @@ function AssignmentList({ kind, division, divisions, entries, saving, save }: {
               </span>
               <button type="button" aria-label={`${entry.name} 배정 해제`} disabled={saving}
                 className="shrink-0 rounded-md px-1 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
-                onClick={() => void save({ action: "assign", divisionId: null, kind, ids: [entry.id] })}>배정 해제</button>
+                onClick={() => void changeAssignment([entry.id], false)}>배정 해제</button>
             </li>
           ))}
         </ul>
@@ -183,7 +187,9 @@ function AssignmentList({ kind, division, divisions, entries, saving, save }: {
                   <span className="min-w-0 flex-1 break-words">
                     {entry.name}
                     {entry.detail && <span className="block text-xs text-muted-foreground">{entry.detail}</span>}
-                    {entry.divisionId && <span className="block text-xs text-muted-foreground">현재 {divisions.find((item) => item.id === entry.divisionId)?.name}</span>}
+                    {entry.divisionIds.length > 0 && <span className="block text-xs text-muted-foreground">
+                      현재 {divisions.filter((item) => entry.divisionIds.includes(item.id)).map((item) => item.name).join(", ")}
+                    </span>}
                   </span>
                 </label>
               </li>
@@ -191,7 +197,7 @@ function AssignmentList({ kind, division, divisions, entries, saving, save }: {
           </ul> : <p className="text-sm text-muted-foreground">검색 결과가 없어요.</p>}
           <button type="button" className={btnCls("quiet", "", "sm")} disabled={!selected.length || saving}
             onClick={async () => {
-              if (await save({ action: "assign", divisionId: division.id, kind, ids: selected })) setSelected([]);
+              if (await changeAssignment(selected, true)) setSelected([]);
             }}>{selected.length ? `${label} ${selected.length}${kind === "members" ? "명" : "개"} 배정` : `${label} 배정`}</button>
         </div>
       )}

@@ -64,7 +64,7 @@ export async function getCreatorProgram(programId: string) {
       id: true, name: true, version: true,
       project: {
         select: {
-          id: true, name: true, workspaceId: true,
+          id: true, name: true, workspaceId: true, ga4PropertyId: true,
           workspace: { select: { members: { where: { userId: user.id }, select: { role: true }, take: 1 } } },
         },
       },

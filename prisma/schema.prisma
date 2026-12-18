@@ -111,8 +111,19 @@ model WorkspaceDivision {
   workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   members   WorkspaceMember[]
   projects  Project[]
+  projectAssignments ProjectDivision[]
 
   @@unique([workspaceId, name])
+}
+
+model ProjectDivision {
+  projectId  String
+  divisionId String
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  division   WorkspaceDivision @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, divisionId])
+  @@index([divisionId])
 }
 
 model WorkspaceMember {
@@ -172,6 +183,7 @@ model Project {
   name                       String
   description                String?
   workspaceId                String
+  /// Legacy single-division column retained for rolling deployments.
   divisionId                 String?
   deletedAt                  DateTime?
   analyticsShareToken        String?   @unique
@@ -196,6 +208,7 @@ model Project {
 
   workspace            Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   division             WorkspaceDivision?         @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  divisionAssignments  ProjectDivision[]
   utmLinks             UTMLink[]
   collectSources       CollectSource[]
   collectRecords       CollectRecord[]
