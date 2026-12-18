@@ -1,10 +1,11 @@
 /**
  * 업무일지 "행사"(주간 보고의 줄) — GET ?workspaceId · POST · PATCH · DELETE ?id
  * POST { workspaceId, seed: true } 는 비어 있을 때 DM 주간업무보고 양식의 행사 목록을 넣는다.
+ * 행사도 본부마다 따로다(2026-12-18, ?divisionId · body.divisionId) — lib/worklog-scope.ts.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireWorkspaceMember } from "@/lib/workspace-access";
+import { requireWorklogRowAccess, requireWorklogScope } from "@/lib/worklog-scope";
 import { isValidDay } from "@/lib/worklog";
 
 const dayOrNull = (v: unknown) => (isValidDay(v) ? new Date(`${v}T00:00:00Z`) : null);
@@ -32,34 +33,50 @@ function serialize(g: { id: string; name: string; projectId: string | null; star
   return { id: g.id, name: g.name, projectId: g.projectId, startDate: toDay(g.startDate), endDate: toDay(g.endDate), archived: g.archived, sortOrder: g.sortOrder, aliases: g.aliases };
 }
 
-async function projectInWorkspace(projectId: unknown, workspaceId: string): Promise<string | null | "invalid"> {
+/** 행사에 붙일 프로젝트 — 그 본부에 배정된 것만(보고서 지표가 다른 본부 숫자를 끌어오지 않게). */
+async function projectInDivision(projectId: unknown, workspaceId: string, divisionId: string | null): Promise<string | null | "invalid"> {
   if (projectId === null || projectId === "" || projectId === undefined) return null;
   if (typeof projectId !== "string") return "invalid";
-  const p = await prisma.project.findFirst({ where: { id: projectId, workspaceId, deletedAt: null }, select: { id: true } });
+  if (!divisionId) return "invalid";
+  const p = await prisma.project.findFirst({
+    where: { id: projectId, workspaceId, deletedAt: null, divisionAssignments: { some: { divisionId } } },
+    select: { id: true },
+  });
   return p ? p.id : "invalid";
 }
 
 export async function GET(request: Request) {
-  const workspaceId = new URL(request.url).searchParams.get("workspaceId");
-  const access = await requireWorkspaceMember(workspaceId);
+  const { searchParams } = new URL(request.url);
+  const workspaceId = searchParams.get("workspaceId");
+  const access = await requireWorklogScope(workspaceId, searchParams.get("divisionId"));
   if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
-  const groups = await prisma.workGroup.findMany({ where: { workspaceId: workspaceId! }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
-  return NextResponse.json({ groups: groups.map(serialize) });
+  const groups = await prisma.workGroup.findMany({ where: { workspaceId: workspaceId!, divisionId: access.divisionId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  return NextResponse.json({
+    groups: groups.map(serialize),
+    divisionId: access.divisionId,
+    divisions: access.divisions,
+    canSwitchDivision: access.canSwitchDivision,
+  });
 }
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : null;
-  const access = await requireWorkspaceMember(workspaceId);
+  const access = await requireWorklogScope(workspaceId, body.divisionId);
   if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+  const divisionId = access.divisionId;
 
   if (body.seed === true) {
-    const existing = await prisma.workGroup.count({ where: { workspaceId: workspaceId! } });
+    const existing = await prisma.workGroup.count({ where: { workspaceId: workspaceId!, divisionId } });
     if (existing > 0) return NextResponse.json({ error: "이미 행사가 있어요" }, { status: 409 });
-    const projects = await prisma.project.findMany({ where: { workspaceId: workspaceId!, deletedAt: null }, select: { id: true, name: true } });
+    const projects = await prisma.project.findMany({
+      where: { workspaceId: workspaceId!, deletedAt: null, divisionAssignments: { some: { divisionId } } },
+      select: { id: true, name: true },
+    });
     await prisma.workGroup.createMany({
       data: SEED.map((s, i) => ({
         workspaceId: workspaceId!,
+        divisionId,
         name: s.name,
         startDate: dayOrNull(s.start),
         endDate: dayOrNull(s.end),
@@ -68,17 +85,17 @@ export async function POST(request: Request) {
         aliases: s.aliases,
       })),
     });
-    const groups = await prisma.workGroup.findMany({ where: { workspaceId: workspaceId! }, orderBy: { sortOrder: "asc" } });
+    const groups = await prisma.workGroup.findMany({ where: { workspaceId: workspaceId!, divisionId }, orderBy: { sortOrder: "asc" } });
     return NextResponse.json({ groups: groups.map(serialize) }, { status: 201 });
   }
 
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
   if (!name) return NextResponse.json({ error: "행사 이름을 입력해주세요" }, { status: 400 });
-  const projectId = await projectInWorkspace(body.projectId, workspaceId!);
+  const projectId = await projectInDivision(body.projectId, workspaceId!, divisionId);
   if (projectId === "invalid") return NextResponse.json({ error: "프로젝트를 찾을 수 없어요" }, { status: 400 });
-  const last = await prisma.workGroup.findFirst({ where: { workspaceId: workspaceId! }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+  const last = await prisma.workGroup.findFirst({ where: { workspaceId: workspaceId!, divisionId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
   const group = await prisma.workGroup.create({
-    data: { workspaceId: workspaceId!, name, projectId, startDate: dayOrNull(body.startDate), endDate: dayOrNull(body.endDate), sortOrder: (last?.sortOrder ?? 0) + 1, aliases: aliasList(body.aliases) },
+    data: { workspaceId: workspaceId!, divisionId, name, projectId, startDate: dayOrNull(body.startDate), endDate: dayOrNull(body.endDate), sortOrder: (last?.sortOrder ?? 0) + 1, aliases: aliasList(body.aliases) },
   });
   return NextResponse.json({ group: serialize(group) }, { status: 201 });
 }
@@ -86,9 +103,9 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";
-  const target = id ? await prisma.workGroup.findUnique({ where: { id }, select: { workspaceId: true } }) : null;
+  const target = id ? await prisma.workGroup.findUnique({ where: { id }, select: { workspaceId: true, divisionId: true } }) : null;
   if (!target) return NextResponse.json({ error: "행사를 찾을 수 없어요" }, { status: 404 });
-  const access = await requireWorkspaceMember(target.workspaceId);
+  const access = await requireWorklogRowAccess(target);
   if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
 
   const data: Record<string, unknown> = {};
@@ -111,7 +128,7 @@ export async function PATCH(request: Request) {
     data.endDate = dayOrNull(body.endDate);
   }
   if ("projectId" in body) {
-    const projectId = await projectInWorkspace(body.projectId, target.workspaceId);
+    const projectId = await projectInDivision(body.projectId, target.workspaceId, target.divisionId);
     if (projectId === "invalid") return NextResponse.json({ error: "프로젝트를 찾을 수 없어요" }, { status: 400 });
     data.projectId = projectId;
   }
@@ -124,9 +141,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
-  const target = id ? await prisma.workGroup.findUnique({ where: { id }, select: { workspaceId: true } }) : null;
+  const target = id ? await prisma.workGroup.findUnique({ where: { id }, select: { workspaceId: true, divisionId: true } }) : null;
   if (!target) return NextResponse.json({ error: "행사를 찾을 수 없어요" }, { status: 404 });
-  const access = await requireWorkspaceMember(target.workspaceId);
+  const access = await requireWorklogRowAccess(target);
   if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
   // 일지 줄은 남는다(행사만 비워져 "기타" 로 간다) — 지난 기록이 사라지면 안 된다.
   await prisma.workGroup.delete({ where: { id } });

@@ -112,6 +112,9 @@ model WorkspaceDivision {
   members   WorkspaceMember[]
   projects  Project[]
   projectAssignments ProjectDivision[]
+  workGroups    WorkGroup[]
+  workEntries   WorkEntry[]
+  weeklyReports WeeklyReport[]
 
   @@unique([workspaceId, name])
 }
@@ -1008,12 +1011,17 @@ model WorkGroup {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  project         Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  /// 이 행사를 쓰는 본부 — 업무일지는 본부끼리만 본다(2026-12-18). 기존 행은 디지털혁신본부.
+  divisionId      String?
+
+  workspace       Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  division        WorkspaceDivision? @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  project         Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
   entries         WorkEntry[]
   eventTaxonomies EventTaxonomy[]
 
   @@index([workspaceId])
+  @@index([divisionId])
 }
 
 /// 업무일지 한 줄 — 주간 보고는 이 줄들로 만든다.
@@ -1027,12 +1035,15 @@ model WeeklyReport {
   /// "edited" | "imported" | "ai"
   source      String   @default("edited")
   updatedById String?
+  /// 본부마다 보고일당 하나(2026-12-18). 기존 행은 디지털혁신본부.
+  divisionId  String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  division  WorkspaceDivision? @relation(fields: [divisionId], references: [id], onDelete: Restrict)
 
-  @@unique([workspaceId, reportDate])
+  @@unique([workspaceId, divisionId, reportDate])
 }
 
 model WorkEntry {
@@ -1060,12 +1071,17 @@ model WorkEntry {
   result      String   @default("")
   /// 비고
   note        String   @default("")
+  /// 이 줄이 속한 본부 일지 — 같은 본부끼리만 본다(2026-12-18). 사람 칸은 칸 주인의 본부,
+  /// 공통 칸은 그 본부의 공통. 기존 줄은 전부 디지털혁신본부(퇴사자 줄 포함).
+  divisionId  String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  group     WorkGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  division  WorkspaceDivision? @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  group     WorkGroup?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
+  @@index([workspaceId, divisionId, date])
   @@index([workspaceId, date])
   @@index([authorId, date])
 }

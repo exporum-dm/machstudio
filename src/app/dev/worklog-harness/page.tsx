@@ -110,7 +110,7 @@ export default function WorklogHarness() {
           <button data-testid="tab-journal" onClick={() => setTab("journal")} className={tab === "journal" ? "font-semibold" : ""}>일지</button>
           <button data-testid="tab-report" onClick={() => setTab("report")} className={tab === "report" ? "font-semibold" : ""}>주간 보고</button>
         </div>
-        {tab === "journal" ? <JournalTab workspaceId="ws" groups={GROUPS} onGoGroups={() => {}} /> : <ReportTab workspaceId="ws" hasGroups />}
+        {tab === "journal" ? <JournalTab workspaceId="ws" divisionId="d1" groups={GROUPS} onGoGroups={() => {}} /> : <ReportTab workspaceId="ws" divisionId="d1" hasGroups />}
       </div>
     </ConfirmProvider>
   );

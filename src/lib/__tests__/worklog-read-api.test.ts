@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     workEntry: { findMany: (...a: unknown[]) => findMany(...a) },
     workGroup: { findMany: vi.fn(async () => [{ id: "g1", name: "코리아 엑스포 도쿄" }]) },
+    workspaceMember: { findUnique: vi.fn(async () => ({ divisionId: "d1" })) },
   },
 }));
 
@@ -19,12 +20,13 @@ const row = (o: Record<string, unknown>) => ({
 describe("listMyWorkEntries", () => {
   beforeEach(() => findMany.mockReset());
 
-  it("only asks for the owner's column and the common column", async () => {
+  /** 공통은 내 본부의 공통만 — 업무일지는 본부끼리만 본다(2026-12-18). */
+  it("only asks for the owner's column and the common column of the owner's division", async () => {
     findMany.mockResolvedValue([]);
     await listMyWorkEntries(ctx, { from: "2026-12-01", to: "2026-12-15" });
     const where = findMany.mock.calls[0][0].where;
     expect(where.workspaceId).toBe("ws");
-    expect(where.AND[0]).toEqual({ OR: [{ authorId: "me" }, { common: true }] });
+    expect(where.AND[0]).toEqual({ OR: [{ authorId: "me" }, { common: true, divisionId: "d1" }] });
   });
 
   it("derives status like the journal screen and names the event group", async () => {

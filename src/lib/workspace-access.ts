@@ -10,8 +10,8 @@ export async function requireWorkspaceMember(workspaceId: string | null | undefi
   if (!workspaceId) return { error: "workspaceId 필요", status: 400 } as const;
   const membership = await prisma.workspaceMember.findUnique({
     where: { userId_workspaceId: { userId: user.id, workspaceId } },
-    select: { role: true },
+    select: { role: true, divisionId: true },
   });
   if (!membership) return { error: "접근 권한 없음", status: 403 } as const;
-  return { userId: user.id, role: membership.role, isAdmin: membership.role !== "MEMBER" } as const;
+  return { userId: user.id, role: membership.role, isAdmin: membership.role !== "MEMBER", divisionId: membership.divisionId } as const;
 }

@@ -24,7 +24,14 @@ export async function listMyWorkEntries(ctx: Ctx, input: Input) {
   if ((to.getTime() - from.getTime()) / dayMs > MAX_WORKLOG_READ_DAYS) return { error: `조회 기간은 최대 ${MAX_WORKLOG_READ_DAYS}일이에요.` } as const;
   const today = input.today && isValidDay(input.today) ? input.today : kstToday();
 
-  const mineOrCommon = { OR: [{ authorId: ctx.userId }, { common: true }] };
+  // 공통은 **내 본부의** 공통만(2026-12-18 — 업무일지는 본부끼리만 본다).
+  const member = await prisma.workspaceMember.findUnique({
+    where: { userId_workspaceId: { userId: ctx.userId, workspaceId: ctx.workspaceId } },
+    select: { divisionId: true },
+  });
+  const mineOrCommon = {
+    OR: [{ authorId: ctx.userId }, ...(member?.divisionId ? [{ common: true, divisionId: member.divisionId }] : [])],
+  };
   const dateFilter = input.includeUndated
     ? { OR: [{ date: { gte: from, lte: to } }, { date: null }] }
     : { date: { gte: from, lte: to } };
@@ -38,7 +45,7 @@ export async function listMyWorkEntries(ctx: Ctx, input: Input) {
         content: true, status: true, result: true, note: true, updatedAt: true,
       },
     }),
-    prisma.workGroup.findMany({ where: { workspaceId: ctx.workspaceId }, select: { id: true, name: true } }),
+    prisma.workGroup.findMany({ where: { workspaceId: ctx.workspaceId, ...(member?.divisionId ? { divisionId: member.divisionId } : {}) }, select: { id: true, name: true } }),
   ]);
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
 
