@@ -158,6 +158,12 @@ const englishAreas = /* @__PURE__ */ new Map<string, string>([
   ["제주시", "Jeju-si"],
 ]);
 
+/** 거주지 값("일본 +81 / …")의 국가 ISO 코드. 목록에 없는 값이면 undefined. */
+export function residenceCountryCode(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return countryCodes.get(value.split(RESIDENCE_SEPARATOR)[0]);
+}
+
 export function englishResidenceArea(value: string): string {
   return englishAreas.get(value) ?? value;
 }
