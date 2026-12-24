@@ -92,10 +92,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
    * 그래서 기록을 지우지 않는다 — 누가 왜 거절됐는지가 남아야 같은 사람이 또 올라왔을 때
    * 다시 판단할 수 있다(정말 지우려면 기존 삭제 기능이 따로 있다).
    *
-   * 대신 `emailNormalized` 를 비운다. 중복 차단은 (sourceId, emailNormalized) **부분**
-   * 유니크 인덱스(WHERE emailNormalized IS NOT NULL)가 하므로, 이 값을 비우면 같은
-   * 이메일로 다시 등록할 수 있다 — 거절해 놓고 재등록을 막으면 안내문이 거짓말이 된다.
-   * 원래 주소는 data 에 그대로 남아 있어 명단에서는 계속 보인다.
+   * 대신 `emailNormalized`·`phoneE164` 를 비운다. 이메일 중복은 (sourceId, emailNormalized)
+   * **부분** 유니크 인덱스(WHERE emailNormalized IS NOT NULL)가, 전화 중복은 제출 시
+   * phoneE164 조회가 막으므로, 둘 다 비워야 같은 사람이 다시 등록할 수 있다 — 거절해 놓고
+   * 재등록을 막으면 안내문이 거짓말이 된다(이메일만 비웠을 땐 "이미 등록된 휴대폰 번호예요" 로 막혔다).
+   * 원래 주소·번호는 data 에 그대로 남아 있어 명단에서는 계속 보인다.
    */
   if (action === "reject") {
     const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 2000) : "";
@@ -108,7 +109,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const data = { ...((record.data ?? {}) as Record<string, unknown>), __rejection: { reason, at: new Date().toISOString() } };
     const moved = await prisma.collectRecord.updateMany({
       where: { id: recordId, sourceId: id, emailStatus: COLLECT_AWAITING_APPROVAL, registrationNo: null },
-      data: { emailStatus: COLLECT_REJECTED, emailNormalized: null, emailError: null, data },
+      data: { emailStatus: COLLECT_REJECTED, emailNormalized: null, phoneE164: null, emailError: null, data },
     });
     if (!moved.count) return NextResponse.json({ error: "다른 운영자가 먼저 처리했어요. 새로고침해 주세요." }, { status: 409 });
 
@@ -218,7 +219,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // GET 은 이미 findFirst({ id, sourceId }) 로 걸러 왔는데 PATCH/DELETE 만 빠져 있었다.
   const target = await prisma.collectRecord.findFirst({
     where: { id: recordId, sourceId: id },
-    select: { id: true, data: true, phoneE164: true, registrationNo: true },
+    select: { id: true, data: true, phoneE164: true, registrationNo: true, emailStatus: true },
   });
   if (!target) return NextResponse.json({ error: "레코드를 찾을 수 없어요" }, { status: 404 });
 
@@ -235,7 +236,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
    * 빌더형만 해당한다 — 연동형은 이 컬럼들을 쓰지 않고(항상 null), 그쪽 화면은
    * 레코드 52,000건이 그대로 돌아가야 한다.
    */
-  if (data && typeof data === "object" && isBuilderSource(auth.source)) {
+  // 거절된 건은 재등록을 위해 정규화 키를 비워 둔 상태다(위 POST reject). 운영자가 메모나
+  // 오타를 고쳤다고 키를 되살리면 그 사람의 재등록이 다시 막힌다.
+  if (data && typeof data === "object" && isBuilderSource(auth.source) && target.emailStatus === COLLECT_REJECTED) {
+    updateData.emailNormalized = null;
+    updateData.phoneE164 = null;
+  } else if (data && typeof data === "object" && isBuilderSource(auth.source)) {
     const config = normalizeCollectForm(auth.source.formConfig);
     const emailKey = primaryFieldKey(config, data, "email");
     const phoneKey = primaryFieldKey(config, data, "tel");
