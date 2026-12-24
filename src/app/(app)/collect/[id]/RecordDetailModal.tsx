@@ -194,7 +194,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
     if (!reason) { toast.error("사유를 적어야 보낼 수 있어요."); return; }
     if (!(await confirm({
       title: "이 등록을 거절할까요?",
-      description: "신청자에게 사유와 재등록 안내를 메일로 보내요. 같은 이메일로 다시 등록할 수 있게 열어 둡니다.",
+      description: "신청자에게 사유와 재등록 안내를 메일로 보내요. 같은 이메일·휴대폰 번호로 다시 등록할 수 있게 열어 둡니다.",
       confirmLabel: "거절하고 안내 보내기",
       tone: "danger",
     }))) return;
@@ -310,7 +310,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
                     {record.emailStatus === COLLECT_AWAITING_APPROVAL ? "등록 승인 대기" :
                       record.emailStatus === "sent" ? "확정 메일 발송 완료" :
                       record.emailStatus === "failed" || record.emailStatus === "skipped" ? "확정 메일 발송 실패" :
-                      record.emailStatus === COLLECT_REJECTED ? "거절됨 — 같은 이메일로 다시 등록할 수 있어요" :
+                      record.emailStatus === COLLECT_REJECTED ? "거절됨 — 같은 이메일·휴대폰 번호로 다시 등록할 수 있어요" :
                       record.emailStatus === "missing_recipient" ? "확정 메일 수신 주소 없음" : "확정 메일 발송 중"}
                   </p>
                   {record.emailError && <p className="text-xs text-muted-foreground break-words">{record.emailError}</p>}
@@ -342,7 +342,7 @@ export default function RecordDetailModal({ sourceId, recordId, fieldMappings, o
                     className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    같은 이메일로 다시 등록할 수 있게 열어 둬요. 기록은 ‘거절됨’으로 남습니다.
+                    같은 이메일·휴대폰 번호로 다시 등록할 수 있게 열어 둬요. 기록은 ‘거절됨’으로 남습니다.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="destructive" disabled={saving || !rejectReason.trim()} onClick={() => void handleReject()}>
